@@ -32,9 +32,9 @@ export default function AuthForm() {
       <div className="auth">
         <div className="auth-c glass rise">
           <div className="auth-hero">
-            <div className="logo">G</div>
-            <h1>Gupshup</h1>
-            <p className="sub">Kuch bhi, kabhi bhi — photos, vibes aur gupshup ek jagah</p>
+            <img className="logo-mark auth-logo" src="/pixora-mark.svg" alt="Pixora logo" />
+            <h1>Pixora</h1>
+            <p className="sub">Your social world — photos, stories, clips and messages.</p>
           </div>
           <Liquid activeKey={mode} className="seg full" label="Login ya signup">
             <button type="button" data-k="login" className={mode === "login" ? "on" : ""} onClick={() => setMode("login")}>
