@@ -110,7 +110,7 @@ Cloudflare build files:
 - `open-next.config.ts`: OpenNext adapter.
 - `public/_headers`: immutable caching for hashed Next.js static assets.
 
-The Cloudflare Pages project is reserved as `pixora-diy.pages.dev` and linked to this repository, with production deployments intentionally paused until the Pages advanced-mode build is verified. The Pages project will run the Next.js Worker itself; no public `workers.dev` address is required.
+The Cloudflare Pages project `pixora` is linked to this repository at `pixora-diy.pages.dev`. Production deployments are enabled after the OpenNext Pages advanced-mode package passed CI. The Pages project runs the Next.js Worker itself; no public `workers.dev` address is required.
 
 
 For local OpenNext development, add `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to your untracked `.dev.vars` and set it to the same local Postgres URL as `DATABASE_URL`. CI supplies this value automatically using its temporary Postgres service.
