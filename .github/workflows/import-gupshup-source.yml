@@ -7,6 +7,7 @@ on:
       - ".github/workflows/import-gupshup-source.yml"
       - "package.json"
       - "package-lock.json"
+      - "tsconfig.json"
       - ".env.example"
       - "drizzle.config.ts"
       - "src/app/layout.tsx"
