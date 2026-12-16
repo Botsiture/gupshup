@@ -18,6 +18,8 @@ on:
       - "src/instrumentation.ts"
       - "src/app/login/page.tsx"
       - "src/components/AuthForm.tsx"
+      - "src/app/api/upload/route.ts"
+      - "src/app/api/media/**"
   workflow_dispatch:
 
 permissions:
