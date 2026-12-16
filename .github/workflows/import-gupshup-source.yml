@@ -62,6 +62,9 @@ jobs:
       - name: Copy source into repository and commit
         run: |
           rsync -a "$HOME/gupshup-source/" ./
+          # The GitHub App token cannot create workflow files. Keep the existing
+          # importer workflow intact and add the app source without the bundled CI workflow.
+          rm -f .github/workflows/ci.yml
           rm -f gupshup-source.zip
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
