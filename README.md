@@ -1,6 +1,6 @@
-# Gupshup 💬 — kuch bhi, kabhi bhi
+# Pixora ✨ — Your social world
 
-Ek casual, **liquid-glass** social app (photos, vibes, clips aur gupshup) — Next.js 16 + PostgreSQL + Drizzle ORM.
+Ek casual, **liquid-glass** social app (photos, vibes, clips aur Pixora) — Next.js 16 + PostgreSQL + Drizzle ORM.
 UI "Pulse · Liquid Glass Dashboard" ke design par bana hai: animated colour blobs, glass cards, aur wo signature
 **liquid pill** jo sidebar / mobile tab bar / segmented controls me stretch-pinch hoke move karti hai.
 
@@ -18,7 +18,7 @@ UI "Pulse · Liquid Glass Dashboard" ke design par bana hai: animated colour blo
 | **Create** | Post (10 tak photos/videos, drag & drop, filters, caption, location, hide likes, comments off), Vibe, Clip — client-side image compression + upload progress |
 | **Comments** | Replies (threaded), comment likes, delete (own / post owner), mentions |
 | **Explore & Search** | Mosaic grid, trending tags, suggestions, live search (people + tags), recent searches, `⌘K` / `/` shortcut, hashtag pages |
-| **Gupshup (DMs)** | Conversations, unread badges, seen receipts, photo/video/post sharing, ❤️ reactions (double-click), unsend, typing indicator, emoji picker, vibe replies |
+| **Messages (DMs)** | Conversations, unread badges, seen receipts, photo/video/post sharing, ❤️ reactions (double-click), unsend, typing indicator, emoji picker, vibe replies |
 | **Activity** | Likes, comments, replies, mentions, follows, follow requests (confirm / delete), unread badge |
 | **Profile** | Stats, followers/following lists, Posts / Clips / Saved / Tagged tabs, bio links, verified badge, private accounts, follow requests |
 | **Safety** | Private account, block / unblock, report, hide like counts, comments off |
@@ -77,7 +77,7 @@ src/
 ```bash
 git init
 git add .
-git commit -m "Gupshup: liquid glass social app"
+git commit -m "Pixora: liquid glass social app"
 git branch -M main
 git remote add origin https://github.com/<tumhara-username>/gupshup.git
 git push -u origin main
