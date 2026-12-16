@@ -88,3 +88,14 @@ git push -u origin main
 - Seed images/videos Pexels se aate hain (internet chahiye). Apni uploads local `uploads/` me rehti hain — production me persistent disk / S3-style storage use karo.
 - Live video, AR filters, shopping, push notifications aur group chats abhi nahi hain.
 - Chat/notifications polling se update hote hain (2.5s chat, 12s counts) — simple aur reliable.
+
+
+## Pixora production storage
+
+Media uploads use the private Supabase Storage bucket `pixora-media`. The bucket is limited to 50 MB per object and accepts only supported image/video MIME types. The application proxies media reads through its authenticated server route; do not make this bucket public.
+
+Required server-only environment variables:
+- `SUPABASE_URL`: Pixora Supabase project URL.
+- `SUPABASE_SECRET_KEY`: Supabase secret key. Keep it server-side only; never prefix it with `NEXT_PUBLIC_`, commit it, or expose it to browser code.
+
+For local development, place these values in an untracked `.env.local`. For deployment, configure them as encrypted server-side secrets in the hosting platform. Uploads return HTTP 503 until both are configured.
