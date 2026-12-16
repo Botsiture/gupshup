@@ -5,6 +5,8 @@ const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
 const secretKey = secretKeysRaw
   ? JSON.parse(secretKeysRaw).default
   : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const adminHeaders: Record<string, string> = { apikey: secretKey };
+if (!secretKeysRaw) adminHeaders.Authorization = "Bearer " + secretKey;
 
 const allowedTypes: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -32,7 +34,7 @@ async function rows(table: string, params: Record<string, string>) {
   const url = new URL(`${supabaseUrl}/rest/v1/${table}`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   const response = await fetch(url, {
-    headers: { apikey: secretKey, Accept: "application/json" },
+    headers: { ...adminHeaders, Accept: "application/json" },
   });
   if (!response.ok) throw new Error(`Database lookup failed: ${response.status}`);
   return await response.json();
@@ -120,7 +122,7 @@ Deno.serve(async (req: Request) => {
       const stored = await fetch(`${supabaseUrl}/storage/v1/object/pixora-media/${name}`, {
         method: "POST",
         headers: {
-          apikey: secretKey,
+          ...adminHeaders,
           "Content-Type": file.type,
           "x-upsert": "false",
         },
@@ -141,7 +143,7 @@ Deno.serve(async (req: Request) => {
       }
       if (!await canReadMedia(viewerId, file)) return new Response("Not found", { status: 404 });
 
-      const headers = new Headers({ apikey: secretKey });
+      const headers = new Headers(adminHeaders);
       const range = req.headers.get("range");
       if (range) headers.set("Range", range);
       const media = await fetch(`${supabaseUrl}/storage/v1/object/authenticated/pixora-media/${file}`, {
