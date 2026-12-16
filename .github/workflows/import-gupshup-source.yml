@@ -5,6 +5,10 @@ on:
     paths:
       - "gupshup-source.zip"
       - ".github/workflows/import-gupshup-source.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "src/app/layout.tsx"
+      - "README.md"
   workflow_dispatch:
 
 permissions:
