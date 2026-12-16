@@ -6,6 +6,7 @@ on:
       - "gupshup-source.zip"
       - ".github/workflows/import-gupshup-source.yml"
       - "package.json"
+      - "next.config.ts"
       - "package-lock.json"
       - "tsconfig.json"
       - "wrangler.jsonc"
