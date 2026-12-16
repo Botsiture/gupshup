@@ -10,7 +10,7 @@ UI "Pulse · Liquid Glass Dashboard" ke design par bana hai: animated colour blo
 
 | Area | Kya kya hai |
 | --- | --- |
-| **Auth** | Signup / login / logout, secure httpOnly session cookie, scrypt password hashing, demo account |
+| **Auth** | Signup / login / logout, secure httpOnly session cookie, scrypt password hashing |
 | **Feed** | Infinite scroll, multi-photo/video carousel (swipe), double-tap like + heart burst, save, share, caption `#hashtags` `@mentions` `links`, filters, location |
 | **Vibes (stories)** | 24h vibes, seen/unseen rings, progress bars, tap/hold/keys navigation, reply via DM, like, viewers list, photo / video / text-gradient vibes, delete |
 | **Highlights** | Purani vibes se profile highlights banao / hatao |
@@ -25,9 +25,7 @@ UI "Pulse · Liquid Glass Dashboard" ke design par bana hai: animated colour blo
 | **Settings** | Edit profile + avatar upload, password change, accent colours (5 themes), calm mode (kam animations), blocked list, delete account |
 | **Performance** | `content-visibility` on feed cards, lightweight glass on lists, native scroll-snap carousels, optimistic UI, lazy media, IntersectionObserver-driven video |
 
-Demo accounts (seeded automatically on first boot) — password sabka `pulse123`:
-`demo`, `aisha.explores`, `leo.frames`, `kabir.on.road`, `arjun.ghumakkad`, `nova.pixels`, `dev.codes`, `sam.eats`, `rohan.reels`, `tara.moves`, `meher.mood`, `zoya.daily`.
-Seeded accounts (demo ke alawa) DMs me khud reply karte hain taaki chat zinda lage.
+Demo seed data is disabled in production. For local development only, set `ENABLE_DEMO_SEED=true` before starting the app; seeded demo accounts use the sample password `pulse123` and must never be enabled on a public deployment.
 
 ## 🧱 Stack
 
@@ -44,15 +42,15 @@ npm install
 
 # 2. database (Postgres chalna chahiye)
 cp .env.example .env            # DATABASE_URL apne hisaab se badlo
-npx drizzle-kit push            # tables ban jayenge
+npm run db:push                 # tables ban jayenge
 
 # 3. run
 npm run dev                     # http://localhost:3000
 # production:  npm run build && npm start
 ```
 
-Pehli baar server start hote hi demo data seed ho jata hai (users, posts, clips, vibes, chats).
-Uploads `./uploads` folder me jaate hain (gitignored) aur `/api/media/<file>` se serve hote hain (Range requests supported, video seeking ke liye).
+Production requires a configured `DATABASE_URL`. Demo data is opt-in for local development only. Production media storage must be a persistent object store; local `./uploads` is for development only.
+Local development uploads `./uploads` folder me jaate hain (gitignored) aur `/api/media/<file>` se serve hote hain. Do not use local disk uploads in serverless production.
 
 ### 📦 Source ZIP (phone se code lena ho to)
 
