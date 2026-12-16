@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Gupshup — kuch bhi, kabhi bhi",
-  description: "Photos, vibes, clips aur gupshup — sab ek jagah. Liquid glass social app.",
+  title: "Pixora — Your social world",
+  description: "Share photos, stories, clips and messages. Your social world, beautifully connected.",
 };
 
 export const viewport: Viewport = {
