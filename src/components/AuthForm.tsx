@@ -64,25 +64,6 @@ export default function AuthForm() {
               {busy ? "Ruko zara…" : mode === "login" ? "Andar chalo →" : "Account banao →"}
             </button>
           </form>
-          <div className="row" style={{ margin: "16px 0 12px", color: "var(--mu)", fontSize: 12 }}>
-            <span style={{ flex: 1, height: 1, background: "var(--ln)" }} />
-            ya
-            <span style={{ flex: 1, height: 1, background: "var(--ln)" }} />
-          </div>
-          <button
-            className="btn"
-            style={{ width: "100%", padding: 11 }}
-            disabled={busy}
-            onClick={() => {
-              setMode("login");
-              submit(undefined, { username: "demo", name: "", password: "pulse123" });
-            }}
-          >
-            ✨ Demo account se ghus jao
-          </button>
-          <p className="sub" style={{ textAlign: "center", marginTop: 12 }}>
-            Demo: <b>demo</b> / <b>pulse123</b>
-          </p>
         </div>
       </div>
     </>
