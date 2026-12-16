@@ -1,5 +1,3 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
 const secretKey = secretKeysRaw
