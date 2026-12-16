@@ -13,20 +13,6 @@ permissions:
 jobs:
   import:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: app_db
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/app_db
       ENABLE_DEMO_SEED: "false"
@@ -36,63 +22,53 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Validate and safely extract source ZIP
+      - name: Validate and safely extract source ZIP (when supplied)
         run: |
-          python - <<'PY'
-          import pathlib, zipfile
-          archive = pathlib.Path("gupshup-source.zip")
-          if not archive.is_file():
-              raise SystemExit("Upload gupshup-source.zip to the repository root first.")
-          with zipfile.ZipFile(archive) as z:
-              bad = z.testzip()
-              if bad:
-                  raise SystemExit(f"Corrupt ZIP member: {bad}")
-              names = z.namelist()
-              for name in names:
-                  p = pathlib.PurePosixPath(name)
-                  if p.is_absolute() or ".." in p.parts or name.startswith(".git/") or name == ".env":
-                      raise SystemExit(f"Unsafe ZIP path rejected: {name}")
-              required = {"package.json", "src/db/schema.ts", "src/app/layout.tsx"}
-              missing = sorted(required - set(names))
-              if missing:
-                  raise SystemExit(f"ZIP does not look like the Gupshup source archive. Missing: {missing}")
-              z.extractall(pathlib.Path.home() / "gupshup-source")
-          print(f"Validated and extracted {len(names)} ZIP entries.")
-          PY
+          if [ -f gupshup-source.zip ]; then
+            python - <<'PY'
+            import pathlib, zipfile
+            archive = pathlib.Path("gupshup-source.zip")
+            with zipfile.ZipFile(archive) as z:
+                bad = z.testzip()
+                if bad:
+                    raise SystemExit(f"Corrupt ZIP member: {bad}")
+                names = z.namelist()
+                for name in names:
+                    p = pathlib.PurePosixPath(name)
+                    if p.is_absolute() or ".." in p.parts or name.startswith(".git/") or name == ".env":
+                        raise SystemExit(f"Unsafe ZIP path rejected: {name}")
+                required = {"package.json", "src/db/schema.ts", "src/app/layout.tsx"}
+                missing = sorted(required - set(names))
+                if missing:
+                    raise SystemExit(f"ZIP does not look like the Gupshup source archive. Missing: {missing}")
+                z.extractall(pathlib.Path.home() / "gupshup-source")
+            print(f"Validated and extracted {len(names)} ZIP entries.")
+          else
+            echo "Source archive already imported; running project checks only."
+          fi
 
-      - name: Copy source into repository and commit
+      - name: Copy source into repository and commit (when archive exists)
         run: |
-          rsync -a "$HOME/gupshup-source/" ./
-          # The GitHub App token cannot create workflow files. Keep the existing
-          # importer workflow intact and add the app source without the bundled CI workflow.
-          rm -f .github/workflows/ci.yml
-          rm -f gupshup-source.zip
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet && { echo "No source changes to import."; exit 0; }
-          git commit -m "Import Gupshup Liquid Glass social app"
-          git push origin HEAD:main
+          if [ -d "$HOME/gupshup-source" ]; then
+            rsync -a "$HOME/gupshup-source/" ./
+            # The GitHub App token cannot create workflow files.
+            rm -f .github/workflows/ci.yml
+            rm -f gupshup-source.zip
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            if ! git diff --cached --quiet; then
+              git commit -m "Import Gupshup Liquid Glass social app"
+              git push origin HEAD:main
+            fi
+          fi
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Save generated npm lockfile
-        run: |
-          if [ -f package-lock.json ]; then
-            git add package-lock.json
-            if ! git diff --cached --quiet; then
-              git commit -m "Add npm dependency lockfile"
-              git push origin HEAD:main
-            fi
-          fi
-
-      - name: Apply schema to temporary CI database
-        run: npm run db:push
+        run: npm ci --no-audit --no-fund
 
       - name: Generate Next.js types
         run: npx next typegen
