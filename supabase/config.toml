@@ -1,0 +1,2 @@
+[functions.pixora-media]
+verify_jwt = false
