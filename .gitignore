@@ -6,3 +6,8 @@ uploads
 next-env.d.ts
 .DS_Store
 tsconfig.tsbuildinfo
+
+.open-next/
+.wrangler/
+.dev.vars
+cloudflare-env.d.ts
