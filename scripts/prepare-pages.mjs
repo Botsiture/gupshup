@@ -4,16 +4,15 @@ import path from "node:path";
 const output = path.resolve("cloudflare/pages-proxy/public");
 const openNext = path.resolve(".open-next");
 const assets = path.join(openNext, "assets");
-const worker = path.join(openNext, "worker.js");
 
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 
-// Pages serves these files as static assets through its built-in ASSETS binding.
+// Publish the OpenNext client assets at the Pages output root.
 await cp(assets, output, { recursive: true });
 
 // Keep the complete OpenNext runtime tree available to the Pages advanced-mode
-// Worker entrypoint. It is excluded from the public asset manifest below.
+// Worker entrypoint. It must not be published as public static content.
 await cp(openNext, path.join(output, ".open-next"), { recursive: true });
 
 await writeFile(
@@ -21,9 +20,12 @@ await writeFile(
   'export { default } from "./.open-next/worker.js";\n',
   "utf8",
 );
+
+// Next.js serves stylesheets, scripts and images below /_next. Explicitly
+// unignore that directory so Pages does not omit the underscore-prefixed path.
 await writeFile(
   path.join(output, ".assetsignore"),
-  "_worker.js\n.open-next/**\n.assetsignore\n",
+  "_worker.js\n.open-next/**\n.assetsignore\n!_next/\n!_next/**\n",
   "utf8",
 );
 
