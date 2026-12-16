@@ -1,3 +1,5 @@
+/// <reference lib="deno.ns" />
+
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
 const secretKey = secretKeysRaw
