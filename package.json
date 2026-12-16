@@ -8,9 +8,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "db:push": "drizzle-kit push",
-    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
+    "preview": "opennextjs-cloudflare build --config=wrangler.worker.jsonc && opennextjs-cloudflare preview --config=wrangler.worker.jsonc",
+    "cf-typegen": "wrangler types --config=wrangler.worker.jsonc --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "pages:build": "opennextjs-cloudflare build --config=wrangler.worker.jsonc && node scripts/prepare-pages.mjs"
   },
   "dependencies": {
     "@types/adm-zip": "^0.5.8",
