@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "gupshup-source.zip"
+      - ".github/workflows/import-gupshup-source.yml"
   workflow_dispatch:
 
 permissions:
