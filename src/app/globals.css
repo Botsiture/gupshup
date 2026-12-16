@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-:root{--lime:#c6f432;--lr:198,244,50;--bg:#05070a;--tx:#f4f6f8;--mu:rgba(244,246,248,.58);--ln:rgba(255,255,255,.09);--ease:cubic-bezier(.22,1,.36,1);--blur:blur(26px) saturate(170%);--red:#ff4d6d}
+:root{--lime:#ff62d2;--lr:255,98,210;--bg:#05070a;--tx:#f4f6f8;--mu:rgba(244,246,248,.58);--ln:rgba(255,255,255,.09);--ease:cubic-bezier(.22,1,.36,1);--blur:blur(26px) saturate(170%);--red:#ff4d6d}
 html[data-accent=pink]{--lime:#ff6bbb;--lr:255,107,187}
 html[data-accent=cyan]{--lime:#4fd8ff;--lr:79,216,255}
 html[data-accent=orange]{--lime:#ffa640;--lr:255,166,64}
@@ -25,7 +25,7 @@ button:focus-visible,input:focus-visible,a:focus-visible,textarea:focus-visible{
 .side{display:flex;flex-direction:column;padding:14px;gap:14px;min-height:0}
 .row{display:flex;gap:8px;align-items:center}
 .brand{display:flex;gap:10px;align-items:center}
-.logo{width:30px;height:30px;border-radius:9px;background:var(--lime);color:#111;font-weight:800;display:grid;place-items:center;transition:background .6s}
+.logo{width:30px;height:30px;border-radius:9px;background:transparent;color:#111;font-weight:800;display:grid;place-items:center;transition:background .6s}
 .brand b{display:block}.brand small,.sub{color:var(--mu);font-size:12px}
 nav{position:relative;display:flex;flex-direction:column;gap:2px}
 .pill{position:absolute;z-index:0;pointer-events:none;border-radius:14px;background:linear-gradient(160deg,rgba(255,255,255,.24),rgba(255,255,255,.07));-webkit-backdrop-filter:blur(6px) saturate(200%) brightness(1.2);backdrop-filter:blur(6px) saturate(200%) brightness(1.2);border:1px solid rgba(255,255,255,.35);box-shadow:inset 0 1px 1px rgba(255,255,255,.65),inset 0 -2px 6px rgba(255,255,255,.12),inset 2px 0 3px rgba(255,90,90,.22),inset -2px 0 3px rgba(80,140,255,.28),0 6px 18px rgba(0,0,0,.35);transition:box-shadow .3s,background .3s,opacity .25s;opacity:0}
@@ -363,3 +363,6 @@ nav{flex-direction:row;flex:1;gap:0}
 @media(max-width:760px){.nav .nb2{display:grid}}
 @media(prefers-reduced-motion:reduce){*,.bg i{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
+
+.logo-mark{width:38px;height:38px;display:block;object-fit:contain;flex:none;filter:drop-shadow(0 0 9px rgba(214,55,255,.3))}
+.brand b{letter-spacing:.02em}
