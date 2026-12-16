@@ -39,6 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/app_db
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://postgres:postgres@127.0.0.1:5432/app_db
       ENABLE_DEMO_SEED: "false"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
