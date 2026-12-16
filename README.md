@@ -99,3 +99,15 @@ Required server-only environment variables:
 - `SUPABASE_SECRET_KEY`: Supabase secret key. Keep it server-side only; never prefix it with `NEXT_PUBLIC_`, commit it, or expose it to browser code.
 
 For local development, place these values in an untracked `.env.local`. For deployment, configure them as encrypted server-side secrets in the hosting platform. Uploads return HTTP 503 until both are configured.
+
+
+## Cloudflare deployment architecture
+
+The Next.js application is prepared for the Cloudflare OpenNext adapter. The backend Worker uses the existing Cloudflare Hyperdrive binding `HYPERDRIVE` to reach the Pixora Supabase PostgreSQL database. The main user-facing address will remain a Cloudflare Pages `pages.dev` URL: a small Pages Function will proxy requests to the backend Worker using a Cloudflare Service binding. The Worker itself is an internal backend and is not intended to be the public app URL.
+
+Cloudflare build files:
+- `wrangler.jsonc`: Worker, Hyperdrive and public Supabase configuration.
+- `open-next.config.ts`: OpenNext adapter.
+- `public/_headers`: immutable caching for hashed Next.js static assets.
+
+The Pages proxy and production Worker deployment still need to be created and verified before the app is live. Do not change the public domain to `workers.dev`.
