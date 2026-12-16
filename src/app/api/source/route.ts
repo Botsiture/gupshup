@@ -33,6 +33,9 @@ async function walk(abs: string, rel: string, zip: AdmZip) {
 }
 
 export async function GET() {
+  if (process.env.NODE_ENV === "production") {
+    return Response.json({ error: "Download the project source from GitHub", url: "https://github.com/Botsiture/gupshup" }, { status: 410 });
+  }
   try {
     const zip = new AdmZip();
     const root = process.cwd();
