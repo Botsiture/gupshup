@@ -103,14 +103,14 @@ For local development, place these values in an untracked `.env.local`. For depl
 
 ## Cloudflare deployment architecture
 
-The Next.js application is prepared for the Cloudflare OpenNext adapter. The backend Worker uses the existing Cloudflare Hyperdrive binding `HYPERDRIVE` to reach the Pixora Supabase PostgreSQL database. The main user-facing address will remain a Cloudflare Pages `pages.dev` URL: a small Pages Function will proxy requests to the backend Worker using a Cloudflare Service binding. The Worker itself is an internal backend and is not intended to be the public app URL.
+The Next.js application is prepared for the Cloudflare OpenNext adapter. The Next.js server is packaged as a Cloudflare Pages advanced-mode `_worker.js` using OpenNext. Pages keeps the public `pages.dev` address while its Worker runtime handles SSR and API routes directly. The Pages project receives the existing Cloudflare Hyperdrive binding `HYPERDRIVE` to reach the Pixora Supabase PostgreSQL database.
 
 Cloudflare build files:
-- `wrangler.jsonc`: Worker, Hyperdrive and public Supabase configuration.
+- `wrangler.worker.jsonc`: OpenNext build configuration and Hyperdrive binding used by local preview/CI.
 - `open-next.config.ts`: OpenNext adapter.
 - `public/_headers`: immutable caching for hashed Next.js static assets.
 
-The Cloudflare Pages project is reserved as `pixora-diy.pages.dev` and linked to this repository, with production deployments intentionally paused until the backend Worker is ready. The Pages proxy and production Worker deployment still need to be enabled and verified before the app is live. Do not change the public domain to `workers.dev`.
+The Cloudflare Pages project is reserved as `pixora-diy.pages.dev` and linked to this repository, with production deployments intentionally paused until the Pages advanced-mode build is verified. The Pages project will run the Next.js Worker itself; no public `workers.dev` address is required.
 
 
 For local OpenNext development, add `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to your untracked `.dev.vars` and set it to the same local Postgres URL as `DATABASE_URL`. CI supplies this value automatically using its temporary Postgres service.
