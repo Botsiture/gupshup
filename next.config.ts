@@ -4,7 +4,7 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 const nextConfig: NextConfig = {
   /* /api/source route project ke files padhta hai — unhe serverless bundle me na laao */
   outputFileTracingExcludes: {
-    "*": ["**/.next/**", "**/uploads/**", "**/.git/**", "**/*.log"],
+    "*": ["**/uploads/**", "**/.git/**", "**/*.log"],
   },
 };
 
