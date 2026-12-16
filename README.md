@@ -1,12 +1,92 @@
-# Gupshup source import
+# Gupshup 💬 — kuch bhi, kabhi bhi
 
-This repository is prepared with a one-time source importer.
+Ek casual, **liquid-glass** social app (photos, vibes, clips aur gupshup) — Next.js 16 + PostgreSQL + Drizzle ORM.
+UI "Pulse · Liquid Glass Dashboard" ke design par bana hai: animated colour blobs, glass cards, aur wo signature
+**liquid pill** jo sidebar / mobile tab bar / segmented controls me stretch-pinch hoke move karti hai.
 
-1. Download the prepared `gupshup-source.zip` archive from the ChatGPT conversation.
-2. Open the repository's **Add file → Upload files** page.
-3. Upload the ZIP to the repository root with the exact name `gupshup-source.zip`, then commit it to `main`.
-4. The **Import Gupshup source archive** GitHub Action starts automatically. It validates the ZIP, extracts the complete project, commits the source files, creates the npm lockfile, and runs database-schema, TypeScript and production-build checks.
+> Ye Instagram ka copy nahi hai — naam, bhasha (Hinglish) aur design apna hai. Features wahi jo ek social app me chahiye.
 
-The importer keeps the ZIP out of the final source tree. Once the import completes, this README will be replaced by the app's full setup and deployment guide.
+## ✨ Features
 
-**Important:** Do not upload a real `.env` file or any database password / Supabase service-role key to GitHub. Add production secrets only in your hosting provider's environment-variable settings.
+| Area | Kya kya hai |
+| --- | --- |
+| **Auth** | Signup / login / logout, secure httpOnly session cookie, scrypt password hashing, demo account |
+| **Feed** | Infinite scroll, multi-photo/video carousel (swipe), double-tap like + heart burst, save, share, caption `#hashtags` `@mentions` `links`, filters, location |
+| **Vibes (stories)** | 24h vibes, seen/unseen rings, progress bars, tap/hold/keys navigation, reply via DM, like, viewers list, photo / video / text-gradient vibes, delete |
+| **Highlights** | Purani vibes se profile highlights banao / hatao |
+| **Clips (reels)** | Vertical snap-scroll, autoplay-in-view, mute toggle, double-tap like, progress bar, follow, comments, share |
+| **Create** | Post (10 tak photos/videos, drag & drop, filters, caption, location, hide likes, comments off), Vibe, Clip — client-side image compression + upload progress |
+| **Comments** | Replies (threaded), comment likes, delete (own / post owner), mentions |
+| **Explore & Search** | Mosaic grid, trending tags, suggestions, live search (people + tags), recent searches, `⌘K` / `/` shortcut, hashtag pages |
+| **Gupshup (DMs)** | Conversations, unread badges, seen receipts, photo/video/post sharing, ❤️ reactions (double-click), unsend, typing indicator, emoji picker, vibe replies |
+| **Activity** | Likes, comments, replies, mentions, follows, follow requests (confirm / delete), unread badge |
+| **Profile** | Stats, followers/following lists, Posts / Clips / Saved / Tagged tabs, bio links, verified badge, private accounts, follow requests |
+| **Safety** | Private account, block / unblock, report, hide like counts, comments off |
+| **Settings** | Edit profile + avatar upload, password change, accent colours (5 themes), calm mode (kam animations), blocked list, delete account |
+| **Performance** | `content-visibility` on feed cards, lightweight glass on lists, native scroll-snap carousels, optimistic UI, lazy media, IntersectionObserver-driven video |
+
+Demo accounts (seeded automatically on first boot) — password sabka `pulse123`:
+`demo`, `aisha.explores`, `leo.frames`, `kabir.on.road`, `arjun.ghumakkad`, `nova.pixels`, `dev.codes`, `sam.eats`, `rohan.reels`, `tara.moves`, `meher.mood`, `zoya.daily`.
+Seeded accounts (demo ke alawa) DMs me khud reply karte hain taaki chat zinda lage.
+
+## 🧱 Stack
+
+- **Next.js 16** (App Router, Turbopack) · **React 19** · TypeScript
+- **PostgreSQL** + **Drizzle ORM** (`src/db/schema.ts`)
+- Plain CSS (liquid glass design system in `src/app/globals.css`) + Tailwind v4 baseline
+- Koi external UI library nahi — icons, modals, carousel, story viewer sab custom
+
+## 🚀 Local setup
+
+```bash
+# 1. dependencies
+npm install
+
+# 2. database (Postgres chalna chahiye)
+cp .env.example .env            # DATABASE_URL apne hisaab se badlo
+npx drizzle-kit push            # tables ban jayenge
+
+# 3. run
+npm run dev                     # http://localhost:3000
+# production:  npm run build && npm start
+```
+
+Pehli baar server start hote hi demo data seed ho jata hai (users, posts, clips, vibes, chats).
+Uploads `./uploads` folder me jaate hain (gitignored) aur `/api/media/<file>` se serve hote hain (Range requests supported, video seeking ke liye).
+
+### 📦 Source ZIP (phone se code lena ho to)
+
+App chalte waqt `GET /api/source` poore project ka ZIP deta hai (sirf source + configs, `node_modules`/`.env`/uploads ke bina) — chal raha preview bhi isi URL se le sakte ho.
+
+## 🗂️ Structure
+
+```
+src/
+  app/
+    (app)/            feed, explore, clips, messages, activity, [username], p/[id], tag/[tag], settings
+    login/            auth screen
+    api/              [[...path]] catch-all router, upload, media, health
+  components/         Shell, Liquid (pill), PostCard, PostModal, StoryViewer, CreateModal, ...
+  server/             auth, registry (tiny router), h_core / h_posts / h_social handlers, seed
+  db/schema.ts        Drizzle tables
+  lib/                client helpers, hooks, shared types
+```
+
+## 📤 GitHub pe daalna
+
+```bash
+git init
+git add .
+git commit -m "Gupshup: liquid glass social app"
+git branch -M main
+git remote add origin https://github.com/<tumhara-username>/gupshup.git
+git push -u origin main
+```
+
+`.env`, `uploads/`, `node_modules/` aur `.next/` already `.gitignore` me hain.
+
+## ⚠️ Notes
+
+- Seed images/videos Pexels se aate hain (internet chahiye). Apni uploads local `uploads/` me rehti hain — production me persistent disk / S3-style storage use karo.
+- Live video, AR filters, shopping, push notifications aur group chats abhi nahi hain.
+- Chat/notifications polling se update hote hain (2.5s chat, 12s counts) — simple aur reliable.

@@ -1,0 +1,212 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { and, eq, or } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import { db } from "@/db";
+import { commentLikes, comments, likes, postMedia, posts, saves } from "@/db/schema";
+import { HttpError, canViewPost, listPosts, mentionNotify, notify, q, q1 } from "./q";
+import { route } from "./registry";
+
+const mediaOk = (u: unknown) => typeof u === "string" && (u.startsWith("/api/media/") || /^https:\/\//.test(u));
+const FILTERS = ["none", "glow", "noir", "warm", "cool", "fade", "pop", "dream"];
+
+/* ---------------- feeds ---------------- */
+route("GET", "/feed", async (c) => {
+  const v = c.me.id;
+  const cur = Number(c.query.get("cursor") || 0);
+  const items = await listPosts(
+    v,
+    sql`(p.user_id=${v} or exists(select 1 from follows f where f.follower_id=${v} and f.following_id=p.user_id and f.status='accepted')) and (${cur}=0 or p.id<${cur})`,
+    sql`p.id desc`,
+    8,
+  );
+  return { items, next: items.length === 8 ? items[items.length - 1].id : null };
+});
+
+route("GET", "/explore", async (c) => {
+  const v = c.me.id;
+  const off = Number(c.query.get("cursor") || 0);
+  const items = await listPosts(
+    v,
+    sql`p.user_id<>${v}`,
+    sql`((select count(*) from likes l2 where l2.post_id=p.id)*3 + (select count(*) from comments c2 where c2.post_id=p.id)*5) desc, p.id desc`,
+    18,
+    off,
+  );
+  return { items, next: items.length === 18 ? off + 18 : null };
+});
+
+route("GET", "/clips", async (c) => {
+  const off = Number(c.query.get("cursor") || 0);
+  const items = await listPosts(c.me.id, sql`p.kind='reel'`, sql`p.id desc`, 6, off);
+  return { items, next: items.length === 6 ? off + 6 : null };
+});
+
+route("GET", "/tags/:tag", async (c) => {
+  const tag = c.params.tag.toLowerCase().replace(/[^a-z0-9_]/g, "");
+  const off = Number(c.query.get("cursor") || 0);
+  const items = await listPosts(c.me.id, sql`p.caption ~* ${"#" + tag + "([^[:alnum:]_]|$)"}`, sql`p.id desc`, 18, off);
+  const n = await q1(sql`select count(*)::int as n from posts p where p.caption ~* ${"#" + tag + "([^[:alnum:]_]|$)"}`);
+  return { tag, count: n?.n ?? 0, items, next: items.length === 18 ? off + 18 : null };
+});
+
+/* ---------------- posts ---------------- */
+route("POST", "/posts", async (c) => {
+  const b = c.body;
+  const kind = b.kind === "reel" ? "reel" : "post";
+  const media: { url: string; type: string }[] = Array.isArray(b.media) ? b.media.slice(0, 10) : [];
+  if (!media.length || !media.every((m) => mediaOk(m.url))) throw new HttpError(400, "Kam se kam ek photo ya video chahiye");
+  if (kind === "reel" && media[0].type !== "video") throw new HttpError(400, "Clip ke liye video chahiye");
+  const caption = String(b.caption || "").slice(0, 2200);
+  const [p] = await db
+    .insert(posts)
+    .values({
+      userId: c.me.id,
+      kind,
+      caption,
+      location: b.location ? String(b.location).slice(0, 80) : null,
+      filter: FILTERS.includes(b.filter) ? b.filter : "none",
+      commentsOff: !!b.commentsOff,
+      hideLikes: !!b.hideLikes,
+    })
+    .returning({ id: posts.id });
+  await db.insert(postMedia).values(media.map((m, i) => ({ postId: p.id, url: m.url, type: m.type === "video" ? "video" : "image", position: i })));
+  await mentionNotify(caption, c.me.id, p.id);
+  return { id: p.id };
+});
+
+route("GET", "/posts/:id", async (c) => {
+  const [post] = await listPosts(c.me.id, sql`p.id=${Number(c.params.id)}`, sql`p.id`, 1);
+  if (!post) throw new HttpError(404, "Ye post mila nahi (ya private hai)");
+  return { post };
+});
+
+route("PATCH", "/posts/:id", async (c) => {
+  const id = Number(c.params.id);
+  const patch: Partial<typeof posts.$inferInsert> = {};
+  if (typeof c.body.caption === "string") patch.caption = c.body.caption.slice(0, 2200);
+  if (typeof c.body.commentsOff === "boolean") patch.commentsOff = c.body.commentsOff;
+  if (typeof c.body.hideLikes === "boolean") patch.hideLikes = c.body.hideLikes;
+  const r = await db.update(posts).set(patch).where(and(eq(posts.id, id), eq(posts.userId, c.me.id))).returning({ id: posts.id });
+  if (!r.length) throw new HttpError(403, "Ye post tumhara nahi hai");
+  return { ok: true };
+});
+
+route("DELETE", "/posts/:id", async (c) => {
+  const r = await db.delete(posts).where(and(eq(posts.id, Number(c.params.id)), eq(posts.userId, c.me.id))).returning({ id: posts.id });
+  if (!r.length) throw new HttpError(403, "Ye post tumhara nahi hai");
+  await db.execute(sql`delete from notifications where post_id=${Number(c.params.id)}`);
+  return { ok: true };
+});
+
+route("POST", "/posts/:id/like", async (c) => {
+  const id = Number(c.params.id);
+  if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post nahi mila");
+  if (c.body.on === false) {
+    await db.delete(likes).where(and(eq(likes.postId, id), eq(likes.userId, c.me.id)));
+    await db.execute(sql`delete from notifications where actor_id=${c.me.id} and post_id=${id} and type='like'`);
+  } else {
+    const ins = await db.insert(likes).values({ postId: id, userId: c.me.id }).onConflictDoNothing().returning({ p: likes.postId });
+    if (ins.length) {
+      const owner = await q1(sql`select user_id as u from posts where id=${id}`);
+      if (owner) await notify(owner.u, c.me.id, "like", { postId: id });
+    }
+  }
+  const n = await q1(sql`select count(*)::int as n from likes where post_id=${id}`);
+  return { liked: c.body.on !== false, likeCount: n?.n ?? 0 };
+});
+
+route("POST", "/posts/:id/save", async (c) => {
+  const id = Number(c.params.id);
+  if (c.body.on === false) await db.delete(saves).where(and(eq(saves.postId, id), eq(saves.userId, c.me.id)));
+  else if (await canViewPost(c.me.id, id)) await db.insert(saves).values({ postId: id, userId: c.me.id }).onConflictDoNothing();
+  return { saved: c.body.on !== false };
+});
+
+route("GET", "/posts/:id/likes", async (c) => {
+  const v = c.me.id;
+  const id = Number(c.params.id);
+  if (!(await canViewPost(v, id))) throw new HttpError(404, "Post nahi mila");
+  const items = await q(sql`
+    select u.id, u.username, u.name, u.avatar_url as "avatarUrl", u.is_verified as verified, u.is_private as "isPrivate",
+      coalesce((select f.status from follows f where f.follower_id=${v} and f.following_id=u.id),'none') as rel, (u.id=${v}) as "isMe"
+    from likes l join users u on u.id=l.user_id where l.post_id=${id} order by l.created_at desc limit 200`);
+  return { items };
+});
+
+/* ---------------- comments ---------------- */
+route("GET", "/posts/:id/comments", async (c) => {
+  const v = c.me.id;
+  const id = Number(c.params.id);
+  if (!(await canViewPost(v, id))) throw new HttpError(404, "Post nahi mila");
+  const items = await q(sql`
+    select c.id, c.parent_id as "parentId", c.body, c.created_at as "createdAt", u.id as "userId", u.username, u.avatar_url as "avatarUrl", u.is_verified as verified,
+      (select count(*) from comment_likes cl where cl.comment_id=c.id)::int as "likeCount",
+      exists(select 1 from comment_likes cl where cl.comment_id=c.id and cl.user_id=${v}) as liked
+    from comments c join users u on u.id=c.user_id where c.post_id=${id}
+      and not exists(select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${v}))
+    order by c.id asc limit 400`);
+  return { items };
+});
+
+route("POST", "/posts/:id/comments", async (c) => {
+  const id = Number(c.params.id);
+  const body = String(c.body.body || "").trim().slice(0, 1000);
+  if (!body) throw new HttpError(400, "Kuch to likho 🙂");
+  if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post nahi mila");
+  const post = await q1(sql`select user_id as u, comments_off as off from posts where id=${id}`);
+  if (post.off) throw new HttpError(403, "Is post pe comments band hain");
+  let parentId: number | null = null;
+  let parentUser: number | null = null;
+  if (c.body.parentId) {
+    const par = await q1(sql`select id, parent_id as pid, user_id as u from comments where id=${Number(c.body.parentId)} and post_id=${id}`);
+    if (par) {
+      parentId = par.pid ?? par.id; // keep threads one level deep
+      parentUser = par.u;
+    }
+  }
+  const [row] = await db.insert(comments).values({ postId: id, userId: c.me.id, parentId, body }).returning();
+  const skip: number[] = [];
+  if (parentUser && parentUser !== post.u) {
+    await notify(parentUser, c.me.id, "reply", { postId: id, commentId: row.id, text: body });
+    skip.push(parentUser);
+  }
+  await notify(post.u, c.me.id, "comment", { postId: id, commentId: row.id, text: body });
+  skip.push(post.u);
+  await mentionNotify(body, c.me.id, id, row.id, skip);
+  return {
+    comment: {
+      id: row.id,
+      parentId: row.parentId,
+      body: row.body,
+      createdAt: row.createdAt,
+      userId: c.me.id,
+      username: c.me.username,
+      avatarUrl: c.me.avatarUrl,
+      verified: c.me.isVerified,
+      likeCount: 0,
+      liked: false,
+    },
+  };
+});
+
+route("DELETE", "/comments/:id", async (c) => {
+  const id = Number(c.params.id);
+  const cm = await q1(sql`select c.id, c.user_id as u, p.user_id as owner from comments c join posts p on p.id=c.post_id where c.id=${id}`);
+  if (!cm) return { ok: true };
+  if (cm.u !== c.me.id && cm.owner !== c.me.id) throw new HttpError(403, "Ye comment tumhara nahi hai");
+  await db.delete(comments).where(or(eq(comments.id, id), eq(comments.parentId, id)));
+  await db.execute(sql`delete from notifications where comment_id=${id}`);
+  return { ok: true };
+});
+
+route("POST", "/comments/:id/like", async (c) => {
+  const id = Number(c.params.id);
+  if (c.body.on === false) await db.delete(commentLikes).where(and(eq(commentLikes.commentId, id), eq(commentLikes.userId, c.me.id)));
+  else {
+    const ins = await db.insert(commentLikes).values({ commentId: id, userId: c.me.id }).onConflictDoNothing().returning({ c: commentLikes.commentId });
+    const cm = await q1(sql`select user_id as u, post_id as p from comments where id=${id}`);
+    if (ins.length && cm) await notify(cm.u, c.me.id, "comment_like", { postId: cm.p, commentId: id });
+  }
+  const n = await q1(sql`select count(*)::int as n from comment_likes where comment_id=${id}`);
+  return { liked: c.body.on !== false, likeCount: n?.n ?? 0 };
+});

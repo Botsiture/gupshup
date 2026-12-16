@@ -1,0 +1,287 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { and, eq, or, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { blocks, follows, reports, users } from "@/db/schema";
+import { checkPw, endSession, hashPw, startSession } from "./auth";
+import { HttpError, counts, listPosts, meInfo, notify, q, q1, relOf, userRow, visible } from "./q";
+import { route } from "./registry";
+
+const USERNAME = /^[a-z0-9_.]{3,24}$/;
+const esc = (s: string) => s.replace(/[\\%_]/g, "\\$&");
+
+/* ---------------- auth ---------------- */
+route(
+  "POST",
+  "/auth/signup",
+  async (c) => {
+    const username = String(c.body.username || "").trim().toLowerCase();
+    const name = String(c.body.name || "").trim().slice(0, 50) || username;
+    const pw = String(c.body.password || "");
+    if (!USERNAME.test(username)) throw new HttpError(400, "Username 3-24 chars ka ho: letters, numbers, _ ya .");
+    if (pw.length < 6) throw new HttpError(400, "Password kam se kam 6 characters ka rakho");
+    if (await q1(sql`select 1 from users where username=${username}`)) throw new HttpError(409, "Ye username pehle se kisi ka hai");
+    const [u] = await db.insert(users).values({ username, name, passwordHash: hashPw(pw) }).returning({ id: users.id });
+    // warm start: follow a few demo accounts, and a few of them follow back
+    await db.execute(sql`insert into follows (follower_id, following_id, status)
+      select ${u.id}, d.id, 'accepted' from users d where d.is_demo order by d.id limit 6 on conflict do nothing`);
+    const back = await q<{ id: number }>(sql`select id from users where is_demo order by id limit 3`);
+    for (const b of back) {
+      await db.execute(sql`insert into follows (follower_id, following_id, status) values (${b.id}, ${u.id}, 'accepted') on conflict do nothing`);
+      await notify(u.id, b.id, "follow");
+    }
+    await startSession(u.id);
+    return { ok: true };
+  },
+  true,
+);
+
+route(
+  "POST",
+  "/auth/login",
+  async (c) => {
+    const username = String(c.body.username || "").trim().toLowerCase().replace(/^@/, "");
+    const r = await q1(sql`select id, password_hash as h from users where username=${username}`);
+    if (!r || !checkPw(String(c.body.password || ""), r.h)) throw new HttpError(401, "Username ya password galat hai");
+    await startSession(r.id);
+    return { ok: true };
+  },
+  true,
+);
+
+route("POST", "/auth/logout", async () => {
+  await endSession();
+  return { ok: true };
+});
+
+/* ---------------- me ---------------- */
+route("GET", "/me", (c) => meInfo(c.me.id));
+route("GET", "/counts", (c) => counts(c.me.id));
+
+route("PATCH", "/me", async (c) => {
+  const b = c.body;
+  const patch: Partial<typeof users.$inferInsert> = {};
+  if (typeof b.name === "string") patch.name = b.name.trim().slice(0, 50) || c.me.name;
+  if (typeof b.bio === "string") patch.bio = b.bio.slice(0, 200);
+  if (typeof b.website === "string") patch.website = b.website.trim().slice(0, 100);
+  if (b.avatarUrl === null || (typeof b.avatarUrl === "string" && b.avatarUrl.startsWith("/api/media/"))) patch.avatarUrl = b.avatarUrl;
+  if (typeof b.hideLikes === "boolean") patch.hideLikes = b.hideLikes;
+  if (typeof b.isPrivate === "boolean") {
+    patch.isPrivate = b.isPrivate;
+    if (!b.isPrivate) await db.update(follows).set({ status: "accepted" }).where(and(eq(follows.followingId, c.me.id), eq(follows.status, "pending")));
+  }
+  if (typeof b.username === "string" && b.username.trim().toLowerCase() !== c.me.username) {
+    const un = b.username.trim().toLowerCase();
+    if (!USERNAME.test(un)) throw new HttpError(400, "Username 3-24 chars ka ho: letters, numbers, _ ya .");
+    if (await q1(sql`select 1 from users where username=${un}`)) throw new HttpError(409, "Ye username pehle se kisi ka hai");
+    patch.username = un;
+  }
+  if (Object.keys(patch).length) await db.update(users).set(patch).where(eq(users.id, c.me.id));
+  return meInfo(c.me.id);
+});
+
+route("POST", "/me/password", async (c) => {
+  if (!checkPw(String(c.body.current || ""), c.me.passwordHash)) throw new HttpError(400, "Purana password galat hai");
+  const n = String(c.body.next || "");
+  if (n.length < 6) throw new HttpError(400, "Naya password kam se kam 6 characters ka ho");
+  await db.update(users).set({ passwordHash: hashPw(n) }).where(eq(users.id, c.me.id));
+  return { ok: true };
+});
+
+route("DELETE", "/me", async (c) => {
+  if (!checkPw(String(c.body.password || ""), c.me.passwordHash)) throw new HttpError(400, "Password galat hai");
+  await db.delete(users).where(eq(users.id, c.me.id));
+  await endSession();
+  return { ok: true };
+});
+
+/* ---------------- profiles ---------------- */
+route("GET", "/users/:username", async (c) => {
+  const v = c.me.id;
+  const u = await q1(sql`
+    select u.id,u.username,u.name,u.bio,u.website,u.avatar_url as "avatarUrl",u.is_private as "isPrivate",u.is_verified as verified,
+      (select count(*) from posts p where p.user_id=u.id)::int as "postCount",
+      (select count(*) from follows f where f.following_id=u.id and f.status='accepted')::int as followers,
+      (select count(*) from follows f where f.follower_id=u.id and f.status='accepted')::int as following,
+      ${relOf(v, sql`u.id`)} as rel,
+      exists(select 1 from follows f where f.follower_id=u.id and f.following_id=${v} and f.status='accepted') as "followsMe",
+      exists(select 1 from blocks b where b.blocker_id=${v} and b.blocked_id=u.id) as blocked,
+      exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now()) as "hasStory",
+      exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now() and not exists(select 1 from story_views sv where sv.story_id=s.id and sv.user_id=${v})) as "storyUnseen"
+    from users u where u.username=${c.params.username.toLowerCase()}
+      and not exists(select 1 from blocks b where b.blocker_id=u.id and b.blocked_id=${v})`);
+  if (!u) throw new HttpError(404, "Ye account mila nahi");
+  const canView = !u.blocked && (!u.isPrivate || u.id === v || u.rel === "accepted");
+  const highlights = canView
+    ? await q(sql`select h.id, h.title, h.cover_url as "coverUrl",
+        (select s.bg from stories s join highlight_stories hs on hs.story_id=s.id where hs.highlight_id=h.id order by s.id limit 1) as bg
+        from highlights h where h.user_id=${u.id} order by h.id desc`)
+    : [];
+  return { user: u, canView, isMe: u.id === v, highlights };
+});
+
+route("GET", "/users/:username/posts", async (c) => {
+  const v = c.me.id;
+  const u = await q1(sql`select id, username, is_private as "isPrivate", ${relOf(v, sql`u.id`)} as rel from users u where username=${c.params.username.toLowerCase()}`);
+  if (!u) throw new HttpError(404, "Ye account mila nahi");
+  if (u.isPrivate && u.id !== v && u.rel !== "accepted") return { items: [], next: null, locked: true };
+  const kind = c.query.get("kind") || "all";
+  const off = Number(c.query.get("cursor") || 0);
+  const where =
+    kind === "reel"
+      ? sql`p.user_id=${u.id} and p.kind='reel'`
+      : kind === "tagged"
+        ? sql`p.caption ~* ${"@" + u.username.replace(/\./g, "\\.") + "([^[:alnum:]_.]|$)"} and p.user_id<>${u.id}`
+        : sql`p.user_id=${u.id}`;
+  const items = await listPosts(v, where, sql`p.id desc`, 24, off);
+  return { items, next: items.length === 24 ? off + 24 : null };
+});
+
+route("GET", "/saved", async (c) => {
+  const off = Number(c.query.get("cursor") || 0);
+  const items = await listPosts(
+    c.me.id,
+    sql`exists(select 1 from saves s where s.post_id=p.id and s.user_id=${c.me.id})`,
+    sql`(select s.created_at from saves s where s.post_id=p.id and s.user_id=${c.me.id}) desc`,
+    24,
+    off,
+  );
+  return { items, next: items.length === 24 ? off + 24 : null };
+});
+
+async function userList(c: { me: { id: number }; params: Record<string, string> }, dir: "followers" | "following") {
+  const v = c.me.id;
+  const t = await q1(sql`select id, is_private as "isPrivate", ${relOf(v, sql`u.id`)} as rel from users u where username=${c.params.username.toLowerCase()}`);
+  if (!t) throw new HttpError(404, "Ye account mila nahi");
+  if (t.isPrivate && t.id !== v && t.rel !== "accepted") throw new HttpError(403, "Ye account private hai");
+  const [a, b] = dir === "followers" ? [sql`f.following_id`, sql`f.follower_id`] : [sql`f.follower_id`, sql`f.following_id`];
+  const items = await q(sql`select ${userRow(v)} from follows f join users u on u.id=${b} where ${a}=${t.id} and f.status='accepted' order by f.created_at desc limit 200`);
+  return { items: items.map((x: any) => ({ ...x, isMe: x.id === v })) };
+}
+route("GET", "/users/:username/followers", (c) => userList(c, "followers"));
+route("GET", "/users/:username/following", (c) => userList(c, "following"));
+
+/* ---------------- follow / block / report ---------------- */
+route("POST", "/users/:username/follow", async (c) => {
+  const me = c.me.id;
+  const t = await q1(sql`select id, is_private as "isPrivate" from users where username=${c.params.username.toLowerCase()}`);
+  if (!t) throw new HttpError(404, "Ye account mila nahi");
+  if (t.id === me) throw new HttpError(400, "Khud ko follow nahi kar sakte 😅");
+  await db.execute(sql`delete from notifications where user_id=${t.id} and actor_id=${me} and type in ('follow','follow_request')`);
+  if (c.body.on === false) {
+    await db.delete(follows).where(and(eq(follows.followerId, me), eq(follows.followingId, t.id)));
+    return { rel: "none" };
+  }
+  if (await q1(sql`select 1 from blocks b where (b.blocker_id=${me} and b.blocked_id=${t.id}) or (b.blocker_id=${t.id} and b.blocked_id=${me})`))
+    throw new HttpError(403, "Follow nahi ho sakta");
+  const status = t.isPrivate ? "pending" : "accepted";
+  await db.execute(sql`insert into follows (follower_id, following_id, status) values (${me}, ${t.id}, ${status}) on conflict do nothing`);
+  const rel = (await q1(sql`select status from follows where follower_id=${me} and following_id=${t.id}`))?.status ?? status;
+  await notify(t.id, me, rel === "pending" ? "follow_request" : "follow");
+  return { rel };
+});
+
+route("POST", "/requests/:userId", async (c) => {
+  const other = Number(c.params.userId);
+  await db.execute(sql`delete from notifications where user_id=${c.me.id} and actor_id=${other} and type='follow_request'`);
+  if (c.body.accept) {
+    await db.update(follows).set({ status: "accepted" }).where(and(eq(follows.followerId, other), eq(follows.followingId, c.me.id), eq(follows.status, "pending")));
+    await notify(other, c.me.id, "follow_accept");
+    await notify(c.me.id, other, "follow");
+  } else {
+    await db.delete(follows).where(and(eq(follows.followerId, other), eq(follows.followingId, c.me.id), eq(follows.status, "pending")));
+  }
+  return { ok: true };
+});
+
+route("POST", "/users/:username/block", async (c) => {
+  const t = await q1(sql`select id from users where username=${c.params.username.toLowerCase()}`);
+  if (!t || t.id === c.me.id) throw new HttpError(400, "Ye nahi ho sakta");
+  if (c.body.on === false) {
+    await db.delete(blocks).where(and(eq(blocks.blockerId, c.me.id), eq(blocks.blockedId, t.id)));
+  } else {
+    await db.execute(sql`insert into blocks (blocker_id, blocked_id) values (${c.me.id}, ${t.id}) on conflict do nothing`);
+    await db.delete(follows).where(or(and(eq(follows.followerId, c.me.id), eq(follows.followingId, t.id)), and(eq(follows.followerId, t.id), eq(follows.followingId, c.me.id))));
+  }
+  return { blocked: c.body.on !== false };
+});
+
+route("POST", "/users/:username/report", async (c) => {
+  const t = await q1(sql`select id from users where username=${c.params.username.toLowerCase()}`);
+  if (!t) throw new HttpError(404, "Ye account mila nahi");
+  await db.insert(reports).values({ reporterId: c.me.id, targetType: "user", targetId: t.id, reason: String(c.body.reason || "").slice(0, 200) });
+  return { ok: true };
+});
+
+route("GET", "/blocked", async (c) => ({
+  items: await q(sql`select u.id, u.username, u.name, u.avatar_url as "avatarUrl", u.is_verified as verified from blocks b join users u on u.id=b.blocked_id where b.blocker_id=${c.me.id} order by b.created_at desc`),
+}));
+
+/* ---------------- discovery ---------------- */
+route("GET", "/search", async (c) => {
+  const v = c.me.id;
+  const term = (c.query.get("q") || "").trim().replace(/^[@#]/, "");
+  if (!term) return { users: [], tags: [] };
+  const pat = `%${esc(term)}%`;
+  const users_ = await q(sql`
+    select ${userRow(v)}, (select count(*) from follows f where f.following_id=u.id and f.status='accepted')::int as followers
+    from users u
+    where (u.username ilike ${pat} or u.name ilike ${pat}) and u.id<>${v}
+      and not exists(select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${v}))
+    order by (u.username ilike ${esc(term) + "%"}) desc, followers desc limit 10`);
+  const tags = await q(sql`
+    select lower((t.m)[1]) as tag, count(*)::int as n from posts p, regexp_matches(p.caption, '#([[:alnum:]_]+)', 'g') as t(m)
+    where lower((t.m)[1]) like ${esc(term.toLowerCase()) + "%"} group by 1 order by n desc limit 6`);
+  return { users: users_, tags };
+});
+
+route("GET", "/trending", async () => ({
+  tags: await q(sql`
+    select lower((t.m)[1]) as tag, count(*)::int as n from posts p, regexp_matches(p.caption, '#([[:alnum:]_]+)', 'g') as t(m)
+    where p.created_at > now() - interval '60 days' group by 1 order by n desc, tag limit 10`),
+}));
+
+route("GET", "/suggestions", async (c) => {
+  const v = c.me.id;
+  const lim = Math.min(Number(c.query.get("limit") || 6), 20);
+  const items = await q(sql`
+    select ${userRow(v)}, (select count(*) from follows f where f.following_id=u.id and f.status='accepted')::int as followers,
+      (select count(*) from follows f1 join follows f2 on f2.follower_id=f1.following_id and f2.following_id=u.id and f2.status='accepted' where f1.follower_id=${v} and f1.status='accepted')::int as mutual
+    from users u
+    where u.id<>${v} and not exists(select 1 from follows f where f.follower_id=${v} and f.following_id=u.id)
+      and not exists(select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${v}))
+    order by mutual desc, followers desc, u.id limit ${lim}`);
+  return { items };
+});
+
+route("GET", "/share/targets", async (c) => {
+  const v = c.me.id;
+  const items = await q(sql`
+    select ${userRow(v)} from users u
+    where u.id<>${v} and (exists(select 1 from follows f where f.follower_id=${v} and f.following_id=u.id and f.status='accepted')
+      or exists(select 1 from conversations cv where (cv.user_a=${v} and cv.user_b=u.id) or (cv.user_b=${v} and cv.user_a=u.id)))
+      and not exists(select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${v}))
+    order by u.name limit 60`);
+  return { items };
+});
+
+/* ---------------- notifications ---------------- */
+route("GET", "/notifications", async (c) => {
+  const v = c.me.id;
+  const items = await q(sql`
+    select n.id, n.type, n.text, n.read, n.created_at as "createdAt", n.post_id as "postId", n.comment_id as "commentId",
+      a.id as "actorId", a.username, a.name, a.avatar_url as "avatarUrl", a.is_verified as verified,
+      (select m.url from post_media m where m.post_id=n.post_id order by m.position limit 1) as thumb,
+      (select m.type from post_media m where m.post_id=n.post_id order by m.position limit 1) as "thumbType",
+      ${relOf(v, sql`a.id`)} as rel,
+      exists(select 1 from follows f where f.follower_id=a.id and f.following_id=${v} and f.status='pending') as pending
+    from notifications n join users a on a.id=n.actor_id
+    where n.user_id=${v} order by n.id desc limit 80`);
+  return { items };
+});
+
+route("POST", "/notifications/read", async (c) => {
+  await db.execute(sql`update notifications set read=true where user_id=${c.me.id} and not read`);
+  return counts(c.me.id);
+});
+
+export { visible };

@@ -1,0 +1,172 @@
+"use client";
+import Link from "next/link";
+import { memo, useEffect, useRef, useState } from "react";
+import { api, compact } from "@/lib/client";
+import { useEvent, useInfinite } from "@/lib/hooks";
+import type { PostDTO } from "@/lib/types";
+import { useApp } from "@/components/app";
+import { usePostActions } from "@/components/PostCard";
+import { Avatar, Empty, Icon, Rich, Spinner, VB } from "@/components/ui";
+
+const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved: (id: number) => void }) {
+  const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved(post.id));
+  const { muted, toggleMute } = app;
+  const wrap = useRef<HTMLDivElement>(null);
+  const vid = useRef<HTMLVideoElement>(null);
+  const bar = useRef<HTMLElement>(null);
+  const [flash, setFlash] = useState<"play" | "pause" | null>(null);
+  const [burst, setBurst] = useState(0);
+  const last = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [rel, setRel] = useState(post.rel);
+
+  useEffect(() => {
+    const v = vid.current;
+    const el = wrap.current;
+    if (!v || !el) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) v.play().catch(() => {});
+        else {
+          v.pause();
+          v.currentTime = 0;
+        }
+      },
+      { root: el.closest(".clips"), threshold: 0.65 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (vid.current) vid.current.muted = muted;
+  }, [muted]);
+
+  const tap = () => {
+    const now = Date.now();
+    clearTimeout(timer.current);
+    if (now - last.current < 280) {
+      like(true);
+      setBurst((b) => b + 1);
+      last.current = 0;
+      return;
+    }
+    last.current = now;
+    timer.current = setTimeout(() => {
+      const v = vid.current;
+      if (!v) return;
+      if (v.paused) {
+        v.play().catch(() => {});
+        setFlash("play");
+      } else {
+        v.pause();
+        setFlash("pause");
+      }
+      setTimeout(() => setFlash(null), 700);
+    }, 280);
+  };
+
+  const m = p.media[0];
+  return (
+    <div className="clip">
+      <div className="cv" ref={wrap}>
+        <video
+          ref={vid}
+          src={m?.url}
+          loop
+          playsInline
+          muted={muted}
+          preload="metadata"
+          onClick={tap}
+          onTimeUpdate={(e) => {
+            const v = e.currentTarget;
+            if (bar.current && v.duration) bar.current.style.width = (v.currentTime / v.duration) * 100 + "%";
+          }}
+        />
+        <div className="shade" />
+        <button className="mute" style={{ top: 14, right: 14, bottom: "auto" }} aria-label={muted ? "Sound on" : "Mute"} onClick={toggleMute}>
+          <Icon n={muted ? "mute" : "volume"} />
+        </button>
+        {flash && (
+          <div className="pp" key={flash}>
+            {flash === "pause" ? (
+              <svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" /></svg>
+            )}
+          </div>
+        )}
+        {burst > 0 && (
+          <div className="burst" key={burst}>
+            <Icon n="heart" fill />
+          </div>
+        )}
+        <div className="info">
+          <div className="row" style={{ gap: 8 }}>
+            <Link href={`/${p.username}`}>
+              <Avatar u={p} size={34} />
+            </Link>
+            <Link href={`/${p.username}`}>
+              <b>{p.username}<VB show={p.verified} /></b>
+            </Link>
+            {!mine && rel === "none" && (
+              <button
+                className="fbtn"
+                onClick={async () => {
+                  const d = await api<{ rel: PostDTO["rel"] }>(`/users/${p.username}/follow`, { body: { on: true } }).catch(() => null);
+                  if (d) setRel(d.rel);
+                }}
+              >
+                Follow
+              </button>
+            )}
+          </div>
+          {p.caption && <p><Rich text={p.caption} /></p>}
+          {p.location && <p style={{ opacity: 0.8, fontSize: 12 }}><Icon n="pin" size={12} style={{ verticalAlign: -1 }} /> {p.location}</p>}
+        </div>
+        <div className="rail2">
+          <button className={"act" + (p.liked ? " liked" : "")} aria-label="Like" onClick={() => like(!p.liked)}>
+            <Icon n="heart" />
+            {!p.hideLikes && <span>{compact(p.likeCount)}</span>}
+          </button>
+          <button className="act" aria-label="Comments" onClick={() => app.openPost(p.id)}>
+            <Icon n="comment" />
+            <span>{compact(p.commentCount)}</span>
+          </button>
+          <button className="act" aria-label="Share" onClick={() => app.share(p.id)}>
+            <Icon n="send" />
+          </button>
+          <button className={"act" + (p.saved ? " saved" : "")} aria-label="Save" onClick={save}>
+            <Icon n="bookmark" />
+          </button>
+          <button className="act" aria-label="Aur" onClick={openMenu}>
+            <Icon n="more" />
+          </button>
+        </div>
+        <div className="prog"><i ref={bar} /></div>
+      </div>
+      {modals}
+    </div>
+  );
+});
+
+export default function ClipsPage() {
+  const app = useApp();
+  const { items, setItems, loading, sentinel, hasMore, reload } = useInfinite<PostDTO>("/clips", ".clips");
+  useEvent("gs:posted", reload);
+  return (
+    <div className="clips" style={{ position: "relative" }}>
+      {loading ? (
+        <div style={{ height: "100%", display: "grid", placeItems: "center" }}><Spinner /></div>
+      ) : items.length === 0 ? (
+        <div style={{ height: "100%", display: "grid", placeItems: "center" }}>
+          <Empty em="🎬" title="Abhi koi clip nahi" sub="Pehli clip tum daal do!">
+            <button className="btn lime" style={{ marginTop: 14 }} onClick={() => app.openCreate("clip")}>Clip banao</button>
+          </Empty>
+        </div>
+      ) : (
+        items.map((p) => <Clip key={p.id} post={p} onRemoved={(id) => setItems((l) => l.filter((x) => x.id !== id))} />)
+      )}
+      {hasMore && <div ref={sentinel} style={{ height: 2 }} />}
+    </div>
+  );
+}

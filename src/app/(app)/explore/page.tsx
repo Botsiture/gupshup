@@ -1,0 +1,42 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { api } from "@/lib/client";
+import { useInfinite } from "@/lib/hooks";
+import type { PostDTO } from "@/lib/types";
+import { PostGrid } from "@/components/Grid";
+import { SuggestionStrip } from "@/components/Suggestions";
+import { Empty, Spinner } from "@/components/ui";
+
+export default function ExplorePage() {
+  const { items, loading, sentinel, hasMore } = useInfinite<PostDTO>("/explore");
+  const [tags, setTags] = useState<{ tag: string; n: number }[]>([]);
+  useEffect(() => {
+    api<{ tags: { tag: string; n: number }[] }>("/trending").then((d) => setTags(d.tags)).catch(() => {});
+  }, []);
+  return (
+    <div style={{ maxWidth: 960, margin: "0 auto" }}>
+      <div className="head rise">
+        <div>
+          <h1>Explore</h1>
+          <p className="sub">Naye log, naye vibes — jo trend kar raha hai</p>
+        </div>
+      </div>
+      {tags.length > 0 && (
+        <div className="chips rise" style={{ marginBottom: 14, ["--i" as string]: 1 }}>
+          {tags.map((t) => (
+            <Link key={t.tag} href={`/tag/${t.tag}`}>
+              #{t.tag} <span className="sub">{t.n}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+      <div className="rise" style={{ marginBottom: 16, ["--i" as string]: 2 }}>
+        <h2 style={{ margin: "0 4px 8px" }}>Inhe jaan lo</h2>
+        <SuggestionStrip />
+      </div>
+      {loading ? <Spinner /> : items.length === 0 ? <Empty em="🔭" title="Abhi kuch nahi mila" sub="Thodi der baad aao, naya content aata rehta hai" /> : <PostGrid items={items} mosaic />}
+      {hasMore && <div ref={sentinel}><Spinner /></div>}
+    </div>
+  );
+}

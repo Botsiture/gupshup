@@ -1,0 +1,232 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { and, eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { conversations, highlightStories, highlights, messageReactions, messages, stories, storyViews } from "@/db/schema";
+import { HttpError, canViewPost, notify, q, q1, userRow, visible } from "./q";
+import { route } from "./registry";
+
+/* ---------------- stories (vibes) ---------------- */
+const storyCols = (v: number) => sql`
+  s.id, s.url, s.type, s.text, s.bg, s.created_at as "createdAt", s.expires_at as "expiresAt",
+  u.id as "userId", u.username, u.name, u.avatar_url as "avatarUrl",
+  exists(select 1 from story_views sv where sv.story_id=s.id and sv.user_id=${v}) as seen,
+  coalesce((select sv.liked from story_views sv where sv.story_id=s.id and sv.user_id=${v}),false) as liked,
+  (select count(*) from story_views sv where sv.story_id=s.id)::int as "viewCount"`;
+
+function group(rows: any[], v: number) {
+  const m = new Map<number, any>();
+  for (const r of rows) {
+    let g = m.get(r.userId);
+    if (!g) {
+      g = { user: { id: r.userId, username: r.username, name: r.name, avatarUrl: r.avatarUrl }, isMe: r.userId === v, stories: [] };
+      m.set(r.userId, g);
+    }
+    g.stories.push({ id: r.id, url: r.url, type: r.type, text: r.text, bg: r.bg, createdAt: r.createdAt, seen: r.seen, liked: r.liked, viewCount: r.viewCount });
+  }
+  return [...m.values()].map((g) => ({ ...g, allSeen: g.stories.every((s: any) => s.seen) }));
+}
+
+route("GET", "/stories", async (c) => {
+  const v = c.me.id;
+  const rows = await q(sql`
+    select ${storyCols(v)} from stories s join users u on u.id=s.user_id
+    where s.expires_at>now() and (u.id=${v} or exists(select 1 from follows f where f.follower_id=${v} and f.following_id=u.id and f.status='accepted'))
+      and not exists(select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${v}))
+    order by s.id asc`);
+  const groups = group(rows, v);
+  const mine = groups.find((g) => g.isMe) ?? { user: { id: v, username: c.me.username, name: c.me.name, avatarUrl: c.me.avatarUrl }, isMe: true, stories: [], allSeen: true };
+  const others = groups
+    .filter((g) => !g.isMe)
+    .sort((a, b) => Number(a.allSeen) - Number(b.allSeen) || b.stories[b.stories.length - 1].id - a.stories[a.stories.length - 1].id);
+  return { groups: [mine, ...others] };
+});
+
+route("GET", "/stories/archive", async (c) => {
+  const items = await q(sql`select s.id, s.url, s.type, s.text, s.bg, s.created_at as "createdAt" from stories s where s.user_id=${c.me.id} order by s.id desc limit 60`);
+  return { items };
+});
+
+route("GET", "/stories/user/:username", async (c) => {
+  const v = c.me.id;
+  const rows = await q(sql`
+    select ${storyCols(v)} from stories s join users u on u.id=s.user_id
+    where s.expires_at>now() and u.username=${c.params.username.toLowerCase()} and ${visible(v)} order by s.id asc`);
+  return { groups: group(rows, v) };
+});
+
+route("POST", "/stories", async (c) => {
+  const type = ["image", "video", "text"].includes(c.body.type) ? c.body.type : "image";
+  const url = String(c.body.url || "");
+  if (type !== "text" && !url.startsWith("/api/media/")) throw new HttpError(400, "Photo ya video chahiye");
+  const text = String(c.body.text || "").slice(0, 280);
+  if (type === "text" && !text.trim()) throw new HttpError(400, "Kuch likho to sahi");
+  const [s] = await db
+    .insert(stories)
+    .values({ userId: c.me.id, url: type === "text" ? "" : url, type, text, bg: String(c.body.bg || "").slice(0, 200), expiresAt: new Date(Date.now() + 24 * 3600e3) })
+    .returning({ id: stories.id });
+  return { id: s.id };
+});
+
+route("POST", "/stories/:id/view", async (c) => {
+  const id = Number(c.params.id);
+  const s = await q1(sql`select user_id as u from stories s join users u on u.id=s.user_id where s.id=${id} and ${visible(c.me.id)}`);
+  if (s && s.u !== c.me.id) await db.execute(sql`insert into story_views (story_id, user_id) values (${id}, ${c.me.id}) on conflict do nothing`);
+  return { ok: true };
+});
+
+route("POST", "/stories/:id/like", async (c) => {
+  const id = Number(c.params.id);
+  const on = c.body.on !== false;
+  await db.execute(sql`insert into story_views (story_id, user_id, liked) values (${id}, ${c.me.id}, ${on}) on conflict (story_id, user_id) do update set liked=${on}`);
+  const s = await q1(sql`select user_id as u from stories where id=${id}`);
+  if (s && on) await notify(s.u, c.me.id, "story_like");
+  return { liked: on };
+});
+
+route("GET", "/stories/:id/viewers", async (c) => {
+  const id = Number(c.params.id);
+  const own = await q1(sql`select 1 from stories where id=${id} and user_id=${c.me.id}`);
+  if (!own) throw new HttpError(403, "Sirf owner dekh sakta hai");
+  const items = await q(sql`select ${userRow(c.me.id)}, sv.liked from story_views sv join users u on u.id=sv.user_id where sv.story_id=${id} order by sv.created_at desc`);
+  return { items };
+});
+
+route("DELETE", "/stories/:id", async (c) => {
+  await db.delete(stories).where(and(eq(stories.id, Number(c.params.id)), eq(stories.userId, c.me.id)));
+  return { ok: true };
+});
+
+/* ---------------- highlights ---------------- */
+route("POST", "/highlights", async (c) => {
+  const ids: number[] = (Array.isArray(c.body.storyIds) ? c.body.storyIds : []).map(Number).filter(Boolean).slice(0, 30);
+  const title = String(c.body.title || "").trim().slice(0, 20) || "Highlights";
+  if (!ids.length) throw new HttpError(400, "Kam se kam ek vibe chuno");
+  const mine = await q<{ id: number; url: string }>(sql`select id, url from stories where user_id=${c.me.id} and id in (${sql.join(ids.map((i) => sql`${i}`), sql`,`)}) order by id`);
+  if (!mine.length) throw new HttpError(400, "Vibes mili nahi");
+  const [h] = await db.insert(highlights).values({ userId: c.me.id, title, coverUrl: mine.find((m) => m.url)?.url ?? "" }).returning({ id: highlights.id });
+  await db.insert(highlightStories).values(mine.map((m) => ({ highlightId: h.id, storyId: m.id })));
+  return { id: h.id };
+});
+
+route("GET", "/highlights/:id", async (c) => {
+  const v = c.me.id;
+  const rows = await q(sql`
+    select ${storyCols(v)} from highlights h join highlight_stories hs on hs.highlight_id=h.id join stories s on s.id=hs.story_id join users u on u.id=s.user_id
+    where h.id=${Number(c.params.id)} and ${visible(v)} order by s.id asc`);
+  return { groups: group(rows, v) };
+});
+
+route("DELETE", "/highlights/:id", async (c) => {
+  await db.execute(sql`delete from highlights where id=${Number(c.params.id)} and user_id=${c.me.id}`);
+  return { ok: true };
+});
+
+/* ---------------- chats (gupshup) ---------------- */
+const typing: Map<number, number> = ((globalThis as any).__gsTyping ??= new Map());
+
+async function member(chatId: number, v: number) {
+  const c = await q1(sql`select id, case when user_a=${v} then user_b else user_a end as other from conversations where id=${chatId} and (user_a=${v} or user_b=${v})`);
+  if (!c) throw new HttpError(404, "Chat nahi mili");
+  return c as { id: number; other: number };
+}
+
+route("GET", "/chats", async (c) => {
+  const v = c.me.id;
+  const items = await q(sql`
+    select c.id, u.id as "userId", u.username, u.name, u.avatar_url as "avatarUrl", u.is_verified as verified,
+      lm.body, lm.kind, lm.sender_id as "lastSender", coalesce(lm.created_at, c.created_at) as "lastAt",
+      (select count(*) from messages m where m.conversation_id=c.id and m.sender_id<>${v} and m.read_at is null)::int as unread,
+      exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now()) as "hasStory"
+    from conversations c
+    join users u on u.id = case when c.user_a=${v} then c.user_b else c.user_a end
+    left join lateral (select m.* from messages m where m.conversation_id=c.id order by m.id desc limit 1) lm on true
+    where (c.user_a=${v} or c.user_b=${v})
+      and not exists(select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${v}))
+    order by coalesce(lm.created_at, c.created_at) desc`);
+  return { items };
+});
+
+route("POST", "/chats", async (c) => {
+  const v = c.me.id;
+  let other = Number(c.body.userId || 0);
+  if (!other && c.body.username) other = (await q1(sql`select id from users where username=${String(c.body.username).toLowerCase()}`))?.id ?? 0;
+  if (!other || other === v) throw new HttpError(400, "Is user ko message nahi bhej sakte");
+  if (await q1(sql`select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=${other}) or (b.blocker_id=${other} and b.blocked_id=${v})`))
+    throw new HttpError(403, "Message nahi bhej sakte");
+  const [a, b] = v < other ? [v, other] : [other, v];
+  await db.execute(sql`insert into conversations (user_a, user_b) values (${a}, ${b}) on conflict do nothing`);
+  const conv = await q1(sql`select id from conversations where user_a=${a} and user_b=${b}`);
+  return { id: conv.id };
+});
+
+route("GET", "/chats/:id/messages", async (c) => {
+  const v = c.me.id;
+  const chatId = Number(c.params.id);
+  const m = await member(chatId, v);
+  await db.execute(sql`update messages set read_at=now() where conversation_id=${chatId} and sender_id<>${v} and read_at is null`);
+  const rows = await q(sql`
+    select * from (
+      select m.id, m.sender_id as "senderId", m.kind, m.body, m.media_url as "mediaUrl", m.post_id as "postId", m.read_at as "readAt", m.created_at as "createdAt",
+        (select json_agg(json_build_object('emoji',r.emoji,'userId',r.user_id)) from message_reactions r where r.message_id=m.id) as reactions,
+        (select json_build_object('id',p.id,'username',pu.username,'url',pm.url,'type',pm.type,'caption',left(p.caption,80))
+           from posts p join users pu on pu.id=p.user_id left join post_media pm on pm.post_id=p.id and pm.position=0 where p.id=m.post_id) as post
+      from messages m where m.conversation_id=${chatId} order by m.id desc limit 120
+    ) t order by id asc`);
+  const other = await q1(sql`select ${userRow(v)}, exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now()) as "hasStory" from users u where u.id=${m.other}`);
+  return { messages: rows, other, typing: (typing.get(chatId) ?? 0) > Date.now() };
+});
+
+const BOT = {
+  text: ["Haha sahi bola yaar 😂", "Arre waah! Aur batao, kya chal raha hai?", "Mast idea hai, chalo karte hain 🔥", "Acha acha, phir? 👀", "Pakka, done ✅", "Lol 😭😭 ye toh mast tha", "Chai pe milte hain phir? ☕", "Seriously? Yahi soch rahe the abhi 😮"],
+  image: ["Waah kya photo hai 😍", "Ye toh wallpaper material hai 🔥"],
+  post: ["Mast post hai yaar, bhejne ke liye thanks! 🙌", "Haha ye toh viral hone wala hai 😂"],
+  heart: ["❤️❤️"],
+};
+
+route("POST", "/chats/:id/messages", async (c) => {
+  const v = c.me.id;
+  const chatId = Number(c.params.id);
+  const m = await member(chatId, v);
+  if (await q1(sql`select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=${m.other}) or (b.blocker_id=${m.other} and b.blocked_id=${v})`))
+    throw new HttpError(403, "Message nahi bhej sakte");
+  const kind = ["text", "image", "video", "post", "story"].includes(c.body.kind) ? c.body.kind : "text";
+  const body = String(c.body.body || "").trim().slice(0, 2000);
+  const rawMedia = c.body.mediaUrl ? String(c.body.mediaUrl) : null;
+  const mediaUrl = rawMedia && (rawMedia.startsWith("/api/media/") || rawMedia.startsWith("https://")) ? rawMedia : null;
+  const postId = c.body.postId ? Number(c.body.postId) : null;
+  if (kind === "text" && !body) throw new HttpError(400, "Kuch likho");
+  if ((kind === "image" || kind === "video") && !mediaUrl?.startsWith("/api/media/")) throw new HttpError(400, "Media chahiye");
+  if (kind === "post" && (!postId || !(await canViewPost(v, postId)))) throw new HttpError(400, "Post share nahi ho sakta");
+  const [row] = await db.insert(messages).values({ conversationId: chatId, senderId: v, kind, body, mediaUrl, postId }).returning();
+  // demo accounts reply on their own so the chat feels alive
+  const o = await q1(sql`select is_demo as d from users where id=${m.other}`);
+  if (o?.d) {
+    const pool = kind === "image" ? BOT.image : kind === "post" ? BOT.post : body === "❤️" ? BOT.heart : BOT.text;
+    const reply = pool[Math.floor(Math.random() * pool.length)];
+    const delay = 2200 + Math.random() * 2200;
+    typing.set(chatId, Date.now() + delay + 300);
+    setTimeout(async () => {
+      try {
+        await db.insert(messages).values({ conversationId: chatId, senderId: m.other, kind: "text", body: reply });
+      } catch {}
+    }, delay);
+  }
+  return { message: row };
+});
+
+route("DELETE", "/messages/:id", async (c) => {
+  await db.delete(messages).where(and(eq(messages.id, Number(c.params.id)), eq(messages.senderId, c.me.id)));
+  return { ok: true };
+});
+
+route("POST", "/messages/:id/react", async (c) => {
+  const id = Number(c.params.id);
+  const msg = await q1(sql`select m.id from messages m join conversations cv on cv.id=m.conversation_id where m.id=${id} and (cv.user_a=${c.me.id} or cv.user_b=${c.me.id})`);
+  if (!msg) throw new HttpError(404, "Message nahi mila");
+  if (!c.body.emoji) await db.delete(messageReactions).where(and(eq(messageReactions.messageId, id), eq(messageReactions.userId, c.me.id)));
+  else
+    await db.execute(sql`insert into message_reactions (message_id, user_id, emoji) values (${id}, ${c.me.id}, ${String(c.body.emoji).slice(0, 8)}) on conflict (message_id, user_id) do update set emoji=excluded.emoji`);
+  return { ok: true };
+});
+
+export { conversations };

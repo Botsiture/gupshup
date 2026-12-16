@@ -1,0 +1,273 @@
+"use client";
+import Link from "next/link";
+import { createPortal } from "react-dom";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { api, FILTERS } from "@/lib/client";
+import type { Rel } from "@/lib/types";
+import { useApp } from "./app";
+
+/* ---------- icons ---------- */
+const P: Record<string, string> = {
+  home: '<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',
+  explore: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  clips: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/>',
+  chat: '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>',
+  bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>',
+  settings: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  heart: '<path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>',
+  comment: '<path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/>',
+  send: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+  bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/>',
+  more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  volume: '<path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 010 7M19 5a9.5 9.5 0 010 14"/>',
+  mute: '<path d="M11 5L6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
+  play: '<path d="M7 4l13 8-13 8z"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 006 0v-1a10 10 0 10-3.9 7.9"/>',
+  layers: '<path d="M12 2l10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
+  check: '<path d="M5 12l5 5L20 7"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+  logout: '<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  pin: '<path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  camera: '<path d="M3 8a2 2 0 012-2h2l2-2h6l2 2h2a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><circle cx="12" cy="13" r="4"/>',
+  type: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/>',
+};
+
+export function Icon({ n, size, fill, className, style }: { n: string; size?: number; fill?: boolean; className?: string; style?: CSSProperties }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill={fill ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      style={style}
+      aria-hidden
+      dangerouslySetInnerHTML={{ __html: P[n] ?? "" }}
+    />
+  );
+}
+
+/* ---------- avatar ---------- */
+const PAL = ["#ffb48a", "#5fe3c0", "#a99bff", "#e9d35a", "#6bb7ff", "#f4a6c8", "#c6f432", "#ffa640"];
+export const colorOf = (s: string) => PAL[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % PAL.length];
+
+export function Avatar({ u, size = 40, ring }: { u: { avatarUrl: string | null; username: string; name?: string }; size?: number; ring?: "new" | "seen" | null }) {
+  const [bad, setBad] = useState(false);
+  const inner = size - (ring ? 10 : 0);
+  const st = { "--s": inner + "px", "--c": colorOf(u.username) } as CSSProperties;
+  const el =
+    u.avatarUrl && !bad ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img className="av" src={u.avatarUrl} alt="" loading="lazy" decoding="async" style={st} onError={() => setBad(true)} />
+    ) : (
+      <span className="av" style={st}>
+        {(u.name || u.username).trim().slice(0, 2).toUpperCase()}
+      </span>
+    );
+  if (!ring) return el;
+  return <span className={"avr" + (ring === "new" ? " new" : "")}>{el}</span>;
+}
+
+export const VB = ({ show }: { show?: boolean }) => (show ? <i className="vb" title="Verified">✓</i> : null);
+
+/* ---------- modal ---------- */
+export function Modal({ children, onClose, width = 520, title }: { children: ReactNode; onClose: () => void; width?: number; title?: ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="ov" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="mod" style={{ "--w": width + "px" } as CSSProperties} role="dialog" aria-modal="true">
+        {title !== undefined && (
+          <div className="mh">
+            <span>{title}</span>
+            <button className="xbtn" onClick={onClose} aria-label="Band karo">
+              <Icon n="close" />
+            </button>
+          </div>
+        )}
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export function Menu({ items, onClose }: { items: { label: string; red?: boolean; run: () => void }[]; onClose: () => void }) {
+  return (
+    <Modal onClose={onClose} width={380}>
+      <div className="menu">
+        {items.map((it) => (
+          <button
+            key={it.label}
+            className={it.red ? "red" : ""}
+            onClick={() => {
+              onClose();
+              it.run();
+            }}
+          >
+            {it.label}
+          </button>
+        ))}
+        <button onClick={onClose} style={{ color: "var(--mu)" }}>
+          Cancel
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------- small bits ---------- */
+export const Spinner = () => <div className="spin" role="status" aria-label="Loading" />;
+
+export function Empty({ em, title, sub, children }: { em: string; title: string; sub?: string; children?: ReactNode }) {
+  return (
+    <div className="empty">
+      <span className="em">{em}</span>
+      <b>{title}</b>
+      {sub && <p>{sub}</p>}
+      {children}
+    </div>
+  );
+}
+
+export function PostSkeleton() {
+  return (
+    <div className="lite post" style={{ content: "normal" }}>
+      <div className="ph">
+        <div className="skel" style={{ width: 40, height: 40, borderRadius: "50%" }} />
+        <div style={{ flex: 1 }}>
+          <div className="skel" style={{ width: 120, height: 12 }} />
+          <div className="skel" style={{ width: 70, height: 10, marginTop: 6 }} />
+        </div>
+      </div>
+      <div className="skel" style={{ aspectRatio: "4/5", borderRadius: 0 }} />
+      <div style={{ padding: 14 }}>
+        <div className="skel" style={{ width: "60%", height: 12 }} />
+      </div>
+    </div>
+  );
+}
+
+export function CountUp({ n, d = 0, p = "", s = "" }: { n: number; d?: number; p?: string; s?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const t0 = performance.now();
+    let raf = 0;
+    const f = (now: number) => {
+      const k = Math.min((now - t0) / 1100, 1);
+      const v = n * (1 - Math.pow(1 - k, 4));
+      if (ref.current) ref.current.textContent = p + v.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d }) + s;
+      if (k < 1) raf = requestAnimationFrame(f);
+    };
+    raf = requestAnimationFrame(f);
+    return () => cancelAnimationFrame(raf);
+  }, [n, d, p, s]);
+  return <span ref={ref}>{p + n.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d }) + s}</span>;
+}
+
+/* ---------- rich text: #tags, @mentions, links ---------- */
+export function Rich({ text }: { text: string }) {
+  const parts = text.split(/(@[A-Za-z0-9_.]+|#[^\s#@.,!?;:()'"<>]+|https?:\/\/\S+)/g);
+  return (
+    <>
+      {parts.map((p, i) => {
+        if (i % 2 === 0) return <Fragment key={i}>{p}</Fragment>;
+        if (p[0] === "#") return <Link key={i} className="t" href={`/tag/${encodeURIComponent(p.slice(1).toLowerCase())}`}>{p}</Link>;
+        if (p[0] === "@") {
+          const trail = /\.+$/.exec(p)?.[0] ?? "";
+          const name = p.slice(1, p.length - trail.length);
+          return (
+            <Fragment key={i}>
+              <Link className="t" href={`/${name.toLowerCase()}`}>@{name}</Link>
+              {trail}
+            </Fragment>
+          );
+        }
+        return <a key={i} className="t" href={p} target="_blank" rel="noopener noreferrer">{p}</a>;
+      })}
+    </>
+  );
+}
+
+/* ---------- follow button ---------- */
+export function FollowBtn({ username, rel, onChange, big }: { username: string; rel: Rel; onChange?: (r: Rel) => void; big?: boolean }) {
+  const [r, setR] = useState<Rel>(rel);
+  const [busy, setBusy] = useState(false);
+  const { toast } = useApp();
+  useEffect(() => setR(rel), [rel]);
+  const click = async () => {
+    if (busy) return;
+    if (r === "accepted" && !confirm(`@${username} ko unfollow karna hai?`)) return;
+    const prev = r;
+    const on = r === "none";
+    setBusy(true);
+    setR(on ? "accepted" : "none");
+    try {
+      const d = await api<{ rel: Rel }>(`/users/${encodeURIComponent(username)}/follow`, { body: { on } });
+      setR(d.rel);
+      onChange?.(d.rel);
+      if (d.rel === "pending") toast("Request bhej di ✋");
+    } catch (e) {
+      setR(prev);
+      toast((e as Error).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <button className={"btn" + (r === "none" ? " lime" : "") + (big ? "" : " sm")} onClick={click} disabled={busy}>
+      {r === "none" ? "Follow" : r === "pending" ? "Requested" : "Following"}
+    </button>
+  );
+}
+
+/* ---------- video that plays only while on screen ---------- */
+export function AutoVideo({ src, filter, className, threshold = 0.6 }: { src: string; filter?: string; className?: string; threshold?: number }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const { muted } = useApp();
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) v.play().catch(() => {});
+      else v.pause();
+    }, { threshold });
+    io.observe(v);
+    return () => io.disconnect();
+  }, [threshold]);
+  useEffect(() => {
+    if (ref.current) ref.current.muted = muted;
+  }, [muted]);
+  return (
+    <video
+      ref={ref}
+      className={className}
+      src={src}
+      muted={muted}
+      loop
+      playsInline
+      preload="metadata"
+      style={filter && filter !== "none" ? { filter: FILTERS[filter]?.css } : undefined}
+    />
+  );
+}

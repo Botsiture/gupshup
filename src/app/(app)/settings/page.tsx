@@ -1,0 +1,166 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { api, compressImage, uploadFile } from "@/lib/client";
+import type { MeDTO } from "@/lib/types";
+import { useApp } from "@/components/app";
+import { Avatar, Icon, Modal, VB } from "@/components/ui";
+
+const ACCENTS: [string, string, string][] = [
+  ["lime", "#c6f432", "Nimbu"],
+  ["pink", "#ff6bbb", "Gulabi"],
+  ["cyan", "#4fd8ff", "Aasmani"],
+  ["orange", "#ffa640", "Kesariya"],
+  ["violet", "#a99bff", "Jamuni"],
+];
+
+function Switch({ on, set, label }: { on: boolean; set: (v: boolean) => void; label: string }) {
+  return <button type="button" className={"tg" + (on ? " on" : "")} role="switch" aria-checked={on} aria-label={label} onClick={() => set(!on)} />;
+}
+
+export default function SettingsPage() {
+  const { me, patchMe, toast } = useApp();
+  const [f, setF] = useState({ name: me.name, username: me.username, bio: me.bio, website: me.website });
+  const [saving, setSaving] = useState(false);
+  const [accent, setAccent] = useState("lime");
+  const [calm, setCalm] = useState(false);
+  const [pw, setPw] = useState({ current: "", next: "" });
+  const [blocked, setBlocked] = useState<{ id: number; username: string; name: string; avatarUrl: string | null; verified: boolean }[]>([]);
+  const [del, setDel] = useState(false);
+  const [delPw, setDelPw] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setAccent(document.documentElement.dataset.accent || "lime");
+    setCalm(document.documentElement.classList.contains("calm"));
+    api<{ items: typeof blocked }>("/blocked").then((d) => setBlocked(d.items)).catch(() => {});
+  }, []);
+
+  const apply = (d: { me: MeDTO }) => patchMe(d.me);
+  const save = async () => {
+    setSaving(true);
+    try {
+      apply(await api("/me", { method: "PATCH", body: f }));
+      toast("Profile save ho gaya ✅");
+    } catch (e) {
+      toast((e as Error).message);
+    }
+    setSaving(false);
+  };
+  const toggle = async (k: "isPrivate" | "hideLikes", v: boolean) => {
+    patchMe({ [k]: v });
+    try {
+      apply(await api("/me", { method: "PATCH", body: { [k]: v } }));
+      toast(k === "isPrivate" ? (v ? "Account ab private hai 🔒" : "Account public ho gaya 🌍") : v ? "Likes ab chhupe rahenge 🙈" : "Likes ab dikhenge");
+    } catch (e) {
+      patchMe({ [k]: !v });
+      toast((e as Error).message);
+    }
+  };
+  const photo = async (file: File) => {
+    try {
+      const up = await uploadFile(await compressImage(file, 600));
+      apply(await api("/me", { method: "PATCH", body: { avatarUrl: up.url } }));
+      toast("Nayi photo lag gayi 📸");
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+  const setAcc = (k: string) => {
+    setAccent(k);
+    document.documentElement.dataset.accent = k;
+    localStorage.setItem("gs-accent", k);
+  };
+  const setCalmMode = (v: boolean) => {
+    setCalm(v);
+    document.documentElement.classList.toggle("calm", v);
+    localStorage.setItem("gs-calm", v ? "1" : "0");
+  };
+
+  return (
+    <div style={{ maxWidth: 760, margin: "0 auto" }}>
+      <div className="head rise">
+        <div>
+          <h1>Settings</h1>
+          <p className="sub">Profile, privacy aur apna look — sab yahan</p>
+        </div>
+      </div>
+
+      <div className="lite card rise" style={{ ["--i" as string]: 1, marginBottom: 12 }}>
+        <h2 style={{ marginBottom: 12 }}>Profile</h2>
+        <div className="row" style={{ gap: 14, marginBottom: 16 }}>
+          <Avatar u={me} size={72} />
+          <div>
+            <b>{me.name}<VB show={me.verified} /></b>
+            <div className="row" style={{ marginTop: 8 }}>
+              <button className="btn sm lime" onClick={() => file.current?.click()}><Icon n="camera" size={13} style={{ verticalAlign: -2, marginRight: 5 }} />Photo badlo</button>
+              {me.avatarUrl && <button className="btn sm" onClick={async () => { apply(await api("/me", { method: "PATCH", body: { avatarUrl: null } })); toast("Photo hata di"); }}>Hatao</button>}
+            </div>
+            <input ref={file} type="file" hidden accept="image/*" onChange={(e) => { const x = e.target.files?.[0]; if (x) photo(x); e.target.value = ""; }} />
+          </div>
+        </div>
+        <div className="g" style={{ ["--c" as string]: "1fr 1fr", marginBottom: 0 }}>
+          <label className="f">Naam<input className="inp" value={f.name} maxLength={50} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+          <label className="f">Username<input className="inp" value={f.username} maxLength={24} autoCapitalize="none" onChange={(e) => setF({ ...f, username: e.target.value })} /></label>
+        </div>
+        <label className="f">Bio<textarea className="inp" rows={3} maxLength={200} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} placeholder="Apne baare me kuch bolo…" /></label>
+        <label className="f">Website / link<input className="inp" value={f.website} maxLength={100} onChange={(e) => setF({ ...f, website: e.target.value })} placeholder="yoursite.com" /></label>
+        <button className="btn lime" disabled={saving} onClick={save}>{saving ? "Save ho raha…" : "Save karo"}</button>
+      </div>
+
+      <div className="lite card rise" style={{ ["--i" as string]: 2, marginBottom: 12 }}>
+        <h2>Privacy</h2>
+        <div className="opt"><div><b>Private account</b><p className="sub">Sirf approve kiye hue log tumhare posts dekh paayenge</p></div><Switch on={me.isPrivate} set={(v) => toggle("isPrivate", v)} label="Private account" /></div>
+        <div className="opt" style={{ borderTop: "1px solid var(--ln)" }}><div><b>Like count chhupao</b><p className="sub">Tumhare saare posts pe likes ka number nahi dikhega</p></div><Switch on={me.hideLikes} set={(v) => toggle("hideLikes", v)} label="Like count chhupao" /></div>
+      </div>
+
+      <div className="lite card rise" style={{ ["--i" as string]: 3, marginBottom: 12 }}>
+        <h2>Look & feel</h2>
+        <p className="sub" style={{ margin: "4px 0 12px" }}>Accent colour chuno — poori app ka mood badal jayega</p>
+        <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+          {ACCENTS.map(([k, c, n]) => (
+            <button key={k} className={"swatch" + (accent === k ? " on" : "")} style={{ ["--c" as string]: c }} aria-label={n} title={n} onClick={() => setAcc(k)} />
+          ))}
+        </div>
+        <div className="opt" style={{ borderTop: "1px solid var(--ln)", marginTop: 12 }}><div><b>Calm mode</b><p className="sub">Animations kam karo (battery aur aankhon ke liye)</p></div><Switch on={calm} set={setCalmMode} label="Calm mode" /></div>
+      </div>
+
+      <div className="lite card rise" style={{ ["--i" as string]: 4, marginBottom: 12 }}>
+        <h2 style={{ marginBottom: 8 }}>Password badlo</h2>
+        <div className="g" style={{ ["--c" as string]: "1fr 1fr", marginBottom: 0 }}>
+          <label className="f">Purana<input className="inp" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></label>
+          <label className="f">Naya<input className="inp" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
+        </div>
+        <button className="btn" disabled={!pw.current || pw.next.length < 6} onClick={async () => { try { await api("/me/password", { body: pw }); setPw({ current: "", next: "" }); toast("Password badal gaya 🔐"); } catch (e) { toast((e as Error).message); } }}>Update karo</button>
+      </div>
+
+      <div className="lite card rise" style={{ ["--i" as string]: 5, marginBottom: 12 }}>
+        <h2 style={{ marginBottom: 8 }}>Blocked accounts</h2>
+        {blocked.length === 0 ? <p className="sub">Koi block nahi kiya 😇</p> : blocked.map((b) => (
+          <div key={b.id} className="li" style={{ cursor: "default" }}>
+            <Avatar u={b} size={38} />
+            <p><b>{b.username}</b><small>{b.name}</small></p>
+            <button className="btn sm" onClick={async () => { await api(`/users/${b.username}/block`, { body: { on: false } }); setBlocked((l) => l.filter((x) => x.id !== b.id)); toast("Unblock ho gaya"); }}>Unblock</button>
+          </div>
+        ))}
+      </div>
+
+      <div className="lite card rise" style={{ ["--i" as string]: 6, marginBottom: 12 }}>
+        <h2 style={{ marginBottom: 8 }}>Account</h2>
+        <div className="row" style={{ flexWrap: "wrap" }}>
+          <button className="btn" onClick={async () => { await api("/auth/logout", { body: {} }); window.location.href = "/login"; }}><Icon n="logout" size={14} style={{ verticalAlign: -2, marginRight: 6 }} />Logout</button>
+          <button className="btn red" onClick={() => setDel(true)}>Account delete karo</button>
+        </div>
+      </div>
+
+      {del && (
+        <Modal onClose={() => setDel(false)} title="Account delete? 😢" width={420}>
+          <div className="mb">
+            <p className="sub" style={{ marginBottom: 12 }}>Saare posts, vibes aur messages hamesha ke liye ud jaayenge. Confirm karne ke liye password daalo.</p>
+            <input className="inp" type="password" placeholder="Password" value={delPw} onChange={(e) => setDelPw(e.target.value)} autoFocus />
+            <button className="btn red" style={{ width: "100%", marginTop: 12, padding: 11 }} disabled={!delPw} onClick={async () => { try { await api("/me", { method: "DELETE", body: { password: delPw } }); window.location.href = "/login"; } catch (e) { toast((e as Error).message); } }}>Haan, delete kar do</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

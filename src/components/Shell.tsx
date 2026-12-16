@@ -1,0 +1,216 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { api } from "@/lib/client";
+import type { Counts, MeDTO, StoryGroup } from "@/lib/types";
+import { AppCtx, type App } from "./app";
+import { Liquid } from "./Liquid";
+import Search from "./Search";
+import { Avatar, Icon } from "./ui";
+import { ShareSheet, UsersModal } from "./Sheets";
+import PostModal from "./PostModal";
+import CreateModal from "./CreateModal";
+import StoryViewer from "./StoryViewer";
+
+export default function Shell({ initialMe, initialCounts, children }: { initialMe: MeDTO; initialCounts: Counts; children: ReactNode }) {
+  const pathname = usePathname();
+  const [me, setMe] = useState<MeDTO>(initialMe);
+  const [counts, setCounts] = useState<Counts>(initialCounts);
+  const [pending, setPending] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<{ id: number; m: string }[]>([]);
+  const [muted, setMuted] = useState(true);
+  const [postId, setPostId] = useState<number | null>(null);
+  const [create, setCreate] = useState<null | { tab: "post" | "vibe" | "clip" }>(null);
+  const [stories, setStories] = useState<null | { groups: StoryGroup[]; start: number }>(null);
+  const [users, setUsers] = useState<null | { title: string; url: string }>(null);
+  const [sharing, setSharing] = useState<number | null>(null);
+  const tid = useRef(0);
+
+  const refreshCounts = useCallback(() => {
+    api<Counts>("/counts").then(setCounts).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const iv = setInterval(() => !document.hidden && refreshCounts(), 12000);
+    const vis = () => !document.hidden && refreshCounts();
+    document.addEventListener("visibilitychange", vis);
+    window.addEventListener("gs:counts", refreshCounts);
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener("visibilitychange", vis);
+      window.removeEventListener("gs:counts", refreshCounts);
+    };
+  }, [refreshCounts]);
+
+  useEffect(() => {
+    setPending(null);
+    setPostId(null);
+    setUsers(null);
+    setSharing(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      const typing = /INPUT|TEXTAREA/.test(t.tagName) || t.isContentEditable;
+      if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !typing)) {
+        e.preventDefault();
+        document.getElementById("gs-search")?.focus();
+      }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
+
+  const toast = useCallback((m: string) => {
+    const id = ++tid.current;
+    setToasts((t) => [...t.slice(-2), { id, m }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3000);
+  }, []);
+
+  const app: App = useMemo(
+    () => ({
+      me,
+      patchMe: (p) => setMe((m) => ({ ...m, ...p })),
+      counts,
+      refreshCounts,
+      toast,
+      openPost: setPostId,
+      openCreate: (tab = "post") => setCreate({ tab }),
+      openStories: (groups, start) => setStories({ groups, start }),
+      openUsers: (title, url) => setUsers({ title, url }),
+      share: setSharing,
+      muted,
+      toggleMute: () => setMuted((m) => !m),
+    }),
+    [me, counts, refreshCounts, toast, muted],
+  );
+
+  const derived =
+    pathname === "/"
+      ? "feed"
+      : pathname.startsWith("/explore") || pathname.startsWith("/tag")
+        ? "explore"
+        : pathname.startsWith("/clips")
+          ? "clips"
+          : pathname.startsWith("/messages")
+            ? "chats"
+            : pathname.startsWith("/activity")
+              ? "activity"
+              : pathname.startsWith("/settings")
+                ? "settings"
+                : pathname.toLowerCase() === `/${me.username}`
+                  ? "me"
+                  : null;
+  const active = pending ?? derived;
+
+  const NAV = [
+    { k: "feed", href: "/", label: "Feed", icon: "home" },
+    { k: "explore", href: "/explore", label: "Explore", icon: "explore" },
+    { k: "clips", href: "/clips", label: "Clips", icon: "clips" },
+    { k: "chats", href: "/messages", label: "Gupshup", icon: "chat", badge: counts.messages },
+    { k: "activity", href: "/activity", label: "Activity", icon: "bell", badge: counts.notifications, hideM: true },
+    { k: "me", href: `/${me.username}`, label: "Profile", icon: "user" },
+    { k: "settings", href: "/settings", label: "Settings", icon: "settings", hideM: true },
+  ];
+
+  const checks = [
+    [!!me.avatarUrl, "Profile photo lagao"],
+    [!!me.bio, "Bio likho"],
+    [me.postCount > 0, "Pehla post daalo"],
+    [me.following >= 3, "3 log follow karo"],
+    [!!me.website, "Website/link add karo"],
+  ] as const;
+  const pct = Math.round((checks.filter((c) => c[0]).length / checks.length) * 100);
+  const hint = checks.find((c) => !c[0])?.[1] ?? "Sab set hai, mast! 🎉";
+
+  return (
+    <AppCtx.Provider value={app}>
+      <div className="bg">
+        <i />
+        <i />
+        <i />
+      </div>
+      <div className="app">
+        <aside className="side glass">
+          <Link href="/" className="brand">
+            <span className="logo">G</span>
+            <p>
+              <b>Gupshup</b>
+              <small>kuch bhi, kabhi bhi</small>
+            </p>
+          </Link>
+          <Liquid as="nav" activeKey={active} label="Main">
+            {NAV.map((n) => (
+              <Link
+                key={n.k}
+                href={n.href}
+                data-k={n.k}
+                className={"nav" + (active === n.k ? " on" : "") + (n.hideM ? " hide-m" : "")}
+                aria-current={active === n.k ? "page" : undefined}
+                aria-label={n.label}
+                onClick={() => setPending(n.k)}
+              >
+                <Icon n={n.icon} />
+                <span>{n.label}</span>
+                {!!n.badge && <em>{n.badge > 99 ? "99+" : n.badge}</em>}
+                {!!n.badge && <i className="badge nb2">{n.badge > 9 ? "9+" : n.badge}</i>}
+              </Link>
+            ))}
+          </Liquid>
+          <button className="btn lime hide-m" onClick={() => setCreate({ tab: "post" })}>
+            ＋ Kuch naya daalo
+          </button>
+          <div className="plan glass">
+            <b>Profile {pct}% ready</b>
+            <p className="sub">{hint}</p>
+            <div className="b2" style={{ marginTop: 8 }}>
+              <b key={pct} style={{ ["--w" as string]: pct + "%" }} />
+            </div>
+          </div>
+          <Link href={`/${me.username}`} className="me row">
+            <Avatar u={me} size={34} />
+            <p style={{ minWidth: 0 }}>
+              <b style={{ fontSize: 13, display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>{me.name}</b>
+              <span className="sub" style={{ display: "block" }}>
+                @{me.username}
+              </span>
+            </p>
+          </Link>
+        </aside>
+        <main>
+          <header className="top glass">
+            <Search />
+            <button className="ib lime" aria-label="Naya post" onClick={() => setCreate({ tab: "post" })}>
+              <Icon n="plus" />
+            </button>
+            <Link href="/activity" className="ib" aria-label="Activity" onClick={() => setPending("activity")}>
+              <Icon n="bell" />
+              {counts.notifications > 0 && <i className="badge">{counts.notifications > 9 ? "9+" : counts.notifications}</i>}
+            </Link>
+            <Link href={`/${me.username}`} aria-label="Profile">
+              <Avatar u={me} size={34} />
+            </Link>
+          </header>
+          <section id="view" aria-live="polite">
+            {children}
+          </section>
+        </main>
+      </div>
+
+      {postId !== null && <PostModal id={postId} onClose={() => setPostId(null)} />}
+      {create && <CreateModal tab={create.tab} onClose={() => setCreate(null)} />}
+      {stories && <StoryViewer groups={stories.groups} start={stories.start} onClose={() => setStories(null)} />}
+      {users && <UsersModal title={users.title} url={users.url} onClose={() => setUsers(null)} />}
+      {sharing !== null && <ShareSheet postId={sharing} onClose={() => setSharing(null)} />}
+      <div className="toasts" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className="toast">
+            {t.m}
+          </div>
+        ))}
+      </div>
+    </AppCtx.Provider>
+  );
+}

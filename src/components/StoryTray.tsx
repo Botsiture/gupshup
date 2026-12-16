@@ -1,0 +1,66 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { api } from "@/lib/client";
+import { useEvent } from "@/lib/hooks";
+import type { StoryGroup } from "@/lib/types";
+import { useApp } from "./app";
+import { Avatar } from "./ui";
+
+export default function StoryTray() {
+  const app = useApp();
+  const [groups, setGroups] = useState<StoryGroup[] | null>(null);
+  const load = useCallback(() => {
+    api<{ groups: StoryGroup[] }>("/stories")
+      .then((d) => setGroups(d.groups))
+      .catch(() => setGroups([]));
+  }, []);
+  useEffect(load, [load]);
+  useEvent("gs:stories", load);
+
+  if (!groups)
+    return (
+      <div className="tray lite" style={{ padding: 14, borderRadius: 20, marginBottom: 14 }}>
+        {Array.from({ length: 7 }).map((_, i) => (
+          <div key={i} className="sti">
+            <div className="skel" style={{ width: 62, height: 62, borderRadius: "50%" }} />
+            <div className="skel" style={{ width: 44, height: 8 }} />
+          </div>
+        ))}
+      </div>
+    );
+
+  return (
+    <div className="tray lite rise" style={{ padding: 14, borderRadius: 20, marginBottom: 14 }} aria-label="Vibes">
+      {groups.map((g, i) => {
+        const has = g.stories.length > 0;
+        return (
+          <button
+            key={g.user.id}
+            className="sti"
+            onClick={() => (g.isMe && !has ? app.openCreate("vibe") : app.openStories(groups.filter((x) => x.stories.length), groups.filter((x) => x.stories.length).indexOf(g)))}
+            aria-label={g.isMe ? "Teri vibe" : `${g.user.username} ki vibe`}
+          >
+            <span style={{ position: "relative", display: "inline-grid" }}>
+              <Avatar u={g.user} size={66} ring={has ? (g.allSeen ? "seen" : "new") : "seen"} />
+              {g.isMe && (
+                <span
+                  className="addb"
+                  role="button"
+                  aria-label="Nayi vibe"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    app.openCreate("vibe");
+                  }}
+                >
+                  +
+                </span>
+              )}
+            </span>
+            <span style={{ color: g.allSeen && !g.isMe ? "var(--mu)" : "var(--tx)" }}>{g.isMe ? "Teri vibe" : g.user.username}</span>
+            {i < 0 && null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

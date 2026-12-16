@@ -1,0 +1,323 @@
+"use client";
+import Link from "next/link";
+import { memo, useEffect, useRef, useState } from "react";
+import { api, compact, FILTERS, timeAgo } from "@/lib/client";
+import type { PostDTO } from "@/lib/types";
+import { useApp } from "./app";
+import { AutoVideo, Avatar, Icon, Menu, Modal, Rich, VB } from "./ui";
+
+/* ---------- carousel (native scroll-snap = buttery on touch) ---------- */
+export function PostMedia({ post, onLike, fill }: { post: PostDTO; onLike: () => void; fill?: boolean }) {
+  const car = useRef<HTMLDivElement>(null);
+  const [idx, setIdx] = useState(0);
+  const [burst, setBurst] = useState(0);
+  const last = useRef(0);
+  const { muted, toggleMute } = useApp();
+  const n = post.media.length;
+  const css = FILTERS[post.filter]?.css;
+  const st = css && css !== "none" ? { filter: css } : undefined;
+
+  const onScroll = () => {
+    const el = car.current;
+    if (!el) return;
+    const i = Math.round(el.scrollLeft / el.clientWidth);
+    if (i !== idx) setIdx(i);
+  };
+  const go = (d: number) => car.current?.scrollTo({ left: (idx + d) * car.current.clientWidth, behavior: "smooth" });
+  const tap = () => {
+    const now = Date.now();
+    if (now - last.current < 320) {
+      onLike();
+      setBurst((b) => b + 1);
+      last.current = 0;
+    } else last.current = now;
+  };
+
+  return (
+    <div className="pm" style={fill ? { aspectRatio: "auto", height: "100%" } : undefined} onClick={tap}>
+      <div className="car" ref={car} onScroll={onScroll}>
+        {post.media.map((m, i) =>
+          m.type === "video" ? (
+            <AutoVideo key={i} src={m.url} filter={post.filter} />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={i} src={m.url} alt={`${post.username} ka post`} loading="lazy" decoding="async" draggable={false} style={st} />
+          ),
+        )}
+      </div>
+      {n > 1 && <span className="cnt">{idx + 1}/{n}</span>}
+      {n > 1 && (
+        <div className="dots">
+          {post.media.map((_, i) => (
+            <i key={i} className={i === idx ? "on" : ""} />
+          ))}
+        </div>
+      )}
+      {n > 1 && idx > 0 && <button className="nb l" aria-label="Pehle wala" onClick={(e) => { e.stopPropagation(); go(-1); }}>‹</button>}
+      {n > 1 && idx < n - 1 && <button className="nb r" aria-label="Agla" onClick={(e) => { e.stopPropagation(); go(1); }}>›</button>}
+      {burst > 0 && (
+        <div className="burst" key={burst}>
+          <Icon n="heart" fill />
+        </div>
+      )}
+      {post.media.some((m) => m.type === "video") && (
+        <button className="mute" aria-label={muted ? "Sound on" : "Mute"} onClick={(e) => { e.stopPropagation(); toggleMute(); }}>
+          <Icon n={muted ? "mute" : "volume"} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function EditCaption({ p, onSaved, onClose }: { p: PostDTO; onSaved: (c: string) => void; onClose: () => void }) {
+  const [v, setV] = useState(p.caption);
+  const { toast } = useApp();
+  return (
+    <Modal onClose={onClose} title="Caption edit karo" width={460}>
+      <div className="mb">
+        <textarea className="inp" rows={5} value={v} maxLength={2200} onChange={(e) => setV(e.target.value)} autoFocus />
+        <button
+          className="btn lime"
+          style={{ width: "100%", marginTop: 12, padding: 11 }}
+          onClick={async () => {
+            try {
+              await api(`/posts/${p.id}`, { method: "PATCH", body: { caption: v } });
+              onSaved(v);
+              toast("Caption update ho gaya ✅");
+              onClose();
+            } catch (e) {
+              toast((e as Error).message);
+            }
+          }}
+        >
+          Save karo
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/* one hook = every post action (used by feed card, detail view) */
+export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
+  const app = useApp();
+  const [p, setP] = useState(initial);
+  const [menu, setMenu] = useState(false);
+  const [edit, setEdit] = useState(false);
+  useEffect(() => setP(initial), [initial]);
+  const mine = p.userId === app.me.id;
+
+  const like = async (on: boolean) => {
+    if (p.liked === on) return;
+    setP((x) => ({ ...x, liked: on, likeCount: x.likeCount + (on ? 1 : -1) }));
+    try {
+      const d = await api<{ likeCount: number }>(`/posts/${p.id}/like`, { body: { on } });
+      setP((x) => ({ ...x, likeCount: d.likeCount }));
+    } catch (e) {
+      setP((x) => ({ ...x, liked: !on, likeCount: x.likeCount + (on ? -1 : 1) }));
+      app.toast((e as Error).message);
+    }
+  };
+  const save = async () => {
+    const on = !p.saved;
+    setP((x) => ({ ...x, saved: on }));
+    app.toast(on ? "Saved me daal diya 📌" : "Saved se hata diya");
+    try {
+      await api(`/posts/${p.id}/save`, { body: { on } });
+    } catch (e) {
+      setP((x) => ({ ...x, saved: !on }));
+      app.toast((e as Error).message);
+    }
+  };
+  const patch = async (b: Partial<PostDTO>, msg: string) => {
+    try {
+      await api(`/posts/${p.id}`, { method: "PATCH", body: b });
+      setP((x) => ({ ...x, ...b }));
+      app.toast(msg);
+    } catch (e) {
+      app.toast((e as Error).message);
+    }
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(`${location.origin}/p/${p.id}`);
+      app.toast("Link copy ho gaya 🔗");
+    } catch {
+      app.toast("Copy nahi hua");
+    }
+  };
+
+  const items = mine
+    ? [
+        { label: "Caption edit karo", run: () => setEdit(true) },
+        { label: p.hideLikes ? "Like count dikhao" : "Like count chhupao", run: () => patch({ hideLikes: !p.hideLikes }, p.hideLikes ? "Likes ab dikhenge" : "Likes chhup gaye 🙈") },
+        { label: p.commentsOff ? "Comments chalu karo" : "Comments band karo", run: () => patch({ commentsOff: !p.commentsOff }, p.commentsOff ? "Comments chalu" : "Comments band") },
+        { label: "Link copy karo", run: copy },
+        {
+          label: "Delete karo",
+          red: true,
+          run: async () => {
+            if (!confirm("Pakka delete karna hai? Ye wapas nahi aayega.")) return;
+            try {
+              await api(`/posts/${p.id}`, { method: "DELETE" });
+              app.toast("Post delete ho gaya 🗑️");
+              window.dispatchEvent(new Event("gs:posted"));
+              onDeleted?.();
+            } catch (e) {
+              app.toast((e as Error).message);
+            }
+          },
+        },
+      ]
+    : [
+        {
+          label: "Report karo",
+          red: true,
+          run: async () => {
+            await api(`/users/${p.username}/report`, { body: { reason: "post:" + p.id } }).catch(() => {});
+            app.toast("Report kar diya, hum dekh lenge 🙏");
+          },
+        },
+        {
+          label: p.rel === "accepted" ? "Unfollow karo" : "Follow karo",
+          run: async () => {
+            const on = p.rel !== "accepted";
+            const d = await api<{ rel: PostDTO["rel"] }>(`/users/${p.username}/follow`, { body: { on } }).catch(() => null);
+            if (d) setP((x) => ({ ...x, rel: d.rel }));
+          },
+        },
+        { label: "Link copy karo", run: copy },
+        {
+          label: "Block karo",
+          red: true,
+          run: async () => {
+            if (!confirm(`@${p.username} ko block karna hai?`)) return;
+            await api(`/users/${p.username}/block`, { body: { on: true } }).catch(() => {});
+            app.toast("Block ho gaya");
+            onDeleted?.();
+          },
+        },
+      ];
+
+  const modals = (
+    <>
+      {menu && <Menu items={items} onClose={() => setMenu(false)} />}
+      {edit && <EditCaption p={p} onSaved={(c) => setP((x) => ({ ...x, caption: c }))} onClose={() => setEdit(false)} />}
+    </>
+  );
+  return { p, setP, mine, like, save, openMenu: () => setMenu(true), modals, app };
+}
+
+export function LikesLine({ p, mine }: { p: PostDTO; mine: boolean }) {
+  const { openUsers } = useApp();
+  if (p.hideLikes && !mine) return <span style={{ fontWeight: 600 }}>Likes chhupe hain 🙈</span>;
+  if (p.likeCount === 0) return <span className="sub">Pehla like tumhara ho sakta hai ❤️</span>;
+  return (
+    <button style={{ fontWeight: 700 }} onClick={() => openUsers("Kisne like kiya", `/posts/${p.id}/likes`)}>
+      {compact(p.likeCount)} {p.likeCount === 1 ? "like" : "likes"}
+    </button>
+  );
+}
+
+export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { post: PostDTO; i?: number; onRemoved?: (id: number) => void }) {
+  const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved?.(post.id));
+  const [more, setMore] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [extra, setExtra] = useState(0);
+  const long = p.caption.length > 130 || p.caption.split("\n").length > 2;
+
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    try {
+      await api(`/posts/${p.id}/comments`, { body: { body: text.trim() } });
+      setText("");
+      setExtra((x) => x + 1);
+      app.toast("Comment daal diya 💬");
+    } catch (x) {
+      app.toast((x as Error).message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <article className="lite post rise" style={{ ["--i" as string]: i % 3 }}>
+      <div className="ph">
+        <Link href={`/${p.username}`}>
+          <Avatar u={p} size={40} />
+        </Link>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Link href={`/${p.username}`}>
+            <b>
+              {p.username}
+              <VB show={p.verified} />
+            </b>
+          </Link>
+          <small>
+            {p.location ? p.location + " · " : ""}
+            {timeAgo(p.createdAt)}
+            {p.kind === "reel" ? " · clip" : ""}
+          </small>
+        </div>
+        {!mine && p.rel === "none" && (
+          <button className="link" onClick={async () => { const d = await api<{ rel: PostDTO["rel"] }>(`/users/${p.username}/follow`, { body: { on: true } }).catch(() => null); if (d) app.toast(d.rel === "pending" ? "Request bhej di ✋" : `@${p.username} ko follow kar liya ✅`); }}>
+            Follow
+          </button>
+        )}
+        <button className="act" aria-label="Aur options" onClick={openMenu}>
+          <Icon n="more" />
+        </button>
+      </div>
+
+      <PostMedia post={p} onLike={() => like(true)} />
+
+      <div className="pa">
+        <button className={"act" + (p.liked ? " liked" : "")} aria-label="Like" aria-pressed={p.liked} onClick={() => like(!p.liked)}>
+          <Icon n="heart" />
+        </button>
+        <button className="act" aria-label="Comments" onClick={() => app.openPost(p.id)}>
+          <Icon n="comment" />
+        </button>
+        <button className="act" aria-label="Share" onClick={() => app.share(p.id)}>
+          <Icon n="send" />
+        </button>
+        <span style={{ flex: 1 }} />
+        <button className={"act" + (p.saved ? " saved" : "")} aria-label="Save" aria-pressed={p.saved} onClick={save}>
+          <Icon n="bookmark" />
+        </button>
+      </div>
+
+      <div className="pb">
+        <LikesLine p={p} mine={mine} />
+        {p.caption && (
+          <p style={long && !more ? { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } : undefined}>
+            <b>{p.username}</b> <Rich text={p.caption} />
+          </p>
+        )}
+        {long && !more && (
+          <button className="mu" onClick={() => setMore(true)}>
+            aur dekho…
+          </button>
+        )}
+        {p.commentsOff ? (
+          <span className="mu" style={{ cursor: "default", display: "block" }}>Is post pe comments band hain</span>
+        ) : (
+          p.commentCount + extra > 0 && (
+            <button className="mu" style={{ display: "block" }} onClick={() => app.openPost(p.id)}>
+              Saare {p.commentCount + extra} comments dekho
+            </button>
+          )
+        )}
+      </div>
+      {!p.commentsOff && (
+        <form className="cmtbox" onSubmit={send}>
+          <Avatar u={app.me} size={28} />
+          <input className="inp" placeholder="Kuch bolo…" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} aria-label="Comment likho" />
+          {text.trim() && <button className="link" disabled={busy}>Post</button>}
+        </form>
+      )}
+      {modals}
+    </article>
+  );
+});

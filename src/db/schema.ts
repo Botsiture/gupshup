@@ -1,0 +1,222 @@
+import {
+  pgTable,
+  serial,
+  integer,
+  text,
+  boolean,
+  timestamp,
+  primaryKey,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+const ts = (n: string) => timestamp(n, { withTimezone: true }).notNull().defaultNow();
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  username: text("username").notNull().unique(),
+  name: text("name").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  bio: text("bio").notNull().default(""),
+  website: text("website").notNull().default(""),
+  avatarUrl: text("avatar_url"),
+  isPrivate: boolean("is_private").notNull().default(false),
+  isVerified: boolean("is_verified").notNull().default(false),
+  isDemo: boolean("is_demo").notNull().default(false),
+  hideLikes: boolean("hide_likes").notNull().default(false),
+  createdAt: ts("created_at"),
+});
+
+const uid = (n: string) => integer(n).notNull().references(() => users.id, { onDelete: "cascade" });
+
+export const sessions = pgTable("sessions", {
+  token: text("token").primaryKey(),
+  userId: uid("user_id"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+export const posts = pgTable(
+  "posts",
+  {
+    id: serial("id").primaryKey(),
+    userId: uid("user_id"),
+    kind: text("kind").notNull().default("post"),
+    caption: text("caption").notNull().default(""),
+    location: text("location"),
+    filter: text("filter").notNull().default("none"),
+    commentsOff: boolean("comments_off").notNull().default(false),
+    hideLikes: boolean("hide_likes").notNull().default(false),
+    createdAt: ts("created_at"),
+  },
+  (t) => [index("posts_user_idx").on(t.userId, t.id), index("posts_kind_idx").on(t.kind, t.id)],
+);
+
+const pid = (n: string) => integer(n).notNull().references(() => posts.id, { onDelete: "cascade" });
+
+export const postMedia = pgTable(
+  "post_media",
+  {
+    id: serial("id").primaryKey(),
+    postId: pid("post_id"),
+    url: text("url").notNull(),
+    type: text("type").notNull().default("image"),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [index("post_media_post_idx").on(t.postId)],
+);
+
+export const likes = pgTable(
+  "likes",
+  { userId: uid("user_id"), postId: pid("post_id"), createdAt: ts("created_at") },
+  (t) => [primaryKey({ columns: [t.userId, t.postId] }), index("likes_post_idx").on(t.postId)],
+);
+
+export const comments = pgTable(
+  "comments",
+  {
+    id: serial("id").primaryKey(),
+    postId: pid("post_id"),
+    userId: uid("user_id"),
+    parentId: integer("parent_id"),
+    body: text("body").notNull(),
+    createdAt: ts("created_at"),
+  },
+  (t) => [index("comments_post_idx").on(t.postId, t.id)],
+);
+
+export const commentLikes = pgTable(
+  "comment_likes",
+  {
+    userId: uid("user_id"),
+    commentId: integer("comment_id").notNull().references(() => comments.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.commentId] })],
+);
+
+export const saves = pgTable(
+  "saves",
+  { userId: uid("user_id"), postId: pid("post_id"), createdAt: ts("created_at") },
+  (t) => [primaryKey({ columns: [t.userId, t.postId] })],
+);
+
+export const follows = pgTable(
+  "follows",
+  {
+    followerId: uid("follower_id"),
+    followingId: uid("following_id"),
+    status: text("status").notNull().default("accepted"),
+    createdAt: ts("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.followerId, t.followingId] }), index("follows_following_idx").on(t.followingId)],
+);
+
+export const blocks = pgTable(
+  "blocks",
+  { blockerId: uid("blocker_id"), blockedId: uid("blocked_id"), createdAt: ts("created_at") },
+  (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] })],
+);
+
+export const reports = pgTable("reports", {
+  id: serial("id").primaryKey(),
+  reporterId: uid("reporter_id"),
+  targetType: text("target_type").notNull(),
+  targetId: integer("target_id").notNull(),
+  reason: text("reason").notNull().default(""),
+  createdAt: ts("created_at"),
+});
+
+export const stories = pgTable(
+  "stories",
+  {
+    id: serial("id").primaryKey(),
+    userId: uid("user_id"),
+    url: text("url").notNull().default(""),
+    type: text("type").notNull().default("image"),
+    text: text("text").notNull().default(""),
+    bg: text("bg").notNull().default(""),
+    createdAt: ts("created_at"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("stories_user_idx").on(t.userId, t.id)],
+);
+
+export const storyViews = pgTable(
+  "story_views",
+  {
+    storyId: integer("story_id").notNull().references(() => stories.id, { onDelete: "cascade" }),
+    userId: uid("user_id"),
+    liked: boolean("liked").notNull().default(false),
+    createdAt: ts("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.storyId, t.userId] })],
+);
+
+export const highlights = pgTable("highlights", {
+  id: serial("id").primaryKey(),
+  userId: uid("user_id"),
+  title: text("title").notNull(),
+  coverUrl: text("cover_url").notNull().default(""),
+  createdAt: ts("created_at"),
+});
+
+export const highlightStories = pgTable(
+  "highlight_stories",
+  {
+    highlightId: integer("highlight_id").notNull().references(() => highlights.id, { onDelete: "cascade" }),
+    storyId: integer("story_id").notNull().references(() => stories.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.highlightId, t.storyId] })],
+);
+
+export const conversations = pgTable(
+  "conversations",
+  {
+    id: serial("id").primaryKey(),
+    userA: uid("user_a"),
+    userB: uid("user_b"),
+    createdAt: ts("created_at"),
+  },
+  (t) => [uniqueIndex("conv_pair_idx").on(t.userA, t.userB)],
+);
+
+export const messages = pgTable(
+  "messages",
+  {
+    id: serial("id").primaryKey(),
+    conversationId: integer("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
+    senderId: uid("sender_id"),
+    kind: text("kind").notNull().default("text"),
+    body: text("body").notNull().default(""),
+    mediaUrl: text("media_url"),
+    postId: integer("post_id"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: ts("created_at"),
+  },
+  (t) => [index("messages_conv_idx").on(t.conversationId, t.id)],
+);
+
+export const messageReactions = pgTable(
+  "message_reactions",
+  {
+    messageId: integer("message_id").notNull().references(() => messages.id, { onDelete: "cascade" }),
+    userId: uid("user_id"),
+    emoji: text("emoji").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.userId] })],
+);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: serial("id").primaryKey(),
+    userId: uid("user_id"),
+    actorId: uid("actor_id"),
+    type: text("type").notNull(),
+    postId: integer("post_id"),
+    commentId: integer("comment_id"),
+    text: text("text").notNull().default(""),
+    read: boolean("read").notNull().default(false),
+    createdAt: ts("created_at"),
+  },
+  (t) => [index("notif_user_idx").on(t.userId, t.id)],
+);

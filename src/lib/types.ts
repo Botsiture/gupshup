@@ -1,0 +1,134 @@
+export type Rel = "none" | "accepted" | "pending";
+export type Media = { url: string; type: "image" | "video" };
+
+export type UserLite = {
+  id: number;
+  username: string;
+  name: string;
+  avatarUrl: string | null;
+  verified?: boolean;
+  isPrivate?: boolean;
+  rel?: Rel;
+  isMe?: boolean;
+  followers?: number;
+  mutual?: number;
+  hasStory?: boolean;
+};
+
+export type PostDTO = {
+  id: number;
+  userId: number;
+  username: string;
+  name: string;
+  avatarUrl: string | null;
+  verified: boolean;
+  caption: string;
+  location: string | null;
+  kind: "post" | "reel";
+  filter: string;
+  commentsOff: boolean;
+  hideLikes: boolean;
+  createdAt: string;
+  likeCount: number;
+  commentCount: number;
+  liked: boolean;
+  saved: boolean;
+  rel: Rel;
+  media: Media[];
+};
+
+export type CommentDTO = {
+  id: number;
+  parentId: number | null;
+  body: string;
+  createdAt: string;
+  userId: number;
+  username: string;
+  avatarUrl: string | null;
+  verified: boolean;
+  likeCount: number;
+  liked: boolean;
+};
+
+export type StoryDTO = {
+  id: number;
+  url: string;
+  type: "image" | "video" | "text";
+  text: string;
+  bg: string;
+  createdAt: string;
+  seen: boolean;
+  liked: boolean;
+  viewCount: number;
+};
+
+export type StoryGroup = {
+  user: { id: number; username: string; name: string; avatarUrl: string | null };
+  isMe: boolean;
+  stories: StoryDTO[];
+  allSeen: boolean;
+};
+
+export type MeDTO = {
+  id: number;
+  username: string;
+  name: string;
+  bio: string;
+  website: string;
+  avatarUrl: string | null;
+  isPrivate: boolean;
+  verified: boolean;
+  hideLikes: boolean;
+  postCount: number;
+  followers: number;
+  following: number;
+};
+
+export type Counts = { notifications: number; messages: number };
+
+export type MessageDTO = {
+  id: number;
+  senderId: number;
+  kind: "text" | "image" | "video" | "post" | "story";
+  body: string;
+  mediaUrl: string | null;
+  postId: number | null;
+  readAt: string | null;
+  createdAt: string;
+  reactions: { emoji: string; userId: number }[] | null;
+  post: { id: number; username: string; url: string | null; type: string | null; caption: string } | null;
+};
+
+export type ChatDTO = {
+  id: number;
+  userId: number;
+  username: string;
+  name: string;
+  avatarUrl: string | null;
+  verified: boolean;
+  body: string | null;
+  kind: string | null;
+  lastSender: number | null;
+  lastAt: string;
+  unread: number;
+  hasStory: boolean;
+};
+
+export type NotifDTO = {
+  id: number;
+  type: string;
+  text: string;
+  read: boolean;
+  createdAt: string;
+  postId: number | null;
+  commentId: number | null;
+  actorId: number;
+  username: string;
+  name: string;
+  avatarUrl: string | null;
+  verified: boolean;
+  thumb: string | null;
+  thumbType: string | null;
+  rel: Rel;
+  pending: boolean;
+};

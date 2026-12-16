@@ -1,0 +1,217 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { api, timeAgo } from "@/lib/client";
+import type { CommentDTO, PostDTO } from "@/lib/types";
+import { useApp } from "./app";
+import { LikesLine, PostMedia, usePostActions } from "./PostCard";
+import { Avatar, FollowBtn, Icon, Modal, Rich, Spinner, VB } from "./ui";
+
+function CommentRow({ c, reply, canDelete, onReply, onLike, onDelete }: { c: CommentDTO; reply?: boolean; canDelete: boolean; onReply: () => void; onLike: () => void; onDelete: () => void }) {
+  return (
+    <div className={"cm" + (reply ? " rep" : "")}>
+      <Link href={`/${c.username}`}>
+        <Avatar u={c} size={reply ? 26 : 32} />
+      </Link>
+      <div className="b">
+        <div>
+          <Link href={`/${c.username}`}>
+            <b>{c.username}</b>
+          </Link>
+          <VB show={c.verified} /> <Rich text={c.body} />
+        </div>
+        <small>
+          <span>{timeAgo(c.createdAt)}</span>
+          {c.likeCount > 0 && <span>{c.likeCount} likes</span>}
+          <button onClick={onReply}>Reply</button>
+          {canDelete && <button onClick={onDelete}>Delete</button>}
+        </small>
+      </div>
+      <button className={"lk" + (c.liked ? " on" : "")} onClick={onLike} aria-label="Comment like karo">
+        <Icon n="heart" />
+        {c.likeCount > 0 ? c.likeCount : ""}
+      </button>
+    </div>
+  );
+}
+
+function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
+  const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, onClose);
+  const [comments, setComments] = useState<CommentDTO[] | null>(null);
+  const [text, setText] = useState("");
+  const [replyTo, setReplyTo] = useState<CommentDTO | null>(null);
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    api<{ items: CommentDTO[] }>(`/posts/${post.id}/comments`)
+      .then((d) => setComments(d.items))
+      .catch(() => setComments([]));
+  }, [post.id]);
+
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    try {
+      const d = await api<{ comment: CommentDTO }>(`/posts/${p.id}/comments`, { body: { body: text.trim(), parentId: replyTo?.id } });
+      setComments((c) => [...(c ?? []), d.comment]);
+      if (d.comment.parentId) setOpen((o) => new Set(o).add(d.comment.parentId!));
+      setText("");
+      setReplyTo(null);
+      setTimeout(() => list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }), 50);
+    } catch (x) {
+      app.toast((x as Error).message);
+    }
+    setBusy(false);
+  };
+
+  const likeC = async (c: CommentDTO) => {
+    const on = !c.liked;
+    setComments((l) => l!.map((x) => (x.id === c.id ? { ...x, liked: on, likeCount: x.likeCount + (on ? 1 : -1) } : x)));
+    api(`/comments/${c.id}/like`, { body: { on } }).catch(() => {});
+  };
+  const delC = async (c: CommentDTO) => {
+    setComments((l) => l!.filter((x) => x.id !== c.id && x.parentId !== c.id));
+    api(`/comments/${c.id}`, { method: "DELETE" }).catch(() => {});
+  };
+  const reply = (c: CommentDTO) => {
+    setReplyTo(c);
+    setText(`@${c.username} `);
+    input.current?.focus();
+  };
+
+  const tops = (comments ?? []).filter((c) => !c.parentId);
+  const kids = (id: number) => (comments ?? []).filter((c) => c.parentId === id);
+  const canDel = (c: CommentDTO) => c.userId === app.me.id || mine;
+
+  return (
+    <div className="pd">
+      <PostMedia post={p} onLike={() => like(true)} fill />
+      <div className="pd-r">
+        <div className="ph" style={{ borderBottom: "1px solid var(--ln)" }}>
+          <Link href={`/${p.username}`} onClick={onClose}>
+            <Avatar u={p} size={38} />
+          </Link>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Link href={`/${p.username}`} onClick={onClose}>
+              <b>{p.username}<VB show={p.verified} /></b>
+            </Link>
+            <small>{p.location ?? timeAgo(p.createdAt)}</small>
+          </div>
+          {!mine && p.rel === "none" && <FollowBtn username={p.username} rel={p.rel} />}
+          <button className="act" aria-label="Options" onClick={openMenu}>
+            <Icon n="more" />
+          </button>
+          {onClose && (
+            <button className="xbtn" aria-label="Band karo" onClick={onClose}>
+              <Icon n="close" />
+            </button>
+          )}
+        </div>
+        <div className="pd-c" ref={list}>
+          {p.caption && (
+            <div className="cm">
+              <Link href={`/${p.username}`} onClick={onClose}>
+                <Avatar u={p} size={32} />
+              </Link>
+              <div className="b">
+                <div>
+                  <b>{p.username}</b> <Rich text={p.caption} />
+                </div>
+                <small>{timeAgo(p.createdAt)}</small>
+              </div>
+            </div>
+          )}
+          {comments === null ? (
+            <Spinner />
+          ) : p.commentsOff ? (
+            <p className="sub" style={{ textAlign: "center", padding: 20 }}>Is post pe comments band hain</p>
+          ) : tops.length === 0 ? (
+            <p className="sub" style={{ textAlign: "center", padding: "30px 0" }}>Abhi koi comment nahi — pehle tum bolo 💬</p>
+          ) : (
+            tops.map((c) => {
+              const ks = kids(c.id);
+              const isOpen = open.has(c.id);
+              return (
+                <div key={c.id}>
+                  <CommentRow c={c} canDelete={canDel(c)} onReply={() => reply(c)} onLike={() => likeC(c)} onDelete={() => delC(c)} />
+                  {ks.length > 0 && !isOpen && (
+                    <button className="sub rep" style={{ display: "block", margin: "-6px 0 12px 44px", fontWeight: 600 }} onClick={() => setOpen(new Set(open).add(c.id))}>
+                      — {ks.length} replies dekho
+                    </button>
+                  )}
+                  {isOpen && ks.map((k) => <CommentRow key={k.id} c={k} reply canDelete={canDel(k)} onReply={() => reply(c)} onLike={() => likeC(k)} onDelete={() => delC(k)} />)}
+                </div>
+              );
+            })
+          )}
+        </div>
+        <div className="pd-f">
+          <div className="pa" style={{ paddingTop: 0 }}>
+            <button className={"act" + (p.liked ? " liked" : "")} aria-label="Like" onClick={() => like(!p.liked)}>
+              <Icon n="heart" />
+            </button>
+            <button className="act" aria-label="Comment" onClick={() => input.current?.focus()}>
+              <Icon n="comment" />
+            </button>
+            <button className="act" aria-label="Share" onClick={() => app.share(p.id)}>
+              <Icon n="send" />
+            </button>
+            <span style={{ flex: 1 }} />
+            <button className={"act" + (p.saved ? " saved" : "")} aria-label="Save" onClick={save}>
+              <Icon n="bookmark" />
+            </button>
+          </div>
+          <div style={{ padding: "0 12px 8px", fontSize: 13.5 }}>
+            <LikesLine p={p} mine={mine} />
+            <div className="sub" style={{ fontSize: 11.5, marginTop: 2 }}>{timeAgo(p.createdAt)} pehle</div>
+          </div>
+          {!p.commentsOff && (
+            <form className="cmtbox" style={{ padding: "0 8px" }} onSubmit={send}>
+              <input ref={input} className="inp" placeholder={replyTo ? `@${replyTo.username} ko reply…` : "Comment likho…"} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
+              {replyTo && (
+                <button type="button" className="xbtn" aria-label="Reply cancel" onClick={() => { setReplyTo(null); setText(""); }}>
+                  <Icon n="close" />
+                </button>
+              )}
+              <button className="link" disabled={!text.trim() || busy}>Post</button>
+            </form>
+          )}
+        </div>
+      </div>
+      {modals}
+    </div>
+  );
+}
+
+export function PostDetail({ id, onClose }: { id: number; onClose?: () => void }) {
+  const [post, setPost] = useState<PostDTO | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    setPost(null);
+    api<{ post: PostDTO }>(`/posts/${id}`)
+      .then((d) => setPost(d.post))
+      .catch((e) => setErr(e.message));
+  }, [id]);
+  if (err)
+    return (
+      <div className="empty">
+        <span className="em">🔒</span>
+        <b>Post nahi mila</b>
+        <p>{err}</p>
+      </div>
+    );
+  if (!post) return <div style={{ minHeight: 300, display: "grid", placeItems: "center" }}><Spinner /></div>;
+  return <Detail post={post} onClose={onClose} />;
+}
+
+export default function PostModal({ id, onClose }: { id: number; onClose: () => void }) {
+  return (
+    <Modal onClose={onClose} width={1040}>
+      <PostDetail id={id} onClose={onClose} />
+    </Modal>
+  );
+}

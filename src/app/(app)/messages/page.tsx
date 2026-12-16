@@ -1,0 +1,329 @@
+"use client";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { api, compressImage, timeAgo, uploadFile } from "@/lib/client";
+import type { ChatDTO, MessageDTO, UserLite } from "@/lib/types";
+import { useApp } from "@/components/app";
+import { Avatar, Empty, Icon, Modal, Spinner, VB } from "@/components/ui";
+
+const EMO = ["😂", "😍", "🔥", "👍", "🥹", "😭", "🙌", "✨", "😎", "🤝", "💯", "🎉", "☕", "🍜", "😅", "❤️"];
+const isBig = (t: string) => t.length <= 8 && t.length > 0 && !/[A-Za-z0-9\u0900-\u097F]/.test(t);
+
+function preview(c: ChatDTO, me: number) {
+  const mine = c.lastSender === me;
+  const b = c.kind === "image" ? "📷 Photo" : c.kind === "video" ? "🎥 Video" : c.kind === "post" ? "📎 Post share kiya" : c.kind === "story" ? "💌 Vibe pe reply" : c.body || "Naya chat — hello bolo 👋";
+  return (mine ? "Tum: " : "") + b;
+}
+
+function NewChat({ onPick, onClose }: { onPick: (id: number) => void; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const [items, setItems] = useState<UserLite[] | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      (q.trim() ? api<{ users: UserLite[] }>("/search?q=" + encodeURIComponent(q.trim())).then((d) => d.users) : api<{ items: UserLite[] }>("/share/targets").then((d) => d.items))
+        .then(setItems)
+        .catch(() => setItems([]));
+    }, 180);
+    return () => clearTimeout(t);
+  }, [q]);
+  const pick = async (u: UserLite) => {
+    const c = await api<{ id: number }>("/chats", { body: { userId: u.id } }).catch(() => null);
+    if (c) {
+      onPick(c.id);
+      onClose();
+    }
+  };
+  return (
+    <Modal onClose={onClose} title="Naya message ✉️" width={440}>
+      <div style={{ padding: "10px 16px 0" }}>
+        <input className="inp" autoFocus placeholder="Kisko message karna hai?" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      <div className="mb" style={{ minHeight: 200, maxHeight: "50dvh" }}>
+        {!items ? <Spinner /> : items.length === 0 ? <p className="sub" style={{ textAlign: "center", padding: 24 }}>Koi nahi mila 🤷</p> : items.map((u) => (
+          <div key={u.id} className="li" onClick={() => pick(u)}>
+            <Avatar u={u} size={40} />
+            <p><b>{u.username}<VB show={u.verified} /></b><small>{u.name}</small></p>
+          </div>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+function Bubble({ m, mine, tight, onReact, onDelete }: { m: MessageDTO; mine: boolean; tight: boolean; onReact: (e: string | null) => void; onDelete: () => void }) {
+  const rx = m.reactions && m.reactions.length ? [...new Set(m.reactions.map((r) => r.emoji))].join("") : null;
+  const media = m.kind === "image" || m.kind === "video" || m.kind === "post";
+  return (
+    <div className={"mrow" + (mine ? " me" : "")} style={{ marginBottom: rx ? 14 : 0, marginTop: tight ? 0 : 6 }}>
+      <div
+        className={"mb2" + (media ? " media" : "") + (m.kind === "text" && isBig(m.body) ? " big" : "") + (tight ? " tight" : "")}
+        onDoubleClick={() => onReact(rx?.includes("❤️") ? null : "❤️")}
+      >
+        {m.kind === "image" && m.mediaUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={m.mediaUrl} alt="Bheji gayi photo" loading="lazy" />
+        )}
+        {m.kind === "video" && m.mediaUrl && <video src={m.mediaUrl} controls playsInline preload="metadata" />}
+        {m.kind === "post" &&
+          (m.post ? (
+            <Link href={`/p/${m.post.id}`} className="shp">
+              {m.post.url && (m.post.type === "video" ? <video src={m.post.url + "#t=0.5"} muted preload="metadata" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={m.post.url} alt="" loading="lazy" />)}
+              <div><b>@{m.post.username}</b> {m.post.caption}</div>
+            </Link>
+          ) : (
+            <i style={{ opacity: 0.7 }}>Ye post ab available nahi</i>
+          ))}
+        {m.kind === "story" && (
+          <div>
+            <small style={{ opacity: 0.7, display: "block", marginBottom: 4 }}>💌 Vibe pe reply</small>
+            {m.mediaUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={m.mediaUrl} alt="" style={{ width: 64, height: 100, objectFit: "cover", borderRadius: 10, display: "block", marginBottom: 6 }} />
+            )}
+            {m.body}
+          </div>
+        )}
+        {m.kind === "text" && m.body}
+        {rx && <span className="rx">{rx}</span>}
+      </div>
+      <div className="mact">
+        {["❤️", "😂", "🔥"].map((e) => (
+          <button key={e} aria-label={`React ${e}`} onClick={() => onReact(e)}>{e}</button>
+        ))}
+        {mine && (
+          <button aria-label="Unsend karo" onClick={onDelete}>
+            <Icon n="trash" size={13} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => void; onChanged: () => void }) {
+  const { me, toast } = useApp();
+  const [msgs, setMsgs] = useState<MessageDTO[] | null>(null);
+  const [other, setOther] = useState<(UserLite & { hasStory?: boolean }) | null>(null);
+  const [typing, setTyping] = useState(false);
+  const [text, setText] = useState("");
+  const [emoji, setEmoji] = useState(false);
+  const [sending, setSending] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  const file = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const d = await api<{ messages: MessageDTO[]; other: UserLite; typing: boolean }>(`/chats/${chatId}/messages`);
+      setMsgs(d.messages);
+      setOther(d.other);
+      setTyping(d.typing);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  }, [chatId, toast]);
+
+  useEffect(() => {
+    setMsgs(null);
+    setOther(null);
+    stick.current = true;
+    load().then(onChanged);
+    const iv = setInterval(() => {
+      if (!document.hidden) load().then(() => window.dispatchEvent(new Event("gs:counts")));
+    }, 2500);
+    return () => clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatId]);
+
+  useEffect(() => {
+    const el = box.current;
+    if (el && stick.current) el.scrollTo({ top: el.scrollHeight, behavior: msgs && msgs.length > 1 ? "smooth" : "auto" });
+  }, [msgs?.length, typing]);
+
+  const post = async (b: Record<string, unknown>) => {
+    setSending(true);
+    stick.current = true;
+    try {
+      await api(`/chats/${chatId}/messages`, { body: b });
+      await load();
+      onChanged();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+    setSending(false);
+  };
+  const sendText = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const t = text.trim();
+    setEmoji(false);
+    if (!t) return post({ kind: "text", body: "❤️" });
+    setText("");
+    setMsgs((l) => [...(l ?? []), { id: -Date.now(), senderId: me.id, kind: "text", body: t, mediaUrl: null, postId: null, readAt: null, createdAt: new Date().toISOString(), reactions: null, post: null }]);
+    await post({ kind: "text", body: t });
+  };
+  const sendFile = async (f: File) => {
+    try {
+      setSending(true);
+      const up = await uploadFile(f.type.startsWith("image/") ? await compressImage(f, 1280) : f);
+      await post({ kind: up.type, mediaUrl: up.url });
+    } catch (e) {
+      toast((e as Error).message);
+      setSending(false);
+    }
+  };
+  const react = async (m: MessageDTO, emoji: string | null) => {
+    await api(`/messages/${m.id}/react`, { body: { emoji } }).catch(() => {});
+    load();
+  };
+  const del = async (m: MessageDTO) => {
+    setMsgs((l) => (l ?? []).filter((x) => x.id !== m.id));
+    await api(`/messages/${m.id}`, { method: "DELETE" }).catch(() => {});
+    onChanged();
+  };
+
+  const lastMine = [...(msgs ?? [])].reverse().find((m) => m.senderId === me.id && m.id > 0);
+
+  return (
+    <>
+      <div className="thr-h">
+        <button className="ib back" onClick={onBack} aria-label="Wapas"><Icon n="back" /></button>
+        {other && (
+          <>
+            <Link href={`/${other.username}`}><Avatar u={other} size={42} ring={other.hasStory ? "new" : undefined} /></Link>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Link href={`/${other.username}`}><b>{other.name}<VB show={other.verified} /></b></Link>
+              <small className="sub" style={{ display: "block" }}>{typing ? "typing…" : "@" + other.username}</small>
+            </div>
+            <Link href={`/${other.username}`} className="btn sm">Profile</Link>
+          </>
+        )}
+      </div>
+      <div className="msgs" ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90; }}>
+        {!msgs ? (
+          <Spinner />
+        ) : msgs.length === 0 ? (
+          <Empty em="👋" title="Hello bolo!" sub={other ? `${other.name} ko pehla message bhejo` : ""} />
+        ) : (
+          msgs.map((m, i) => {
+            const mine = m.senderId === me.id;
+            const tight = i > 0 && msgs[i - 1].senderId === m.senderId;
+            return (
+              <div key={m.id}>
+                <Bubble m={m} mine={mine} tight={tight} onReact={(e) => react(m, e)} onDelete={() => del(m)} />
+                {lastMine?.id === m.id && <div className="seen">{m.readAt ? `Seen · ${timeAgo(m.readAt)}` : "Sent ✓"}</div>}
+              </div>
+            );
+          })
+        )}
+        {typing && <div className="typing" aria-label="typing"><i /><i /><i /></div>}
+      </div>
+      <form className="composer" onSubmit={sendText}>
+        {emoji && (
+          <div className="emo">
+            {EMO.map((e) => <button type="button" key={e} onClick={() => setText((t) => t + e)}>{e}</button>)}
+          </div>
+        )}
+        <button type="button" className="ib" aria-label="Emoji" onClick={() => setEmoji((v) => !v)}><Icon n="smile" /></button>
+        <button type="button" className="ib" aria-label="Photo bhejo" onClick={() => file.current?.click()}><Icon n="image" /></button>
+        <input ref={file} type="file" hidden accept="image/*,video/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f); e.target.value = ""; }} />
+        <input className="inp" placeholder="Message likho…" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setEmoji(false)} maxLength={2000} aria-label="Message" />
+        <button className="ib lime" aria-label={text.trim() ? "Bhejo" : "Dil bhejo"} disabled={sending && !!text.trim()}>
+          {text.trim() ? <Icon n="send" /> : "❤️"}
+        </button>
+      </form>
+    </>
+  );
+}
+
+function MessagesInner() {
+  const { me } = useApp();
+  const router = useRouter();
+  const sp = useSearchParams();
+  const [chats, setChats] = useState<ChatDTO[] | null>(null);
+  const [active, setActive] = useState<number | null>(null);
+  const [newChat, setNewChat] = useState(false);
+  const [q, setQ] = useState("");
+
+  const loadChats = useCallback(() => api<{ items: ChatDTO[] }>("/chats").then((d) => setChats(d.items)).catch(() => setChats([])), []);
+
+  useEffect(() => {
+    loadChats();
+    const iv = setInterval(() => !document.hidden && loadChats(), 5000);
+    return () => clearInterval(iv);
+  }, [loadChats]);
+
+  const u = sp.get("u");
+  useEffect(() => {
+    if (!u) return;
+    api<{ id: number }>("/chats", { body: { username: u } })
+      .then((c) => {
+        setActive(c.id);
+        loadChats();
+      })
+      .catch(() => {})
+      .finally(() => router.replace("/messages"));
+  }, [u, router, loadChats]);
+
+  const list = (chats ?? []).filter((c) => !q || (c.name + c.username).toLowerCase().includes(q.toLowerCase()));
+
+  return (
+    <div className={"chat" + (active ? " open" : "")}>
+      <aside className="cl lite rise">
+        <div className="row" style={{ justifyContent: "space-between", padding: "4px 6px 10px" }}>
+          <h1 style={{ fontSize: 20 }}>Gupshup</h1>
+          <button className="ib lime" onClick={() => setNewChat(true)} aria-label="Naya message"><Icon n="edit" /></button>
+        </div>
+        <input className="inp" style={{ marginBottom: 8, padding: "9px 13px" }} placeholder="Chats me dhundo…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="cl-s">
+          {!chats ? (
+            <Spinner />
+          ) : list.length === 0 ? (
+            <Empty em="💬" title="Koi chat nahi" sub="Naya message bhejo — dost wait kar rahe hain">
+              <button className="btn lime" style={{ marginTop: 12 }} onClick={() => setNewChat(true)}>Message bhejo</button>
+            </Empty>
+          ) : (
+            list.map((c) => (
+              <div
+                key={c.id}
+                className={"li" + (active === c.id ? " on" : "")}
+                onClick={() => {
+                  setActive(c.id);
+                  setChats((l) => (l ?? []).map((x) => (x.id === c.id ? { ...x, unread: 0 } : x)));
+                }}
+              >
+                <Avatar u={c} size={50} ring={c.hasStory ? "new" : undefined} />
+                <p>
+                  <b style={{ fontWeight: c.unread ? 700 : 600 }}>{c.name}<VB show={c.verified} /></b>
+                  <small style={{ color: c.unread ? "var(--tx)" : undefined, fontWeight: c.unread ? 600 : 400 }}>{preview(c, me.id)}</small>
+                </p>
+                <div style={{ display: "grid", justifyItems: "end", gap: 4 }}>
+                  <small style={{ color: "var(--mu)", fontSize: 11 }}>{timeAgo(c.lastAt)}</small>
+                  {c.unread > 0 && <span className="unr">{c.unread}</span>}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </aside>
+      <section className="thr lite rise" style={{ ["--i" as string]: 1 }}>
+        {active ? (
+          <Thread key={active} chatId={active} onBack={() => setActive(null)} onChanged={loadChats} />
+        ) : (
+          <div style={{ flex: 1, display: "grid", placeItems: "center" }}>
+            <Empty em="💌" title="Apni chats yahan dikhengi" sub="Kisi dost ko pakdo aur gupshup shuru karo" />
+          </div>
+        )}
+      </section>
+      {newChat && <NewChat onPick={(id) => { setActive(id); loadChats(); }} onClose={() => setNewChat(false)} />}
+    </div>
+  );
+}
+
+export default function MessagesPage() {
+  return (
+    <Suspense fallback={<Spinner />}>
+      <MessagesInner />
+    </Suspense>
+  );
+}

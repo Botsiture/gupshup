@@ -1,0 +1,46 @@
+"use client";
+import { memo } from "react";
+import { compact, FILTERS } from "@/lib/client";
+import type { PostDTO } from "@/lib/types";
+import { useApp } from "./app";
+import { Icon } from "./ui";
+
+export const GridTile = memo(function GridTile({ post, cls = "", i = 0 }: { post: PostDTO; cls?: string; i?: number }) {
+  const { openPost } = useApp();
+  const m = post.media[0];
+  const css = FILTERS[post.filter]?.css;
+  const st = css && css !== "none" ? { filter: css } : undefined;
+  return (
+    <button className={"gt rise " + cls} style={{ ["--i" as string]: i % 6 }} onClick={() => openPost(post.id)} aria-label={`${post.username} ka post kholo`}>
+      {m?.type === "video" ? (
+        <video src={m.url + "#t=0.5"} muted playsInline preload="metadata" style={st} />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        m && <img src={m.url} alt="" loading="lazy" decoding="async" style={st} />
+      )}
+      {(post.media.length > 1 || m?.type === "video") && (
+        <span className="ty">
+          <Icon n={post.media.length > 1 ? "layers" : "play"} fill />
+        </span>
+      )}
+      <span className="hv">
+        <span>
+          <Icon n="heart" fill /> {compact(post.likeCount)}
+        </span>
+        <span>
+          <Icon n="comment" fill /> {compact(post.commentCount)}
+        </span>
+      </span>
+    </button>
+  );
+});
+
+export function PostGrid({ items, mosaic }: { items: PostDTO[]; mosaic?: boolean }) {
+  return (
+    <div className={mosaic ? "xp" : "grid3"}>
+      {items.map((p, i) => (
+        <GridTile key={p.id} post={p} i={i} cls={mosaic ? (i % 9 === 0 ? "big" : i % 9 === 5 ? "tall" : "") : ""} />
+      ))}
+    </div>
+  );
+}
