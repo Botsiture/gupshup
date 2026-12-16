@@ -88,7 +88,7 @@ jobs:
         run: npm run typecheck
 
       - name: Cloudflare OpenNext production build
-        run: npx opennextjs-cloudflare build
+        run: npm run pages:build
 
       - name: Lint (non-blocking report)
         run: npm run lint || echo "::warning::Lint reported issues; source import and production build have already completed."
