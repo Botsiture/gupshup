@@ -24,8 +24,8 @@ jobs:
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
-          --timeout 5s
-          --retries 5
+          --health-timeout 5s
+          --health-retries 5
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/app_db
       ENABLE_DEMO_SEED: "false"
