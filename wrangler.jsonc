@@ -3,5 +3,16 @@
   "name": "pixora",
   "pages_build_output_dir": "cloudflare/pages-proxy/public",
   "compatibility_date": "2026-12-16",
-  "compatibility_flags": ["nodejs_compat"]
+  "compatibility_flags": ["nodejs_compat"],
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "796773e6bf1c4a93acf77fc0ca1a9791"
+    }
+  ],
+  "vars": {
+    "ENABLE_DEMO_SEED": "false",
+    "SUPABASE_URL": "https://wfczwenaafiyevtgraip.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_O2JvQr0WqdzNwGf9hg_z1g_8BHENHNJ"
+  }
 }
