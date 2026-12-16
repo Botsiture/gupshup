@@ -109,7 +109,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     { k: "feed", href: "/", label: "Feed", icon: "home" },
     { k: "explore", href: "/explore", label: "Explore", icon: "explore" },
     { k: "clips", href: "/clips", label: "Clips", icon: "clips" },
-    { k: "chats", href: "/messages", label: "Gupshup", icon: "chat", badge: counts.messages },
+    { k: "chats", href: "/messages", label: "Messages", icon: "chat", badge: counts.messages },
     { k: "activity", href: "/activity", label: "Activity", icon: "bell", badge: counts.notifications, hideM: true },
     { k: "me", href: `/${me.username}`, label: "Profile", icon: "user" },
     { k: "settings", href: "/settings", label: "Settings", icon: "settings", hideM: true },
@@ -135,10 +135,10 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       <div className="app">
         <aside className="side glass">
           <Link href="/" className="brand">
-            <span className="logo">G</span>
+            <img className="logo-mark" src="/pixora-mark.svg" alt="" />
             <p>
-              <b>Gupshup</b>
-              <small>kuch bhi, kabhi bhi</small>
+              <b>Pixora</b>
+              <small>Your social world</small>
             </p>
           </Link>
           <Liquid as="nav" activeKey={active} label="Main">
