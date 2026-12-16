@@ -25,6 +25,7 @@ on:
       - "src/app/login/page.tsx"
       - "src/components/AuthForm.tsx"
       - "src/app/api/upload/route.ts"
+      - "src/app/api/source/route.ts"
       - "src/app/api/media/**"
       - "supabase/**"
   workflow_dispatch:
