@@ -1,61 +1,29 @@
-import { getViewer } from "@/server/auth";
-
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const TYPES: Record<string, string> = {
-  jpg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-  gif: "image/gif",
-  avif: "image/avif",
-  mp4: "video/mp4",
-  webm: "video/webm",
-  mov: "video/quicktime",
-};
-
 export async function GET(req: Request, ctx: { params: Promise<{ file: string }> }) {
-  const me = await getViewer();
-  if (!me) return new Response("Unauthorized", { status: 401 });
-
   const { file } = await ctx.params;
-  if (!/^[0-9]+-[a-z0-9]+-[a-f0-9]{24}\.[a-z0-9]+$/i.test(file)) {
+  if (!/^[0-9]+-[a-z0-9]+-[a-f0-9]{32}\.[a-z0-9]+$/i.test(file)) {
     return new Response("Not found", { status: 404 });
   }
 
   const supabaseUrl = process.env.SUPABASE_URL;
-  const secretKey = process.env.SUPABASE_SECRET_KEY;
-  if (!supabaseUrl || !secretKey) return new Response("Storage unavailable", { status: 503 });
+  const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const cookie = req.headers.get("cookie");
+  if (!supabaseUrl || !publishableKey) return new Response("Media service unavailable", { status: 503 });
+  if (!cookie?.includes("sid=")) return new Response("Unauthorized", { status: 401 });
 
-  const ext = file.split(".").pop()!.toLowerCase();
-  const type = TYPES[ext];
-  if (!type) return new Response("Not found", { status: 404 });
-
-  const headers = new Headers({
-    apikey: secretKey,
-    Authorization: `Bearer ${secretKey}`,
-  });
+  const headers = new Headers({ apikey: publishableKey, cookie });
   const range = req.headers.get("range");
-  if (range) headers.set("Range", range);
+  if (range) headers.set("range", range);
 
   const upstream = await fetch(
-    `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/authenticated/pixora-media/${file}`,
+    `${supabaseUrl.replace(/\/$/, "")}/functions/v1/pixora-media?file=${encodeURIComponent(file)}`,
     { headers, cache: "no-store" },
   );
 
-  if (!upstream.ok || !upstream.body) {
-    return new Response(upstream.status === 404 ? "Not found" : "Media unavailable", {
-      status: upstream.status === 404 ? 404 : 502,
-    });
-  }
-
-  const responseHeaders = new Headers({
-    "Content-Type": upstream.headers.get("content-type") || type,
-    "Cache-Control": "private, no-store",
-    "X-Content-Type-Options": "nosniff",
-    "Accept-Ranges": "bytes",
-  });
-  for (const key of ["content-length", "content-range", "etag", "last-modified"]) {
+  const responseHeaders = new Headers();
+  for (const key of ["content-type", "content-length", "content-range", "accept-ranges", "cache-control", "etag", "last-modified", "x-content-type-options"]) {
     const value = upstream.headers.get(key);
     if (value) responseHeaders.set(key, value);
   }
