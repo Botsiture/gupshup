@@ -22,46 +22,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Validate and safely extract source ZIP (when supplied)
+      - name: Confirm source is already imported
         run: |
-          if [ -f gupshup-source.zip ]; then
-            python - <<'PY'
-            import pathlib, zipfile
-            archive = pathlib.Path("gupshup-source.zip")
-            with zipfile.ZipFile(archive) as z:
-                bad = z.testzip()
-                if bad:
-                    raise SystemExit(f"Corrupt ZIP member: {bad}")
-                names = z.namelist()
-                for name in names:
-                    p = pathlib.PurePosixPath(name)
-                    if p.is_absolute() or ".." in p.parts or name.startswith(".git/") or name == ".env":
-                        raise SystemExit(f"Unsafe ZIP path rejected: {name}")
-                required = {"package.json", "src/db/schema.ts", "src/app/layout.tsx"}
-                missing = sorted(required - set(names))
-                if missing:
-                    raise SystemExit(f"ZIP does not look like the Gupshup source archive. Missing: {missing}")
-                z.extractall(pathlib.Path.home() / "gupshup-source")
-            print(f"Validated and extracted {len(names)} ZIP entries.")
-          else
-            echo "Source archive already imported; running project checks only."
-          fi
-
-      - name: Copy source into repository and commit (when archive exists)
-        run: |
-          if [ -d "$HOME/gupshup-source" ]; then
-            rsync -a "$HOME/gupshup-source/" ./
-            # The GitHub App token cannot create workflow files.
-            rm -f .github/workflows/ci.yml
-            rm -f gupshup-source.zip
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -A
-            if ! git diff --cached --quiet; then
-              git commit -m "Import Gupshup Liquid Glass social app"
-              git push origin HEAD:main
-            fi
-          fi
+          test -f package.json
+          test -f src/app/layout.tsx
+          test -f src/db/schema.ts
+          echo "Gupshup source files are present."
 
       - uses: actions/setup-node@v4
         with:
