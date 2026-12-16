@@ -13,6 +13,9 @@ on:
       - "src/app/globals.css"
       - "src/app/icon.svg"
       - "public/**"
+      - "src/instrumentation.ts"
+      - "src/app/login/page.tsx"
+      - "src/components/AuthForm.tsx"
   workflow_dispatch:
 
 permissions:
