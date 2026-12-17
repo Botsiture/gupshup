@@ -44,15 +44,15 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
 
   const add = (list: FileList | File[]) => {
     const arr = [...list].filter((f) => f.type.startsWith("image/") || f.type.startsWith("video/"));
-    if (!arr.length) return app.toast("Sirf photo ya video chalegi 📷");
-    if (arr.some((f) => f.size > 80 * 1024 * 1024)) return app.toast("File 80MB se choti honi chahiye");
+    if (!arr.length) return app.toast("Choose an image or video.");
+    if (arr.some((f) => f.size > 80 * 1024 * 1024)) return app.toast("Files must be 80 MB or smaller.");
     const mk = (f: File): F => {
       const url = URL.createObjectURL(f);
       urls.current.push(url);
       return { file: f, url, type: f.type.startsWith("video") ? "video" : "image" };
     };
     const made = (tab === "post" ? arr : arr.slice(0, 1)).map(mk);
-    if (tab === "clip" && made[0].type !== "video") return app.toast("Clip ke liye video chahiye 🎬");
+    if (tab === "clip" && made[0].type !== "video") return app.toast("Choose a video for your clip.");
     setFiles(tab === "post" ? [...files, ...made].slice(0, 10) : made);
   };
 
@@ -70,7 +70,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
           await api("/stories", { body: { type: up.type, url: up.url, text: caption } });
         }
         emit("gs:stories");
-        app.toast("Vibe live hai ✨ 24 ghante tak dikhegi");
+        app.toast("Your story is live for 24 hours ✨");
       } else {
         const media: { url: string; type: string }[] = [];
         for (let i = 0; i < files.length; i++) {
@@ -81,7 +81,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
         }
         await api("/posts", { body: { kind: tab === "clip" ? "reel" : "post", caption, location, filter, commentsOff, hideLikes, media } });
         emit("gs:posted");
-        app.toast(tab === "clip" ? "Clip upload ho gayi 🎬" : "Post live hai 🎉");
+        app.toast(tab === "clip" ? "Clip uploaded 🎬" : "Your post is live 🎉");
       }
       onClose();
     } catch (e) {
@@ -137,13 +137,13 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
               <b style={{ color: "var(--tx)", fontSize: 15 }}>
                 {tab === "clip" ? "Drop a video here" : tab === "vibe" ? "Choose a photo or video" : "Drop photos or videos here"}
               </b>
-              <span className="sub">ya click karke gallery se chuno {tab === "post" ? "(10 tak)" : ""}</span>
-              <span className="btn lime" style={{ marginTop: 4 }}>Gallery kholo</span>
+              <span className="sub">Click or tap to choose from your gallery {tab === "post" ? "(10 tak)" : ""}</span>
+              <span className="btn lime" style={{ marginTop: 4 }}>Open gallery</span>
             </div>
             {tab === "vibe" && (
               <button className="btn" style={{ width: "100%", marginTop: 10, padding: 11 }} onClick={() => setTextMode(true)}>
                 <Icon n="type" size={15} style={{ verticalAlign: -3, marginRight: 6 }} />
-                Sirf text wali vibe banao
+                Create a text-only story
               </button>
             )}
             <input
@@ -214,7 +214,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
             <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
               {tab === "post" && firstImg && (
                 <div>
-                  <p className="sub" style={{ marginBottom: 6 }}>Filter lagao</p>
+                  <p className="sub" style={{ marginBottom: 6 }}>Choose a filter</p>
                   <div className="fl">
                     {Object.entries(FILTERS).map(([k, v]) => (
                       <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>
@@ -243,11 +243,11 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
                     <span className="sub" style={{ marginLeft: "auto" }}>{caption.length}/2200</span>
                   </div>
                   <label className="f" style={{ margin: 0 }}>
-                    <span><Icon n="pin" size={13} style={{ verticalAlign: -2 }} /> Jagah</span>
-                    <input className="inp" placeholder="Kahan ki hai ye?" value={location} maxLength={80} onChange={(e) => setLocation(e.target.value)} />
+                    <span><Icon n="pin" size={13} style={{ verticalAlign: -2 }} /> Location</span>
+                    <input className="inp" placeholder="Where was this taken?" value={location} maxLength={80} onChange={(e) => setLocation(e.target.value)} />
                   </label>
                   {[
-                    ["Like count chhupao", hideLikes, setHideLikes],
+                    ["Hide like count", hideLikes, setHideLikes],
                     ["Turn off comments", commentsOff, setCommentsOff],
                   ].map(([l, v, set]) => (
                     <div className="opt" style={{ padding: "4px 2px" }} key={l as string}>
@@ -260,7 +260,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
               {err && <div className="err">{err}</div>}
               {busy && <div className="upl"><i style={{ width: Math.max(6, prog * 100) + "%" }} /></div>}
               <div className="row">
-                <button className="btn" disabled={busy} onClick={reset}>Wapas</button>
+                <button className="btn" disabled={busy} onClick={reset}>Back</button>
                 <button className="btn lime" style={{ flex: 1, padding: 11 }} disabled={!ready || busy} onClick={submit}>
                   {busy ? `Uploading… ${Math.round(prog * 100)}%` : tab === "vibe" ? "Share story ✨" : tab === "clip" ? "Share clip 🎬" : "Share post 🚀"}
                 </button>
