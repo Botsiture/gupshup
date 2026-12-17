@@ -38,7 +38,27 @@ await writeFile(path.join(assets, "pixora.css"), css, "utf8");
 
 await writeFile(
   path.join(output, "_worker.js"),
-  'export { default } from "./.open-next/worker.js";\n',
+  `import worker from "./.open-next/worker.js";
+
+export default {
+  fetch(request, env, ctx) {
+    const pathname = new URL(request.url).pathname;
+    const isStaticAsset =
+      pathname === "/pixora.css" ||
+      pathname.startsWith("/_next/static/") ||
+      /\\.(?:css|js|mjs|map|svg|png|jpe?g|webp|avif|gif|ico|woff2?|ttf|otf|mp4|webm)$/i.test(pathname);
+
+    if (isStaticAsset && env.ASSETS) {
+      return env.ASSETS.fetch(request).then((response) => {
+        if (response.status !== 404) return response;
+        return worker.fetch(request, env, ctx);
+      });
+    }
+
+    return worker.fetch(request, env, ctx);
+  },
+};
+`,
   "utf8",
 );
 await writeFile(
