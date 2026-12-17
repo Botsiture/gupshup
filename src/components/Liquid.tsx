@@ -38,11 +38,13 @@ export function Liquid({
       return;
     }
 
+    const parentRect = parent.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
     const next: Position = {
-      left: target.offsetLeft,
-      top: target.offsetTop,
-      width: target.offsetWidth,
-      height: target.offsetHeight,
+      left: Math.round(targetRect.left - parentRect.left - parent.clientLeft + parent.scrollLeft),
+      top: Math.round(targetRect.top - parentRect.top - parent.clientTop + parent.scrollTop),
+      width: Math.round(targetRect.width),
+      height: Math.round(targetRect.height),
     };
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
       document.documentElement.classList.contains("calm");
