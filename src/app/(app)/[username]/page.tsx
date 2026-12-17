@@ -7,7 +7,7 @@ import type { PostDTO, Rel, StoryGroup } from "@/lib/types";
 import { useApp } from "@/components/app";
 import { PostGrid } from "@/components/Grid";
 import { Liquid } from "@/components/Liquid";
-import { Avatar, Empty, FollowBtn, Icon, Menu, Modal, Rich, Spinner, VB } from "@/components/ui";
+import { Avatar, ConfirmDialog, Empty, FollowBtn, Icon, Menu, Modal, Rich, Spinner, VB } from "@/components/ui";
 
 type Profile = {
   id: number;
@@ -51,7 +51,7 @@ function HighlightMaker({ onClose, onDone }: { onClose: () => void; onDone: () =
   return (
     <Modal onClose={onClose} title="New highlight ⭐" width={520}>
       <div className="mb">
-        <p className="sub" style={{ marginBottom: 10 }}>Apni purani vibes chuno jo profile pe hamesha rahengi</p>
+        <p className="sub" style={{ marginBottom: 10 }}>Choose past stories to keep on your profile</p>
         {!items ? <Spinner /> : items.length === 0 ? <p className="sub" style={{ textAlign: "center", padding: 24 }}>No stories yet — share your first story!</p> : (
           <div className="grid3" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
             {items.map((s) => {
@@ -69,11 +69,11 @@ function HighlightMaker({ onClose, onDone }: { onClose: () => void; onDone: () =
           </div>
         )}
         <label className="f" style={{ marginTop: 14 }}>
-          Highlight ka naam
+          Highlight title
           <input className="inp" value={title} maxLength={20} placeholder="e.g. Trips ✈️" onChange={(e) => setTitle(e.target.value)} />
         </label>
         <button className="btn lime" style={{ width: "100%", padding: 11 }} disabled={!sel.length} onClick={save}>
-          Banao ({sel.length})
+          Create ({sel.length})
         </button>
       </div>
     </Modal>
@@ -90,6 +90,9 @@ export default function ProfilePage() {
   const [tab, setTab] = useState("posts");
   const [menu, setMenu] = useState(false);
   const [maker, setMaker] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<"block" | "highlight" | null>(null);
+  const [targetHighlight, setTargetHighlight] = useState<HL | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   const load = useCallback(() => {
     api(`/users/${encodeURIComponent(un)}`)
@@ -124,11 +127,31 @@ export default function ProfilePage() {
     const d = await api<{ groups: StoryGroup[] }>(`/highlights/${h.id}`).catch(() => null);
     if (d?.groups.length) app.openStories(d.groups, 0);
   };
-  const delHL = async (h: HL) => {
-    if (!confirm(`"${h.title}" highlight hata dein?`)) return;
-    await api(`/highlights/${h.id}`, { method: "DELETE" });
-    load();
+  const delHL = (h: HL) => {
+    setTargetHighlight(h);
+    setConfirmAction("highlight");
   };
+  const runConfirmation = async () => {
+    if (!confirmAction || confirmBusy) return;
+    setConfirmBusy(true);
+    try {
+      if (confirmAction === "highlight" && targetHighlight) {
+        await api(`/highlights/${targetHighlight.id}`, { method: "DELETE" });
+        app.toast("Highlight removed");
+      } else if (confirmAction === "block") {
+        await api(`/users/${u!.username}/block`, { body: { on: true } });
+        app.toast(`@${u!.username} blocked`);
+      }
+      setConfirmAction(null);
+      setTargetHighlight(null);
+      load();
+    } catch (e) {
+      app.toast((e as Error).message);
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${location.origin}/${un}`);
@@ -157,7 +180,7 @@ export default function ProfilePage() {
     <div style={{ maxWidth: 820, margin: "0 auto" }}>
       <div className="lite prof rise">
         <div className="prof-h">
-          <button onClick={openStory} aria-label="Vibe dekho" disabled={!u.hasStory} style={{ cursor: u.hasStory ? "pointer" : "default" }}>
+          <button onClick={openStory} aria-label="View story" disabled={!u.hasStory} style={{ cursor: u.hasStory ? "pointer" : "default" }}>
             <Avatar u={u} size={u.hasStory ? 118 : 108} ring={u.hasStory && data.canView ? (u.storyUnseen ? "new" : "seen") : undefined} />
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -174,7 +197,7 @@ export default function ProfilePage() {
               {isMe ? (
                 <>
                   <button className="btn lime" onClick={() => router.push("/settings")}>Edit profile</button>
-                  <button className="btn" onClick={copy}>Profile share</button>
+                  <button className="btn" onClick={copy}>Share profile</button>
                   <button className="btn" onClick={() => app.openCreate("vibe")}>＋ Vibe</button>
                 </>
               ) : (
@@ -204,7 +227,7 @@ export default function ProfilePage() {
                   </span>
                 </button>
                 <span>{h.title}</span>
-                {isMe && <button className="xbtn" aria-label="Highlight hatao" style={{ position: "absolute", top: -4, right: 2, width: 20, height: 20 }} onClick={() => delHL(h)}><Icon n="close" size={10} /></button>}
+                {isMe && <button className="xbtn" aria-label="Remove highlight" style={{ position: "absolute", top: -4, right: 2, width: 20, height: 20 }} onClick={() => delHL(h)}><Icon n="close" size={10} /></button>}
               </div>
             ))}
             {isMe && (
@@ -236,7 +259,7 @@ export default function ProfilePage() {
               <Empty
                 em={tab === "saved" ? "📌" : tab === "clips" ? "🎬" : tab === "tagged" ? "🏷️" : "📷"}
                 title={tab === "saved" ? "Nothing saved yet" : tab === "tagged" ? "No tagged posts yet" : isMe ? "Share your first post!" : "No posts yet"}
-                sub={tab === "saved" ? "Post pe bookmark dabao, yahan aa jayega" : undefined}
+                sub={tab === "saved" ? "Posts you save will appear here" : undefined}
               >
                 {isMe && tab !== "saved" && tab !== "tagged" && <button className="btn lime" style={{ marginTop: 12 }} onClick={() => app.openCreate(tab === "clips" ? "clip" : "post")}>Create a post</button>}
               </Empty>
@@ -248,7 +271,7 @@ export default function ProfilePage() {
         </>
       ) : (
         <div className="lite rise" style={{ marginTop: 14 }}>
-          <Empty em={u.blocked ? "🚫" : "🔒"} title={u.blocked ? "Tumne isse block kiya hai" : "Ye account private hai"} sub={u.blocked ? "Unblockge to posts dikhenge" : "Follow request bhejo, accept hote hi posts dikhenge"} />
+          <Empty em={u.blocked ? "🚫" : "🔒"} title={u.blocked ? "You blocked this account" : "This account is private"} sub={u.blocked ? "Unblock this account to see its posts" : "Send a follow request. Posts will appear here after it is accepted."} />
         </div>
       )}
 
@@ -256,10 +279,26 @@ export default function ProfilePage() {
         <Menu
           onClose={() => setMenu(false)}
           items={[
-            { label: "Profile link copy karo", run: copy },
-            { label: "Report karo", red: true, run: async () => { await api(`/users/${u.username}/report`, { body: { reason: "profile" } }).catch(() => {}); app.toast("Report ho gaya 🙏"); } },
-            { label: u.blocked ? "Unblock" : "Block karo", red: true, run: async () => { if (!u.blocked && !confirm(`@${u.username} ko block karein?`)) return; await api(`/users/${u.username}/block`, { body: { on: !u.blocked } }); app.toast(u.blocked ? "User unblocked" : "Block ho gaya"); load(); } },
+            { label: "Copy profile link", run: copy },
+            { label: "Report account", red: true, run: async () => { await api(`/users/${u.username}/report`, { body: { reason: "profile" } }).catch(() => {}); app.toast("Report submitted 🙏"); } },
+            { label: u.blocked ? "Unblock" : "Block account", red: true, run: async () => {
+              if (!u.blocked) { setConfirmAction("block"); return; }
+              await api(`/users/${u.username}/block`, { body: { on: false } });
+              app.toast("Account unblocked");
+              load();
+            } },
           ]}
+        />
+      )}
+      {confirmAction && (
+        <ConfirmDialog
+          title={confirmAction === "highlight" ? "Remove this highlight?" : "Block this account?"}
+          message={confirmAction === "highlight" ? `Remove "${targetHighlight?.title ?? "this highlight"}" from your profile?` : `Block @${u.username}? They will no longer be able to interact with your account.`}
+          confirmLabel={confirmAction === "highlight" ? "Remove highlight" : "Block account"}
+          danger
+          busy={confirmBusy}
+          onClose={() => { if (!confirmBusy) { setConfirmAction(null); setTargetHighlight(null); } }}
+          onConfirm={() => void runConfirmation()}
         />
       )}
       {maker && <HighlightMaker onClose={() => setMaker(false)} onDone={load} />}
