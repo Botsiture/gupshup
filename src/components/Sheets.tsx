@@ -24,7 +24,7 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
         ) : !items ? (
           <Spinner />
         ) : items.length === 0 ? (
-          <p className="sub" style={{ textAlign: "center", padding: 30 }}>Abhi yahan koi nahi 👀</p>
+          <p className="sub" style={{ textAlign: "center", padding: 30 }}>Nothing here yet 👀</p>
         ) : (
           items.map((u) => (
             <div key={u.id} className="li" style={{ cursor: "default" }}>
@@ -75,14 +75,14 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${location.origin}/p/${postId}`);
-      toast("Link copy ho gaya 🔗");
+      toast("Link copied 🔗");
     } catch {
       toast("Copy nahi hua, link manually le lo: /p/" + postId);
     }
     onClose();
   };
   return (
-    <Modal onClose={onClose} title="Share karo" width={440}>
+    <Modal onClose={onClose} title="Share" width={440}>
       <div style={{ padding: "10px 16px 0" }}>
         <input className="inp" placeholder="Dost dhundo…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
@@ -90,7 +90,7 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
         {!items ? (
           <Spinner />
         ) : list.length === 0 ? (
-          <p className="sub" style={{ textAlign: "center", padding: 24 }}>Koi nahi mila. Pehle kisi ko follow karo!</p>
+          <p className="sub" style={{ textAlign: "center", padding: 24 }}>No one found. Follow someone first!</p>
         ) : (
           list.map((u) => {
             const on = sel.includes(u.id);
@@ -107,11 +107,11 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
         )}
       </div>
       <div style={{ padding: 12, borderTop: "1px solid var(--ln)", display: "grid", gap: 10 }}>
-        {sel.length > 0 && <input className="inp" placeholder="Kuch likh do (optional)…" value={note} onChange={(e) => setNote(e.target.value)} />}
+        {sel.length > 0 && <input className="inp" placeholder="Add a note (optional)…" value={note} onChange={(e) => setNote(e.target.value)} />}
         <div className="row">
           <button className="btn" onClick={copy}><Icon n="link" size={14} style={{ verticalAlign: -2, marginRight: 6 }} />Link copy</button>
           <button className="btn lime" style={{ flex: 1 }} disabled={!sel.length || busy} onClick={send}>
-            {busy ? "Bhej raha…" : sel.length ? `Bhejo (${sel.length})` : "Kisi ko chuno"}
+            {busy ? "Sending…" : sel.length ? `Send (${sel.length})` : "Select someone"}
           </button>
         </div>
       </div>
