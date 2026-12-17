@@ -31,7 +31,7 @@ function Rail() {
       </div>
       {tags.length > 0 && (
         <div className="lite card rise" style={{ ["--i" as string]: 2 }}>
-          <h2 style={{ marginBottom: 10 }}>Trending now 🔥</h2>
+          <h2 style={{ marginBottom: 10 }}>Trending now</h2>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }} className="chips">
             {tags.slice(0, 8).map((t) => (
               <Link key={t.tag} href={`/tag/${t.tag}`} style={{ padding: "6px 12px", borderRadius: 99, background: "rgba(255,255,255,.07)", fontSize: 12.5 }}>
@@ -41,7 +41,7 @@ function Rail() {
           </div>
         </div>
       )}
-      <p className="sub" style={{ padding: "0 6px" }}>Pixora · made for sharing ☕ · no algorithm drama</p>
+      <p className="sub" style={{ padding: "0 6px" }}>Pixora · made for sharing · no algorithm drama</p>
     </aside>
   );
 }
@@ -55,24 +55,11 @@ export default function FeedPage() {
     <div className="feedwrap">
       <div>
         <StoryTray />
-        <div className="lite card row rise" style={{ gap: 12, marginBottom: 14, ["--i" as string]: 1 }}>
-          <Avatar u={app.me} size={42} />
-          <button className="inp" style={{ textAlign: "left", color: "var(--mu)", cursor: "pointer" }} onClick={() => app.openCreate("post")}>
-            What's happening, {app.me.name.split(" ")[0]}? 👀
-          </button>
-          <button className="ib" aria-label="Photo or video" onClick={() => app.openCreate("post")}>
-            <Icon n="image" />
-          </button>
-          <button className="ib hide-m" aria-label="Clip" onClick={() => app.openCreate("clip")}>
-            <Icon n="clips" />
-          </button>
-        </div>
-
         {loading && [0, 1].map((i) => <PostSkeleton key={i} />)}
-        {error && <Empty em="😵" title="Couldn't load your feed" sub={error} />}
+        {error && <Empty icon="alert" title="Couldn't load your feed" sub={error} />}
         {!loading && !error && items.length === 0 && (
           <div className="lite rise" style={{ padding: 10 }}>
-            <Empty em="🌱" title="Your feed is empty" sub="Follow people or share your first post!" />
+            <Empty icon="image" title="Your feed is empty" sub="Follow people or share your first post!" />
             <SuggestionStrip />
           </div>
         )}
@@ -86,7 +73,7 @@ export default function FeedPage() {
         )}
         {!loading && !hasMore && items.length > 0 && (
           <div className="empty" style={{ padding: 30 }}>
-            <span className="em">🎉</span>
+            <span className="em"><Icon n="sparkles" /></span>
             <b>You're all caught up!</b>
             <p>Take a break or discover more in Explore.</p>
             <Link href="/explore" className="btn lime" style={{ display: "inline-block", marginTop: 12 }}>Explore</Link>
