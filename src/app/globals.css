@@ -793,3 +793,24 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
   .profile-card:not(:has(.profile-highlights)) .profile-actions{padding-bottom:15px}
 }
 
+/* ---------- Story viewer controls and media long-press protection ---------- */
+.sv-more{
+  width:44px;height:44px;flex:none;display:grid;place-items:center;
+  border-radius:50%;margin-left:auto;
+  background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.24);
+  color:#fff;-webkit-backdrop-filter:blur(16px) saturate(150%);
+  backdrop-filter:blur(16px) saturate(150%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 5px 16px rgba(0,0,0,.22);
+  transition:transform .18s ease,background .18s ease;
+}
+.sv-more:active{transform:scale(.93);background:rgba(0,0,0,.58)}
+.sv-more svg{width:21px;height:21px}
+.sv-bot{gap:10px}
+.sv-bot>form{min-width:0}
+.sv-bot>form .inp{min-width:0}
+.sv-x{display:none!important}
+.sv,.sv img,.sv video,.clips .cv video,.profile-highlight img,.profile-highlight video{
+  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
+  -webkit-user-drag:none;
+}
+
