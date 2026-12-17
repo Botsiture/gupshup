@@ -909,4 +909,12 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
   .profile-highlight{flex-basis:clamp(54px,16.5vw,62px)}
   .profile-highlight-cover{width:clamp(54px,16.5vw,62px);height:clamp(54px,16.5vw,62px)}
 }
+/* Four complete highlight circles fit on mobile; the next item scrolls fully into view. */
+.profile-highlights-track{gap:8px;justify-content:flex-start}
+.profile-highlight{flex:0 0 calc((100% - 24px)/4);min-width:0;max-width:none}
+.profile-highlight-cover{width:min(68px,100%);height:auto;aspect-ratio:1}
+@media(max-width:380px){
+  .profile-highlight{flex-basis:calc((100% - 18px)/4)}
+  .profile-highlight-cover{width:min(64px,100%)}
+}
 
