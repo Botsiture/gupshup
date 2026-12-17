@@ -6,7 +6,7 @@ import { Liquid } from "./Liquid";
 export default function AuthForm() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [form, setForm] = useState({ email: "", name: "", password: "" });
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("error") || "" : "");
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: React.FormEvent) => {
