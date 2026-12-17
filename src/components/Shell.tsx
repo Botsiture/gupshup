@@ -54,6 +54,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       const typing = /INPUT|TEXTAREA/.test(t.tagName) || t.isContentEditable;
+      if (pathname !== "/explore") return;
       if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !typing)) {
         e.preventDefault();
         document.getElementById("gs-search")?.focus();
@@ -61,7 +62,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, []);
+  }, [pathname]);
 
   const toast = useCallback((m: string) => {
     const id = ++tid.current;
@@ -116,7 +117,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   ];
 
   const checks = [
-    [!!me.avatarUrl, "Profile photo lagao"],
+    [!!me.avatarUrl, "Add a profile photo"],
     [!!me.bio, "Add a bio"],
     [me.postCount > 0, "Share your first post"],
     [me.following >= 3, "Follow 3 people"],
@@ -132,7 +133,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         <i />
         <i />
       </div>
-      <div className="app">
+      <div className={"app" + (pathname === "/clips" ? " clips-mode" : "")}>
         <aside className="side glass">
           <Link href="/" className="brand">
             <img className="logo-mark" src="/pixora-mark.svg" alt="" />
@@ -181,16 +182,13 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         </aside>
         <main>
           <header className="top glass">
-            <Search />
+            {pathname === "/explore" && <Search />}
             <button className="ib lime" aria-label="New post" onClick={() => setCreate({ tab: "post" })}>
               <Icon n="plus" />
             </button>
             <Link href="/activity" className="ib" aria-label="Activity" onClick={() => setPending("activity")}>
               <Icon n="bell" />
               {counts.notifications > 0 && <i className="badge">{counts.notifications > 9 ? "9+" : counts.notifications}</i>}
-            </Link>
-            <Link href={`/${me.username}`} aria-label="Profile">
-              <Avatar u={me} size={34} />
             </Link>
           </header>
           <section id="view" aria-live="polite">
