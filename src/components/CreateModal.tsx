@@ -70,7 +70,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
           await api("/stories", { body: { type: up.type, url: up.url, text: caption } });
         }
         emit("gs:stories");
-        app.toast("Your story is live for 24 hours ✨");
+        app.toast("Your story is live for 24 hours");
       } else {
         const media: { url: string; type: string }[] = [];
         for (let i = 0; i < files.length; i++) {
@@ -81,7 +81,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
         }
         await api("/posts", { body: { kind: tab === "clip" ? "reel" : "post", caption, location, filter, commentsOff, hideLikes, media } });
         emit("gs:posted");
-        app.toast(tab === "clip" ? "Clip uploaded 🎬" : "Your post is live 🎉");
+        app.toast(tab === "clip" ? "Clip uploaded" : "Your post is live");
       }
       onClose();
     } catch (e) {
@@ -97,7 +97,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
   const picker = files.length === 0 && !(tab === "vibe" && textMode);
 
   return (
-    <Modal onClose={() => !busy && onClose()} width={picker ? 520 : 880} title="Create something ✨">
+    <Modal onClose={() => !busy && onClose()} width={picker ? 520 : 880} title="Create something">
       <div className="mb">
         <Liquid activeKey={tab} className="seg full" label="Choose what to create">
           {(
@@ -262,7 +262,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
               <div className="row">
                 <button className="btn" disabled={busy} onClick={reset}>Back</button>
                 <button className="btn lime" style={{ flex: 1, padding: 11 }} disabled={!ready || busy} onClick={submit}>
-                  {busy ? `Uploading… ${Math.round(prog * 100)}%` : tab === "vibe" ? "Share story ✨" : tab === "clip" ? "Share clip 🎬" : "Share post 🚀"}
+                  {busy ? `Uploading… ${Math.round(prog * 100)}%` : tab === "vibe" ? "Share story" : tab === "clip" ? "Share clip" : "Share post"}
                 </button>
               </div>
             </div>
