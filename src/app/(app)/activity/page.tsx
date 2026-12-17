@@ -7,15 +7,15 @@ import { useApp } from "@/components/app";
 import { Avatar, Empty, FollowBtn, Spinner, VB } from "@/components/ui";
 
 const TEXT: Record<string, string> = {
-  like: "ne tumhari post like ki ❤️",
+  like: "liked your post ❤️",
   comment: "ne comment kiya:",
-  reply: "ne tumhare comment ka reply kiya:",
-  mention: "ne tumhe mention kiya:",
-  follow: "ne tumhe follow karna shuru kiya 🙌",
-  follow_request: "ne tumhe follow request bheji hai",
-  follow_accept: "ne tumhari follow request accept kar li ✅",
-  story_like: "ne tumhari vibe like ki 💛",
-  comment_like: "ne tumhare comment ko like kiya 👍",
+  reply: "replied to your comment:",
+  mention: "mentioned you:",
+  follow: "started following you 🙌",
+  follow_request: "sent you a follow request",
+  follow_accept: "accepted your follow request ✅",
+  story_like: "liked your story 💛",
+  comment_like: "liked your comment 👍",
 };
 
 function Row({ n, i, onDone }: { n: NotifDTO; i: number; onDone: (id: number) => void }) {
@@ -24,7 +24,7 @@ function Row({ n, i, onDone }: { n: NotifDTO; i: number; onDone: (id: number) =>
   const respond = async (accept: boolean) => {
     setBusy(true);
     await api(`/requests/${n.actorId}`, { body: { accept } }).catch(() => {});
-    app.toast(accept ? `@${n.username} ab tumhe follow karta hai ✅` : "Request hata di");
+    app.toast(accept ? `@${n.username} is now following you ✅` : "Request removed");
     onDone(n.id);
   };
   return (
@@ -54,7 +54,7 @@ function Row({ n, i, onDone }: { n: NotifDTO; i: number; onDone: (id: number) =>
         // eslint-disable-next-line @next/next/no-img-element
         n.thumbType === "video" ? <video className="th" src={n.thumb + "#t=0.5"} muted preload="metadata" onClick={() => n.postId && app.openPost(n.postId)} /> : <img className="th" src={n.thumb} alt="" loading="lazy" onClick={() => n.postId && app.openPost(n.postId)} style={{ cursor: "pointer" }} />
       ) : null}
-      {!n.read && <i className="dot" aria-label="Naya" />}
+      {!n.read && <i className="dot" aria-label="New" />}
     </div>
   );
 }
@@ -82,18 +82,18 @@ export default function ActivityPage() {
       <div className="head rise">
         <div>
           <h1>Activity</h1>
-          <p className="sub">Kisne kya kiya — sab yahan</p>
+          <p className="sub">See what's happening in your community</p>
         </div>
       </div>
       {!items ? (
         <Spinner />
       ) : items.length === 0 ? (
-        <div className="lite"><Empty em="🔔" title="Abhi shaanti hai" sub="Jab koi like, comment ya follow karega, yahan dikhega" /></div>
+        <div className="lite"><Empty em="🔔" title="Nothing new yet" sub="Likes, comments and follows will appear here." /></div>
       ) : (
         <div className="lite card" style={{ padding: 10 }}>
-          {fresh.length > 0 && <h2 style={{ padding: "8px 10px" }}>Naya ✨</h2>}
+          {fresh.length > 0 && <h2 style={{ padding: "8px 10px" }}>New ✨</h2>}
           {fresh.map((n, i) => <Row key={n.id} n={n} i={i} onDone={rm} />)}
-          {old.length > 0 && <h2 style={{ padding: "12px 10px 8px" }}>Pehle ka</h2>}
+          {old.length > 0 && <h2 style={{ padding: "12px 10px 8px" }}>Earlier</h2>}
           {old.map((n, i) => <Row key={n.id} n={n} i={i + fresh.length} onDone={rm} />)}
         </div>
       )}
