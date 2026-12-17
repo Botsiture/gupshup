@@ -128,7 +128,7 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
           {comments === null ? (
             <Spinner />
           ) : p.commentsOff ? (
-            <p className="sub" style={{ textAlign: "center", padding: 20 }}>Is post pe comments band hain</p>
+            <p className="sub" style={{ textAlign: "center", padding: 20 }}>Comments are turned off for this post</p>
           ) : tops.length === 0 ? (
             <p className="sub" style={{ textAlign: "center", padding: "30px 0" }}>No comments yet — start the conversation 💬</p>
           ) : (
