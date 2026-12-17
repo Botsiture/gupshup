@@ -9,19 +9,24 @@ import { route } from "./registry";
 const USERNAME = /^[a-z0-9_.]{3,24}$/;
 const esc = (s: string) => s.replace(/[\\%_]/g, "\\$&");
 
-/* ---------------- auth ---------------- */
+/* ---------------- authentication ---------------- */
 route(
   "POST",
   "/auth/signup",
   async (c) => {
-    const username = String(c.body.username || "").trim().toLowerCase();
-    const name = String(c.body.name || "").trim().slice(0, 50) || username;
-    const pw = String(c.body.password || "");
-    if (!USERNAME.test(username)) throw new HttpError(400, "Username 3-24 chars ka ho: letters, numbers, _ ya .");
-    if (pw.length < 6) throw new HttpError(400, "Password kam se kam 6 characters ka rakho");
-    if (await q1(sql`select 1 from users where username=${username}`)) throw new HttpError(409, "Ye username pehle se kisi ka hai");
-    const [u] = await db.insert(users).values({ username, name, passwordHash: hashPw(pw) }).returning({ id: users.id });
-    // warm start: follow a few demo accounts, and a few of them follow back
+    const email = String(c.body.email || "").trim().toLowerCase();
+    const name = String(c.body.name || "").trim().slice(0, 50);
+    const password = String(c.body.password || "");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "Enter a valid email address.");
+    if (password.length < 8) throw new HttpError(400, "Password must be at least 8 characters.");
+    if (await q1(sql`select 1 from users where lower(email)=${email}`)) throw new HttpError(409, "An account with this email already exists.");
+    const base = (email.split("@")[0].toLowerCase().replace(/[^a-z0-9_.]/g, "").replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "").slice(0, 18) || "pixora");
+    let username = base;
+    let suffix = 1;
+    while (await q1(sql`select 1 from users where username=${username}`)) {
+      username = `${base.slice(0, 18)}${suffix++}`;
+    }
+    const [u] = await db.insert(users).values({ username, email, name: name || username, passwordHash: hashPw(password) }).returning({ id: users.id });
     await db.execute(sql`insert into follows (follower_id, following_id, status)
       select ${u.id}, d.id, 'accepted' from users d where d.is_demo order by d.id limit 6 on conflict do nothing`);
     const back = await q<{ id: number }>(sql`select id from users where is_demo order by id limit 3`);
@@ -39,9 +44,10 @@ route(
   "POST",
   "/auth/login",
   async (c) => {
-    const username = String(c.body.username || "").trim().toLowerCase().replace(/^@/, "");
-    const r = await q1(sql`select id, password_hash as h from users where username=${username}`);
-    if (!r || !checkPw(String(c.body.password || ""), r.h)) throw new HttpError(401, "Username ya password galat hai");
+    const email = String(c.body.email || "").trim().toLowerCase();
+    const password = String(c.body.password || "");
+    const r = await q1(sql`select id, password_hash as h from users where lower(email)=${email}`);
+    if (!r || !checkPw(password, r.h)) throw new HttpError(401, "Email or password is incorrect.");
     await startSession(r.id);
     return { ok: true };
   },
