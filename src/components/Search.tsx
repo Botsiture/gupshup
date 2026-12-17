@@ -104,7 +104,7 @@ export default function Search() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onFocus={() => setOpen(true)}
-          placeholder="Log, #tags ya jagah dhundo…"
+          placeholder="Search people, #tags, or locations…"
           autoComplete="off"
           aria-label="Search"
           style={{ flex: 1, minWidth: 0, background: "none", border: 0, outline: 0, color: "var(--tx)", font: "inherit" }}
@@ -118,7 +118,7 @@ export default function Search() {
               {recent.length > 0 && (
                 <>
                   <h3 style={{ display: "flex", justifyContent: "space-between" }}>
-                    Pichhle search <button onClick={clear} className="link" style={{ fontSize: 11, textTransform: "none" }}>Clear</button>
+                    Recent searches <button onClick={clear} className="link" style={{ fontSize: 11, textTransform: "none" }}>Clear</button>
                   </h3>
                   {recent.map((r, i) =>
                     r.t === "u" ? (
@@ -142,7 +142,7 @@ export default function Search() {
             <p className="sub" style={{ padding: 16, textAlign: "center" }}>“{q}” No results found for 🤷</p>
           ) : (
             <>
-              {res.users.length > 0 && <h3>Log</h3>}
+              {res.users.length > 0 && <h3>People</h3>}
               {res.users.map((u) => (
                 <Link key={u.id} href={`/${u.username}`} className="li" onClick={() => { save({ t: "u", username: u.username, name: u.name, avatarUrl: u.avatarUrl }); close(); }}>
                   <Avatar u={u} size={36} />
