@@ -6,6 +6,8 @@ export type App = {
   me: MeDTO;
   patchMe: (m: Partial<MeDTO>) => void;
   counts: Counts;
+  chatSearch: string;
+  setChatSearch: (value: string) => void;
   refreshCounts: () => void;
   toast: (m: string) => void;
   openPost: (id: number, mode?: "comments" | "post") => void;
