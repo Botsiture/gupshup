@@ -110,7 +110,7 @@ export default function SettingsPage() {
       <div className="lite card rise" style={{ ["--i" as string]: 2, marginBottom: 12 }}>
         <h2>Privacy</h2>
         <div className="opt"><div><b>Private account</b><p className="sub">Only approved followers can see your posts</p></div><Switch on={me.isPrivate} set={(v) => toggle("isPrivate", v)} label="Private account" /></div>
-        <div className="opt" style={{ borderTop: "1px solid var(--ln)" }}><div><b>Hide like counts</b><p className="sub">Like counts will be hidden on all your posts.</p></div><Switch on={me.hideLikes} set={(v) => toggle("hideLikes", v)} label="Like count chhupao" /></div>
+        <div className="opt" style={{ borderTop: "1px solid var(--ln)" }}><div><b>Hide like counts</b><p className="sub">Like counts will be hidden on all your posts.</p></div><Switch on={me.hideLikes} set={(v) => toggle("hideLikes", v)} label="Hide like counts" /></div>
       </div>
 
       <div className="lite card rise" style={{ ["--i" as string]: 3, marginBottom: 12 }}>
