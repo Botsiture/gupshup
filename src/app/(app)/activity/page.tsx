@@ -8,7 +8,7 @@ import { Avatar, Empty, FollowBtn, Spinner, VB } from "@/components/ui";
 
 const TEXT: Record<string, string> = {
   like: "liked your post ❤️",
-  comment: "ne comment kiya:",
+  comment: "commented:",
   reply: "replied to your comment:",
   mention: "mentioned you:",
   follow: "started following you 🙌",
@@ -39,7 +39,7 @@ function Row({ n, i, onDone }: { n: NotifDTO; i: number; onDone: (id: number) =>
         <Link href={`/${n.username}`} onClick={(e) => e.stopPropagation()}>
           <b>{n.username}</b>
         </Link>
-        <VB show={n.verified} /> {TEXT[n.type] ?? "ne kuch kiya"}
+        <VB show={n.verified} /> {TEXT[n.type] ?? "did something"}
         {n.text && <span className="sub"> “{n.text.length > 70 ? n.text.slice(0, 70) + "…" : n.text}”</span>}{" "}
         <span className="sub">{timeAgo(n.createdAt)}</span>
       </p>
