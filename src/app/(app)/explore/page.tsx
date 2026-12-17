@@ -19,7 +19,7 @@ export default function ExplorePage() {
       <div className="head rise">
         <div>
           <h1>Explore</h1>
-          <p className="sub">Naye log, naye vibes — jo trend kar raha hai</p>
+          <p className="sub">Discover people, fresh ideas, and trending posts.</p>
         </div>
       </div>
       {tags.length > 0 && (
@@ -32,10 +32,10 @@ export default function ExplorePage() {
         </div>
       )}
       <div className="rise" style={{ marginBottom: 16, ["--i" as string]: 2 }}>
-        <h2 style={{ margin: "0 4px 8px" }}>Inhe jaan lo</h2>
+        <h2 style={{ margin: "0 4px 8px" }}>Suggested accounts</h2>
         <SuggestionStrip />
       </div>
-      {loading ? <Spinner /> : items.length === 0 ? <Empty em="🔭" title="Abhi kuch nahi mila" sub="Thodi der baad aao, naya content aata rehta hai" /> : <PostGrid items={items} mosaic />}
+      {loading ? <Spinner /> : items.length === 0 ? <Empty em="🔭" title="Nothing to explore yet" sub="Check back soon for new content." /> : <PostGrid items={items} mosaic />}
       {hasMore && <div ref={sentinel}><Spinner /></div>}
     </div>
   );
