@@ -124,11 +124,16 @@ const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
 const ago = (h: number) => new Date(Date.now() - h * 36e5);
 
 async function run() {
-  const r = await db.execute(sql`select count(*)::int as n from users`);
-  if ((r.rows[0] as any).n > 0) return;
+  // Demo fixtures are opt-in. Production must never seed by default.
+  if (process.env.ENABLE_DEMO_SEED !== "true") return;
   const hash = hashPw(DEMO_PASSWORD);
 
   await db.transaction(async (tx) => {
+    // Serialize seed attempts across separate Worker isolates, then re-check
+    // inside the same transaction so simultaneous cold starts cannot collide.
+    await tx.execute(sql`select pg_advisory_xact_lock(20261217)`);
+    const existing = await tx.execute(sql`select count(*)::int as n from users`);
+    if ((existing.rows[0] as any).n > 0) return;
     const ids = (
       await tx
         .insert(users)
