@@ -86,7 +86,7 @@ route("POST", "/stories/:id/like", async (c) => {
 route("GET", "/stories/:id/viewers", async (c) => {
   const id = Number(c.params.id);
   const own = await q1(sql`select 1 from stories where id=${id} and user_id=${c.me.id}`);
-  if (!own) throw new HttpError(403, "Sirf owner dekh sakta hai");
+  if (!own) throw new HttpError(403, "Only the story owner can view this.");
   const items = await q(sql`select ${userRow(c.me.id)}, sv.liked from story_views sv join users u on u.id=sv.user_id where sv.story_id=${id} order by sv.created_at desc`);
   return { items };
 });
@@ -100,7 +100,7 @@ route("DELETE", "/stories/:id", async (c) => {
 route("POST", "/highlights", async (c) => {
   const ids: number[] = (Array.isArray(c.body.storyIds) ? c.body.storyIds : []).map(Number).filter(Boolean).slice(0, 30);
   const title = String(c.body.title || "").trim().slice(0, 20) || "Highlights";
-  if (!ids.length) throw new HttpError(400, "Kam se kam ek vibe chuno");
+  if (!ids.length) throw new HttpError(400, "Choose at least one story.");
   const mine = await q<{ id: number; url: string }>(sql`select id, url from stories where user_id=${c.me.id} and id in (${sql.join(ids.map((i) => sql`${i}`), sql`,`)}) order by id`);
   if (!mine.length) throw new HttpError(400, "Stories not found");
   const [h] = await db.insert(highlights).values({ userId: c.me.id, title, coverUrl: mine.find((m) => m.url)?.url ?? "" }).returning({ id: highlights.id });
@@ -177,9 +177,9 @@ route("GET", "/chats/:id/messages", async (c) => {
 });
 
 const BOT = {
-  text: ["Haha sahi bola yaar 😂", "Arre waah! Aur batao, kya chal raha hai?", "Mast idea hai, chalo karte hain 🔥", "Acha acha, phir? 👀", "Pakka, done ✅", "Lol 😭😭 ye toh mast tha", "Chai pe milte hain phir? ☕", "Seriously? Yahi soch rahe the abhi 😮"],
-  image: ["Waah kya photo hai 😍", "Ye toh wallpaper material hai 🔥"],
-  post: ["Mast post hai yaar, bhejne ke liye thanks! 🙌", "Haha ye toh viral hone wala hai 😂"],
+  text: ["Haha, well said 😂", "Oh wow! Tell me more. What's happening?", "Great idea. Let's do it 🔥", "Okay, okay. What happened next? 👀", "Absolutely. Done ✅", "Lol 😭😭 that was hilarious", "Shall we catch up over coffee? ☕", "Seriously? I was just thinking the same thing 😮"],
+  image: ["What a great photo 😍", "This belongs on a wallpaper 🔥"],
+  post: ["Love this post. Thanks for sharing! 🙌", "Haha, this one could go viral 😂"],
   heart: ["❤️❤️"],
 };
 
