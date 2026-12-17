@@ -814,3 +814,99 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
   -webkit-user-drag:none;
 }
 
+/* ---------- Full-viewport Clips, Instagram-style comments and likes sheets ---------- */
+@media(max-width:760px){
+  .app.clips-mode #view{
+    padding:0;
+    overflow:hidden;
+  }
+  .app.clips-mode .clips{height:100%;width:100%;overscroll-behavior:contain}
+  .app.clips-mode .clip{height:100%;width:100%;padding:0}
+  .app.clips-mode .cv{height:100%;width:100%;border-radius:0}
+  .app.clips-mode .cv .info{bottom:calc(82px + env(safe-area-inset-bottom));}
+  .app.clips-mode .rail2{bottom:calc(82px + env(safe-area-inset-bottom));gap:12px}
+  .app.clips-mode .prog{bottom:calc(72px + env(safe-area-inset-bottom));}
+}
+.clip-like-action{display:grid;justify-items:center;gap:0}
+.clip-like-action>.act{padding-bottom:1px}
+.rail2 .rail-count{
+  min-width:28px;padding:0 2px;text-align:center;
+  color:#fff;font-size:12px;font-weight:650;line-height:1.2;
+  text-shadow:0 1px 4px rgba(0,0,0,.72);
+  background:transparent;border:0;box-shadow:none;
+}
+.rail2 .rail-count:active{transform:scale(.93)}
+
+/* The comments panel stays on top of the current Clip instead of navigating away. */
+@media(max-width:900px){
+  .ov.comments-mode .mod{
+    height:min(82dvh,780px);
+    max-height:92dvh;
+    border-radius:26px 26px 0 0;
+  }
+}
+.comment-quick-reactions{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:5px;padding:2px 10px 9px;overflow-x:auto;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+.comment-quick-reactions::-webkit-scrollbar{display:none}
+.comment-quick-reactions button{
+  flex:0 0 auto;min-width:32px;padding:3px 1px;
+  font-size:21px;line-height:1.25;border-radius:10px;
+  transition:transform .16s ease,background .16s ease;
+}
+.comment-quick-reactions button:active{transform:scale(1.18);background:rgba(255,255,255,.06)}
+
+/* Searchable likes list with its own scroll area and Android Back overlay. */
+@media(max-width:900px){
+  .ov.users-likes-mode{padding:0;align-items:end;background:rgba(3,5,8,.42)}
+  .ov.users-likes-mode .mod{
+    width:100%!important;height:min(78dvh,760px);max-height:92dvh;
+    border-radius:27px 27px 0 0;overflow:hidden;
+    animation:sheet .38s cubic-bezier(.2,.8,.2,1) both;
+  }
+}
+.likes-sheet-head{padding:12px 16px 7px;border-bottom:1px solid var(--ln);display:grid;gap:9px;flex:none}
+.likes-sheet-count{font-size:13px;color:var(--mu);font-weight:650}
+.likes-search{min-height:42px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.06);border-radius:13px}
+.likes-sheet-list{min-height:0;flex:1;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media(max-width:760px){
+  .ov.users-likes-mode .likes-sheet-head{position:relative;padding-top:24px}
+  .ov.users-likes-mode .likes-sheet-head:before{
+    content:"";position:absolute;top:9px;left:50%;transform:translateX(-50%);
+    width:38px;height:4px;border-radius:9px;background:rgba(255,255,255,.38);
+  }
+}
+
+/* Instagram-sized highlight rings: four fit on a phone without a cut-off circle. */
+.profile-highlights{padding:14px 10px 15px}
+.profile-highlights-track{
+  gap:8px;justify-content:space-between;overflow-x:auto;
+  padding:2px 1px 5px;scroll-snap-type:x proximity;
+}
+.profile-highlight{
+  flex:0 0 clamp(58px,17vw,68px);min-width:0;max-width:none;
+  gap:6px;scroll-snap-align:start;
+}
+.profile-highlight-cover{
+  width:clamp(58px,17vw,68px);height:clamp(58px,17vw,68px);
+  padding:2px;border:1px solid rgba(255,255,255,.22);
+  background:rgba(255,255,255,.075)!important;
+  box-shadow:none;
+}
+.profile-highlight-cover::before{
+  inset:1px;border:1px solid rgba(255,255,255,.17);
+}
+.profile-highlight-image{border:2px solid rgba(10,13,19,.94)}
+.profile-highlight-title{max-width:100%;font-size:11.5px}
+.profile-highlight-new{background:rgba(255,255,255,.075)!important;border:1px solid rgba(255,255,255,.2)}
+.profile-highlight-new .profile-highlight-image{
+  border:2px solid rgba(10,13,19,.94);background:rgba(255,255,255,.045);
+}
+@media(max-width:380px){
+  .profile-highlights-track{gap:6px}
+  .profile-highlight{flex-basis:clamp(54px,16.5vw,62px)}
+  .profile-highlight-cover{width:clamp(54px,16.5vw,62px);height:clamp(54px,16.5vw,62px)}
+}
+
