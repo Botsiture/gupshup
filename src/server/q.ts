@@ -97,7 +97,7 @@ export async function counts(id: number) {
 
 export async function meInfo(id: number) {
   const me = await q1(sql`
-    select u.id,u.username,u.name,u.bio,u.website,u.avatar_url as "avatarUrl",u.is_private as "isPrivate",
+    select u.id,u.username,u.name,u.bio,u.website,u.avatar_url as "avatarUrl",u.banner_url as "bannerUrl",u.is_private as "isPrivate",
       u.is_verified as verified,u.hide_likes as "hideLikes",
       (select count(*) from posts p where p.user_id=u.id)::int as "postCount",
       (select count(*) from follows f where f.following_id=u.id and f.status='accepted')::int as followers,
