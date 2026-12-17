@@ -5,8 +5,16 @@ const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
 const secretKey = secretKeysRaw
   ? JSON.parse(secretKeysRaw).default
   : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+if (typeof secretKey !== "string" || !secretKey) {
+  throw new Error("Supabase server API key is missing");
+}
+
+// Modern sb_secret keys are opaque API keys, not JWTs. Send them only as
+// apikey. Legacy service_role keys are JWTs and also need Authorization.
 const adminHeaders: Record<string, string> = { apikey: secretKey };
-if (!secretKeysRaw) adminHeaders.Authorization = "Bearer " + secretKey;
+if (!secretKey.startsWith("sb_secret_")) {
+  adminHeaders.Authorization = "Bearer " + secretKey;
+}
 
 const allowedTypes: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -36,7 +44,11 @@ async function rows(table: string, params: Record<string, string>) {
   const response = await fetch(url, {
     headers: { ...adminHeaders, Accept: "application/json" },
   });
-  if (!response.ok) throw new Error(`Database lookup failed: ${response.status}`);
+  if (!response.ok) {
+    const detail = await response.text();
+    console.error("Database lookup failed", table, response.status, detail.slice(0, 300));
+    throw new Error(`Database lookup failed: ${response.status}`);
+  }
   return await response.json();
 }
 
