@@ -125,11 +125,11 @@ export default function ProfilePage() {
   const openStory = async () => {
     if (!u || !u.hasStory) return;
     const d = await api<{ groups: StoryGroup[] }>(`/stories/user/${encodeURIComponent(u.username)}`).catch(() => null);
-    if (d?.groups.length) app.openStories(d.groups, 0, h.id);
+    if (d?.groups.length) app.openStories(d.groups, 0);
   };
   const openHL = async (h: HL) => {
     const d = await api<{ groups: StoryGroup[] }>(`/highlights/${h.id}`).catch(() => null);
-    if (d?.groups.length) app.openStories(d.groups, 0);
+    if (d?.groups.length) app.openStories(d.groups, 0, h.id);
   };
   const runConfirmation = async () => {
     if (!confirmAction || confirmBusy) return;
