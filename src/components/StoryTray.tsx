@@ -38,7 +38,7 @@ export default function StoryTray() {
             key={g.user.id}
             className="sti"
             onClick={() => (g.isMe && !has ? app.openCreate("vibe") : app.openStories(groups.filter((x) => x.stories.length), groups.filter((x) => x.stories.length).indexOf(g)))}
-            aria-label={g.isMe ? "Teri vibe" : `${g.user.username} ki vibe`}
+            aria-label={g.isMe ? "Your story" : `${g.user.username}'s story`}
           >
             <span style={{ position: "relative", display: "inline-grid" }}>
               <Avatar u={g.user} size={66} ring={has ? (g.allSeen ? "seen" : "new") : "seen"} />
@@ -56,7 +56,7 @@ export default function StoryTray() {
                 </span>
               )}
             </span>
-            <span style={{ color: g.allSeen && !g.isMe ? "var(--mu)" : "var(--tx)" }}>{g.isMe ? "Teri vibe" : g.user.username}</span>
+            <span style={{ color: g.allSeen && !g.isMe ? "var(--mu)" : "var(--tx)" }}>{g.isMe ? "Your story" : g.user.username}</span>
             {i < 0 && null}
           </button>
         );
