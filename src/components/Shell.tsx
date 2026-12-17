@@ -51,6 +51,20 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   }, [pathname]);
 
   useEffect(() => {
+    if (pathname !== "/clips") return;
+    const videos = Array.from(document.querySelectorAll<HTMLVideoElement>(".clips video"));
+    if (postId !== null) {
+      videos.forEach((video) => video.pause());
+      return;
+    }
+    videos.forEach((video) => {
+      const rect = video.getBoundingClientRect();
+      const visible = rect.bottom > 0 && rect.top < window.innerHeight;
+      if (visible && !document.hidden) video.play().catch(() => {});
+    });
+  }, [postId, pathname]);
+
+  useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       const typing = /INPUT|TEXTAREA/.test(t.tagName) || t.isContentEditable;
