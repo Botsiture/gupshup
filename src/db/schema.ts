@@ -169,6 +169,7 @@ export const highlights = pgTable("highlights", {
   userId: uid("user_id"),
   title: text("title").notNull(),
   coverUrl: text("cover_url").notNull().default(""),
+  coverBg: text("cover_bg").notNull().default(""),
   createdAt: ts("created_at"),
 });
 
@@ -176,7 +177,14 @@ export const highlightStories = pgTable(
   "highlight_stories",
   {
     highlightId: integer("highlight_id").notNull().references(() => highlights.id, { onDelete: "cascade" }),
-    storyId: integer("story_id").notNull().references(() => stories.id, { onDelete: "cascade" }),
+    // Keep the original ID for stable ordering/provenance, but do not FK it to stories:
+    // highlights own a media snapshot and must survive deletion/expiry of the source story.
+    storyId: integer("story_id").notNull(),
+    storyUrl: text("story_url").notNull().default(""),
+    storyType: text("story_type").notNull().default("image"),
+    storyText: text("story_text").notNull().default(""),
+    storyBg: text("story_bg").notNull().default(""),
+    storyCreatedAt: timestamp("story_created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.highlightId, t.storyId] })],
 );
