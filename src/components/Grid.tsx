@@ -11,7 +11,7 @@ export const GridTile = memo(function GridTile({ post, cls = "", i = 0 }: { post
   const css = FILTERS[post.filter]?.css;
   const st = css && css !== "none" ? { filter: css } : undefined;
   return (
-    <button className={"gt rise " + cls} style={{ ["--i" as string]: i % 6 }} onClick={() => openPost(post.id)} aria-label={`${post.username}'s post`}>
+    <button className={"gt rise " + cls} style={{ ["--i" as string]: i % 6 }} onClick={() => openPost(post.id, "post")} aria-label={`${post.username}'s post`}>
       {m?.type === "video" ? (
         <video src={m.url + "#t=0.5"} muted playsInline preload="metadata" style={st} />
       ) : (
