@@ -13,3 +13,5 @@ CREATE INDEX IF NOT EXISTS close_friends_friend_idx
   ON public.close_friends (friend_id, user_id);
 
 GRANT SELECT, INSERT, DELETE ON public.close_friends TO service_role;
+
+ALTER TABLE public.close_friends ENABLE ROW LEVEL SECURITY;
