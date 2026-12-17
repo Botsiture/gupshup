@@ -137,7 +137,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         <i />
         <i />
       </div>
-      <div className={"app" + (pathname === "/clips" ? " clips-mode" : "")}>
+      <div className={"app" + (pathname === "/clips" ? " clips-mode no-top" : "") + (isProfileRoute ? " profile-mode no-top" : "")}>
         <aside className="side glass">
           <Link href="/" className="brand">
             <img className="logo-mark" src="/pixora-mark.svg" alt="" />
