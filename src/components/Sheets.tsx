@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type UIEvent } from "react";
 import { api } from "@/lib/client";
 import type { UserLite } from "@/lib/types";
 import { useApp } from "./app";
@@ -17,7 +17,6 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingRef = useRef(false);
-  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -57,7 +56,7 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
     }
   };
 
-  const onListScroll = (event: React.UIEvent<HTMLDivElement>) => {
+  const onListScroll = (event: UIEvent<HTMLDivElement>) => {
     const el = event.currentTarget;
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 180) void loadMore();
   };
@@ -80,7 +79,7 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
           </div>
         </div>
       )}
-      <div ref={listRef} className="mb likes-sheet-list" onScroll={onListScroll} style={{ minHeight: 160, maxHeight: isLikes ? "70dvh" : "60dvh" }}>
+      <div className="mb likes-sheet-list" onScroll={onListScroll} style={{ minHeight: 160, maxHeight: isLikes ? "70dvh" : "60dvh" }}>
         {err ? (
           <p className="sub" style={{ textAlign: "center", padding: 30 }}><Icon n="lock" /> {err}</p>
         ) : !items ? (
