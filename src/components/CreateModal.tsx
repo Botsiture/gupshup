@@ -70,7 +70,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
           await api("/stories", { body: { type: up.type, url: up.url, text: caption } });
         }
         emit("gs:stories");
-        app.toast("Your story is live for 24 hours");
+        app.toast("Your story is live");
       } else {
         const media: { url: string; type: string }[] = [];
         for (let i = 0; i < files.length; i++) {
@@ -103,7 +103,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
           {(
             [
               ["post", "Post", "image"],
-              ["vibe", "Vibe (24h)", "camera"],
+              ["vibe", "Story", "camera"],
               ["clip", "Clip", "clips"],
             ] as const
           ).map(([k, l, ic]) => (
