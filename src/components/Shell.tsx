@@ -106,7 +106,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
                   : null;
   const active = pending ?? derived;
   const isProfileRoute =
-    /^\\/[^/]+\\/?$/.test(pathname) &&
+    /^\/[^/]+\/?$/.test(pathname) &&
     !["/explore", "/messages", "/activity", "/settings"].includes(pathname);
   const hideTop = pathname === "/clips" || isProfileRoute;
 
