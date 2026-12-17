@@ -40,7 +40,7 @@ export default function SettingsPage() {
     setSaving(true);
     try {
       apply(await api("/me", { method: "PATCH", body: f }));
-      toast("Profile saved ✅");
+      toast("Profile saved");
     } catch (e) {
       toast((e as Error).message);
     }
@@ -50,7 +50,7 @@ export default function SettingsPage() {
     patchMe({ [k]: v });
     try {
       apply(await api("/me", { method: "PATCH", body: { [k]: v } }));
-      toast(k === "isPrivate" ? (v ? "Your account is now private 🔒" : "Your account is now public 🌍") : v ? "Like counts are now hidden 🙈" : "Like counts are now visiblee");
+      toast(k === "isPrivate" ? (v ? "Your account is now private" : "Your account is now public") : v ? "Like counts are now hidden" : "Like counts are now visiblee");
     } catch (e) {
       patchMe({ [k]: !v });
       toast((e as Error).message);
@@ -60,7 +60,7 @@ export default function SettingsPage() {
     try {
       const up = await uploadFile(await compressImage(file, 600));
       apply(await api("/me", { method: "PATCH", body: { avatarUrl: up.url } }));
-      toast("Profile photo updated 📸");
+      toast("Profile photo updated");
     } catch (e) {
       toast((e as Error).message);
     }
@@ -130,12 +130,12 @@ export default function SettingsPage() {
           <label className="f">Current password<input className="inp" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></label>
           <label className="f">New password<input className="inp" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
         </div>
-        <button className="btn" disabled={!pw.current || pw.next.length < 6} onClick={async () => { try { await api("/me/password", { body: pw }); setPw({ current: "", next: "" }); toast("Password updated 🔐"); } catch (e) { toast((e as Error).message); } }}>Update</button>
+        <button className="btn" disabled={!pw.current || pw.next.length < 6} onClick={async () => { try { await api("/me/password", { body: pw }); setPw({ current: "", next: "" }); toast("Password updated"); } catch (e) { toast((e as Error).message); } }}>Update</button>
       </div>
 
       <div className="lite card rise" style={{ ["--i" as string]: 5, marginBottom: 12 }}>
         <h2 style={{ marginBottom: 8 }}>Blocked accounts</h2>
-        {blocked.length === 0 ? <p className="sub">You haven't blocked anyone 😇</p> : blocked.map((b) => (
+        {blocked.length === 0 ? <p className="sub">You haven't blocked anyone</p> : blocked.map((b) => (
           <div key={b.id} className="li" style={{ cursor: "default" }}>
             <Avatar u={b} size={38} />
             <p><b>{b.username}</b><small>{b.name}</small></p>
@@ -153,7 +153,7 @@ export default function SettingsPage() {
       </div>
 
       {del && (
-        <Modal onClose={() => setDel(false)} title="Delete account? 😢" width={420}>
+        <Modal onClose={() => setDel(false)} title="Delete account?" width={420}>
           <div className="mb">
             <p className="sub" style={{ marginBottom: 12 }}>All your posts, stories and messages will be permanently deleted. Enter your password to confirm.</p>
             <input className="inp" type="password" placeholder="Password" value={delPw} onChange={(e) => setDelPw(e.target.value)} autoFocus />
