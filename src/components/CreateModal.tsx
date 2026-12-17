@@ -97,9 +97,9 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
   const picker = files.length === 0 && !(tab === "vibe" && textMode);
 
   return (
-    <Modal onClose={() => !busy && onClose()} width={picker ? 520 : 880} title="Kuch naya daalo ✨">
+    <Modal onClose={() => !busy && onClose()} width={picker ? 520 : 880} title="Create something ✨">
       <div className="mb">
-        <Liquid activeKey={tab} className="seg full" label="Kya daalna hai">
+        <Liquid activeKey={tab} className="seg full" label="Choose what to create">
           {(
             [
               ["post", "Post", "image"],
@@ -135,7 +135,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
             >
               <Icon n={tab === "clip" ? "clips" : "image"} />
               <b style={{ color: "var(--tx)", fontSize: 15 }}>
-                {tab === "clip" ? "Video yahan drop karo" : tab === "vibe" ? "Photo ya video chuno" : "Photos / videos yahan drop karo"}
+                {tab === "clip" ? "Drop a video here" : tab === "vibe" ? "Choose a photo or video" : "Drop photos or videos here"}
               </b>
               <span className="sub">ya click karke gallery se chuno {tab === "post" ? "(10 tak)" : ""}</span>
               <span className="btn lime" style={{ marginTop: 4 }}>Gallery kholo</span>
@@ -168,7 +168,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
                     style={{ background: "none", border: 0, textAlign: "center", fontSize: 24, fontWeight: 700, textShadow: "0 2px 12px rgba(0,0,0,.3)", boxShadow: "none", outline: "none" }}
                     rows={5}
                     maxLength={280}
-                    placeholder="Kya chal raha hai dimaag me?"
+                    placeholder="What's on your mind?"
                     value={caption}
                     onChange={(e) => setCaption(e.target.value)}
                     autoFocus
@@ -197,7 +197,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
                     </button>
                   ))}
                   {files.length < 10 && (
-                    <button onClick={() => input.current?.click()} aria-label="Aur add karo" style={{ background: "rgba(255,255,255,.07)", display: "grid", placeItems: "center", fontSize: 22 }}>+</button>
+                    <button onClick={() => input.current?.click()} aria-label="Add more" style={{ background: "rgba(255,255,255,.07)", display: "grid", placeItems: "center", fontSize: 22 }}>+</button>
                   )}
                   <input ref={input} type="file" hidden multiple accept="image/*,video/*" onChange={(e) => { if (e.target.files) add(e.target.files); e.target.value = ""; }} />
                 </div>
@@ -229,7 +229,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
               {!(tab === "vibe" && textMode) && (
                 <label className="f" style={{ margin: 0 }}>
                   {tab === "vibe" ? "Vibe pe text (optional)" : "Caption"}
-                  <textarea className="inp" rows={tab === "vibe" ? 2 : 4} maxLength={tab === "vibe" ? 280 : 2200} placeholder={tab === "vibe" ? "Kuch likh do…" : "Kuch mast likho… #hashtags aur @mentions bhi chalenge"} value={caption} onChange={(e) => setCaption(e.target.value)} />
+                  <textarea className="inp" rows={tab === "vibe" ? 2 : 4} maxLength={tab === "vibe" ? 280 : 2200} placeholder={tab === "vibe" ? "Write something…" : "Write a caption… #hashtags and @mentions supported"} value={caption} onChange={(e) => setCaption(e.target.value)} />
                 </label>
               )}
               {tab !== "vibe" && (
@@ -248,7 +248,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
                   </label>
                   {[
                     ["Like count chhupao", hideLikes, setHideLikes],
-                    ["Comments band karo", commentsOff, setCommentsOff],
+                    ["Turn off comments", commentsOff, setCommentsOff],
                   ].map(([l, v, set]) => (
                     <div className="opt" style={{ padding: "4px 2px" }} key={l as string}>
                       <b style={{ fontWeight: 500 }}>{l as string}</b>
@@ -262,7 +262,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
               <div className="row">
                 <button className="btn" disabled={busy} onClick={reset}>Wapas</button>
                 <button className="btn lime" style={{ flex: 1, padding: 11 }} disabled={!ready || busy} onClick={submit}>
-                  {busy ? `Upload ho raha… ${Math.round(prog * 100)}%` : tab === "vibe" ? "Vibe daalo ✨" : tab === "clip" ? "Clip daalo 🎬" : "Post karo 🚀"}
+                  {busy ? `Uploading… ${Math.round(prog * 100)}%` : tab === "vibe" ? "Share story ✨" : tab === "clip" ? "Share clip 🎬" : "Share post 🚀"}
                 </button>
               </div>
             </div>
