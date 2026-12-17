@@ -139,7 +139,7 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
     try {
       const c = await api<{ id: number }>("/chats", { body: { userId: g.user.id } });
       await api(`/chats/${c.id}/messages`, { body: { kind: "story", body: reply.trim(), mediaUrl: s.url || null } });
-      app.toast(`@${g.user.username} ko reply bhej diya 💌`);
+      app.toast(`Reply sent to @${g.user.username} 💌`);
       setReply("");
       (document.activeElement as HTMLElement | null)?.blur();
       setTyping(false);
@@ -155,7 +155,7 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
     if (!rest.length) return onClose();
     setGroups((gs) => gs.map((x, i) => (i !== gi ? x : { ...x, stories: rest })));
     setSi(Math.min(si, rest.length - 1));
-    app.toast("Vibe delete ho gayi");
+    app.toast("Story deleted");
   };
 
   return (
@@ -195,7 +195,7 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
         </div>
         <div className="sv-top">
           <Avatar u={g.user} size={36} />
-          <b style={{ fontSize: 13.5 }}>{g.isMe ? "Teri vibe" : g.user.username}</b>
+          <b style={{ fontSize: 13.5 }}>{g.isMe ? "Your story" : g.user.username}</b>
           <span style={{ opacity: 0.75, fontSize: 12.5 }}>{timeAgo(s.createdAt)}</span>
           <span style={{ flex: 1 }} />
           {g.isMe && (
