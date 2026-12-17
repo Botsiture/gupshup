@@ -42,8 +42,22 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
   }, [muted]);
 
   const tap = () => {
+    const v = vid.current;
+    if (!v) return;
     const now = Date.now();
     clearTimeout(timer.current);
+
+    // A direct tap is a browser user gesture, so it can enable audible playback.
+    // Android's physical volume keys do not expose a mute-state event to web pages.
+    if (muted || v.muted) {
+      v.muted = false;
+      if (muted) toggleMute();
+      v.play().catch(() => setFlash("play"));
+      setFlash(null);
+      last.current = now;
+      return;
+    }
+
     if (now - last.current < 280) {
       like(true);
       setBurst((b) => b + 1);
@@ -52,8 +66,6 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
     }
     last.current = now;
     timer.current = setTimeout(() => {
-      const v = vid.current;
-      if (!v) return;
       if (v.paused) {
         v.play().catch(() => {});
         setFlash("play");
@@ -76,6 +88,8 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
           playsInline
           muted={muted}
           preload="metadata"
+          draggable={false}
+          onContextMenu={(e) => e.preventDefault()}
           onClick={tap}
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
