@@ -17,7 +17,6 @@ function preview(c: ChatDTO, me: number) {
 }
 
 function NewChat({ onPick, onClose }: { onPick: (id: number) => void; onClose: () => void }) {
-  const [q, setQ] = useState("");
   const [items, setItems] = useState<UserLite[] | null>(null);
   useEffect(() => {
     const t = setTimeout(() => {
@@ -141,17 +140,20 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
     if (el && stick.current) el.scrollTo({ top: el.scrollHeight, behavior: msgs && msgs.length > 1 ? "smooth" : "auto" });
   }, [msgs?.length, typing]);
 
-  const post = async (b: Record<string, unknown>) => {
+  const post = async (b: Record<string, unknown>): Promise<boolean> => {
     setSending(true);
     stick.current = true;
     try {
       await api(`/chats/${chatId}/messages`, { body: b });
       await load();
       onChanged();
+      return true;
     } catch (e) {
       toast((e as Error).message);
+      return false;
+    } finally {
+      setSending(false);
     }
-    setSending(false);
   };
   const sendText = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -159,8 +161,13 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
     setEmoji(false);
     if (!t) return post({ kind: "text", body: "❤️" });
     setText("");
-    setMsgs((l) => [...(l ?? []), { id: -Date.now(), senderId: me.id, kind: "text", body: t, mediaUrl: null, postId: null, readAt: null, createdAt: new Date().toISOString(), reactions: null, post: null }]);
-    await post({ kind: "text", body: t });
+    const optimisticId = -Date.now();
+    setMsgs((l) => [...(l ?? []), { id: optimisticId, senderId: me.id, kind: "text", body: t, mediaUrl: null, postId: null, readAt: null, createdAt: new Date().toISOString(), reactions: null, post: null }]);
+    const sent = await post({ kind: "text", body: t });
+    if (!sent) {
+      setMsgs((l) => (l ?? []).filter((m) => m.id !== optimisticId));
+      setText(t);
+    }
   };
   const sendFile = async (f: File) => {
     try {
@@ -237,7 +244,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
 }
 
 function MessagesInner() {
-  const { me } = useApp();
+  const { me, chatSearch } = useApp();
   const router = useRouter();
   const sp = useSearchParams();
   const [chats, setChats] = useState<ChatDTO[] | null>(null);
@@ -265,7 +272,10 @@ function MessagesInner() {
       .finally(() => router.replace("/messages"));
   }, [u, router, loadChats]);
 
-  const list = (chats ?? []).filter((c) => !q || (c.name + c.username).toLowerCase().includes(q.toLowerCase()));
+  const query = chatSearch.trim().toLowerCase();
+  const list = (chats ?? []).filter((c) =>
+    !query || `${c.name} ${c.username} ${preview(c, me.id)}`.toLowerCase().includes(query),
+  );
 
   return (
     <div className={"chat" + (active ? " open" : "")}>
@@ -274,7 +284,6 @@ function MessagesInner() {
           <h1 style={{ fontSize: 20 }}>Pixora</h1>
           <button className="ib lime" onClick={() => setNewChat(true)} aria-label="New message"><Icon n="edit" /></button>
         </div>
-        <input className="inp" style={{ marginBottom: 8, padding: "9px 13px" }} placeholder="Search chats…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="cl-s">
           {!chats ? (
             <Spinner />
