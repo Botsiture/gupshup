@@ -189,6 +189,18 @@ export const highlightStories = pgTable(
   (t) => [primaryKey({ columns: [t.highlightId, t.storyId] })],
 );
 
+export const highlightStoryViews = pgTable(
+  "highlight_story_views",
+  {
+    highlightId: integer("highlight_id").notNull().references(() => highlights.id, { onDelete: "cascade" }),
+    storyId: integer("story_id").notNull(),
+    userId: uid("user_id"),
+    liked: boolean("liked").notNull().default(false),
+    createdAt: ts("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.highlightId, t.storyId, t.userId] })],
+);
+
 export const conversations = pgTable(
   "conversations",
   {
