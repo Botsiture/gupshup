@@ -120,8 +120,7 @@ route("GET", "/users/:username", async (c) => {
   if (!u) throw new HttpError(404, "Account not found.");
   const canView = !u.blocked && (!u.isPrivate || u.id === v || u.rel === "accepted");
   const highlights = canView
-    ? await q(sql`select h.id, h.title, h.cover_url as "coverUrl",
-        (select s.bg from stories s join highlight_stories hs on hs.story_id=s.id where hs.highlight_id=h.id order by s.id limit 1) as bg
+    ? await q(sql`select h.id, h.title, h.cover_url as "coverUrl", h.cover_bg as bg
         from highlights h where h.user_id=${u.id} order by h.id desc`)
     : [];
   return { user: u, canView, isMe: u.id === v, highlights };
