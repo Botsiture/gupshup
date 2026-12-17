@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import type { UserLite } from "@/lib/types";
 import { useApp } from "./app";
@@ -9,35 +9,100 @@ import { Avatar, FollowBtn, Icon, Modal, Spinner, VB } from "./ui";
 /* followers / following / likers / story viewers */
 export function UsersModal({ title, url, onClose }: { title: string; url: string; onClose: () => void }) {
   const { me } = useApp();
+  const isLikes = url.includes("/likes");
   const [items, setItems] = useState<(UserLite & { liked?: boolean })[] | null>(null);
   const [err, setErr] = useState("");
+  const [query, setQuery] = useState("");
+  const [next, setNext] = useState<string | null>(null);
+  const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingRef = useRef(false);
+  const listRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-    api<{ items: UserLite[] }>(url)
-      .then((d) => setItems(d.items))
-      .catch((e) => setErr(e.message));
-  }, [url]);
+    let active = true;
+    setItems(null);
+    setNext(null);
+    setTotal(0);
+    setErr("");
+    loadingRef.current = false;
+    const endpoint = isLikes ? `${url}?q=${encodeURIComponent(query.trim())}` : url;
+    api<{ items: UserLite[]; total?: number; next?: string | null }>(endpoint)
+      .then((d) => {
+        if (!active) return;
+        setItems(d.items);
+        setTotal(d.total ?? d.items.length);
+        setNext(d.next ?? null);
+      })
+      .catch((e) => {
+        if (active) setErr(e.message);
+      });
+    return () => { active = false; };
+  }, [url, isLikes, query]);
+
+  const loadMore = async () => {
+    if (!isLikes || !next || loadingRef.current) return;
+    loadingRef.current = true;
+    setLoadingMore(true);
+    try {
+      const endpoint = `${url}?q=${encodeURIComponent(query.trim())}&cursor=${encodeURIComponent(next)}`;
+      const d = await api<{ items: UserLite[]; next?: string | null }>(endpoint);
+      setItems((current) => [...(current ?? []), ...d.items]);
+      setNext(d.next ?? null);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      loadingRef.current = false;
+      setLoadingMore(false);
+    }
+  };
+
+  const onListScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const el = event.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 180) void loadMore();
+  };
+
   return (
-    <Modal onClose={onClose} title={title} width={440}>
-      <div className="mb" style={{ minHeight: 160, maxHeight: "60dvh" }}>
+    <Modal onClose={onClose} title={isLikes ? "Likes" : title} width={440} className={isLikes ? "users-likes-mode" : undefined}>
+      {isLikes && (
+        <div className="likes-sheet-head">
+          <div className="likes-sheet-count">{total.toLocaleString()} likes</div>
+          <div className="search likes-search">
+            <Icon n="search" />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search people…"
+              aria-label="Search people who liked this"
+              autoComplete="off"
+            />
+          </div>
+        </div>
+      )}
+      <div ref={listRef} className="mb likes-sheet-list" onScroll={onListScroll} style={{ minHeight: 160, maxHeight: isLikes ? "70dvh" : "60dvh" }}>
         {err ? (
           <p className="sub" style={{ textAlign: "center", padding: 30 }}><Icon n="lock" /> {err}</p>
         ) : !items ? (
           <Spinner />
         ) : items.length === 0 ? (
-          <p className="sub" style={{ textAlign: "center", padding: 30 }}>Nothing here yet</p>
+          <p className="sub" style={{ textAlign: "center", padding: 30 }}>{isLikes && query.trim() ? "No people found" : "Nothing here yet"}</p>
         ) : (
-          items.map((u) => (
-            <div key={u.id} className="li" style={{ cursor: "default" }}>
-              <Link href={`/${u.username}`} onClick={onClose}>
-                <Avatar u={u} size={42} />
-              </Link>
-              <Link href={`/${u.username}`} onClick={onClose} style={{ flex: 1, minWidth: 0 }}>
-                <b style={{ fontSize: 13.5, display: "block" }}>{u.username}<VB show={u.verified} /></b>
-                <small style={{ color: "var(--mu)", fontSize: 12 }}>{u.name}{u.liked ? " · Liked" : ""}</small>
-              </Link>
-              {u.id !== me.id && <FollowBtn username={u.username} rel={u.rel ?? "none"} />}
-            </div>
-          ))
+          <>
+            {items.map((u) => (
+              <div key={u.id} className="li" style={{ cursor: "default" }}>
+                <Link href={`/${u.username}`} onClick={onClose}>
+                  <Avatar u={u} size={42} />
+                </Link>
+                <Link href={`/${u.username}`} onClick={onClose} style={{ flex: 1, minWidth: 0 }}>
+                  <b style={{ fontSize: 13.5, display: "block" }}>{u.username}<VB show={u.verified} /></b>
+                  <small style={{ color: "var(--mu)", fontSize: 12 }}>{u.name}{u.liked ? " · Liked" : ""}</small>
+                </Link>
+                {u.id !== me.id && <FollowBtn username={u.username} rel={u.rel ?? "none"} />}
+              </div>
+            ))}
+            {loadingMore && <Spinner />}
+          </>
         )}
       </div>
     </Modal>
