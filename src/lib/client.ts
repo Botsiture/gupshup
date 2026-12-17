@@ -17,7 +17,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
 
 export function timeAgo(iso: string | Date) {
   const s = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-  if (s < 45) return "abhi";
+  if (s < 45) return "now";
   if (s < 3600) return Math.round(s / 60) + "m";
   if (s < 86400) return Math.round(s / 3600) + "h";
   if (s < 604800) return Math.floor(s / 86400) + "d";
