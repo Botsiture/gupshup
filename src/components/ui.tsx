@@ -71,6 +71,7 @@ export const colorOf = (s: string) => PAL[[...s].reduce((a, c) => a + c.charCode
 
 export function Avatar({ u, size = 40, ring }: { u: { avatarUrl: string | null; username: string; name?: string }; size?: number; ring?: "new" | "seen" | null }) {
   const [bad, setBad] = useState(false);
+  useEffect(() => setBad(false), [u.avatarUrl]);
   const inner = size - (ring ? 10 : 0);
   const st = { "--s": inner + "px", "--c": colorOf(u.username) } as CSSProperties;
   const el =
