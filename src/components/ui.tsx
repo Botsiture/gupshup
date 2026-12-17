@@ -50,6 +50,7 @@ const P: Record<string, string> = {
   block: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   reply: '<path d="M9 17l-5-5 5-5M4 12h9a6 6 0 016 6v1"/>',
+  "chevron-down": '<path d="M6 9l6 6 6-6"/>',
 };
 
 export function Icon({ n, size, fill, className, style }: { n: string; size?: number; fill?: boolean; className?: string; style?: CSSProperties }) {
