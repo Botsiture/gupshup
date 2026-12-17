@@ -174,10 +174,10 @@ export function Menu({ items, onClose }: { items: { label: string; red?: boolean
 /* ---------- small bits ---------- */
 export const Spinner = () => <div className="spin" role="status" aria-label="Loading" />;
 
-export function Empty({ em, title, sub, children }: { em: string; title: string; sub?: string; children?: ReactNode }) {
+export function Empty({ em, icon, title, sub, children }: { em?: string; icon?: string; title: string; sub?: string; children?: ReactNode }) {
   return (
     <div className="empty">
-      <span className="em">{em}</span>
+      <span className="em">{icon ? <Icon n={icon} size={42} /> : em}</span>
       <b>{title}</b>
       {sub && <p>{sub}</p>}
       {children}
