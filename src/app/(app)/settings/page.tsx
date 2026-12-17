@@ -40,7 +40,7 @@ export default function SettingsPage() {
     setSaving(true);
     try {
       apply(await api("/me", { method: "PATCH", body: f }));
-      toast("Profile save ho gaya ✅");
+      toast("Profile saved ✅");
     } catch (e) {
       toast((e as Error).message);
     }
@@ -50,7 +50,7 @@ export default function SettingsPage() {
     patchMe({ [k]: v });
     try {
       apply(await api("/me", { method: "PATCH", body: { [k]: v } }));
-      toast(k === "isPrivate" ? (v ? "Account ab private hai 🔒" : "Account public ho gaya 🌍") : v ? "Likes ab chhupe rahenge 🙈" : "Likes ab dikhenge");
+      toast(k === "isPrivate" ? (v ? "Your account is now private 🔒" : "Your account is now public 🌍") : v ? "Like counts are now hidden 🙈" : "Like counts are now visiblee");
     } catch (e) {
       patchMe({ [k]: !v });
       toast((e as Error).message);
@@ -60,7 +60,7 @@ export default function SettingsPage() {
     try {
       const up = await uploadFile(await compressImage(file, 600));
       apply(await api("/me", { method: "PATCH", body: { avatarUrl: up.url } }));
-      toast("Nayi photo lag gayi 📸");
+      toast("Profile photo updated 📸");
     } catch (e) {
       toast((e as Error).message);
     }
@@ -81,7 +81,7 @@ export default function SettingsPage() {
       <div className="head rise">
         <div>
           <h1>Settings</h1>
-          <p className="sub">Profile, privacy aur apna look — sab yahan</p>
+          <p className="sub">Manage your profile, privacy and appearance here</p>
         </div>
       </div>
 
@@ -102,20 +102,20 @@ export default function SettingsPage() {
           <label className="f">Naam<input className="inp" value={f.name} maxLength={50} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
           <label className="f">Username<input className="inp" value={f.username} maxLength={24} autoCapitalize="none" onChange={(e) => setF({ ...f, username: e.target.value })} /></label>
         </div>
-        <label className="f">Bio<textarea className="inp" rows={3} maxLength={200} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} placeholder="Apne baare me kuch bolo…" /></label>
+        <label className="f">Bio<textarea className="inp" rows={3} maxLength={200} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} placeholder="Tell people about yourself…" /></label>
         <label className="f">Website / link<input className="inp" value={f.website} maxLength={100} onChange={(e) => setF({ ...f, website: e.target.value })} placeholder="yoursite.com" /></label>
-        <button className="btn lime" disabled={saving} onClick={save}>{saving ? "Save ho raha…" : "Save karo"}</button>
+        <button className="btn lime" disabled={saving} onClick={save}>{saving ? "Saving…" : "Save"}</button>
       </div>
 
       <div className="lite card rise" style={{ ["--i" as string]: 2, marginBottom: 12 }}>
         <h2>Privacy</h2>
-        <div className="opt"><div><b>Private account</b><p className="sub">Sirf approve kiye hue log tumhare posts dekh paayenge</p></div><Switch on={me.isPrivate} set={(v) => toggle("isPrivate", v)} label="Private account" /></div>
+        <div className="opt"><div><b>Private account</b><p className="sub">Only approved followers can see your posts</p></div><Switch on={me.isPrivate} set={(v) => toggle("isPrivate", v)} label="Private account" /></div>
         <div className="opt" style={{ borderTop: "1px solid var(--ln)" }}><div><b>Like count chhupao</b><p className="sub">Tumhare saare posts pe likes ka number nahi dikhega</p></div><Switch on={me.hideLikes} set={(v) => toggle("hideLikes", v)} label="Like count chhupao" /></div>
       </div>
 
       <div className="lite card rise" style={{ ["--i" as string]: 3, marginBottom: 12 }}>
         <h2>Look & feel</h2>
-        <p className="sub" style={{ margin: "4px 0 12px" }}>Accent colour chuno — poori app ka mood badal jayega</p>
+        <p className="sub" style={{ margin: "4px 0 12px" }}>Choose an accent colour for the entire app</p>
         <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
           {ACCENTS.map(([k, c, n]) => (
             <button key={k} className={"swatch" + (accent === k ? " on" : "")} style={{ ["--c" as string]: c }} aria-label={n} title={n} onClick={() => setAcc(k)} />
@@ -128,18 +128,18 @@ export default function SettingsPage() {
         <h2 style={{ marginBottom: 8 }}>Password badlo</h2>
         <div className="g" style={{ ["--c" as string]: "1fr 1fr", marginBottom: 0 }}>
           <label className="f">Purana<input className="inp" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></label>
-          <label className="f">Naya<input className="inp" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
+          <label className="f">New password<input className="inp" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
         </div>
-        <button className="btn" disabled={!pw.current || pw.next.length < 6} onClick={async () => { try { await api("/me/password", { body: pw }); setPw({ current: "", next: "" }); toast("Password badal gaya 🔐"); } catch (e) { toast((e as Error).message); } }}>Update karo</button>
+        <button className="btn" disabled={!pw.current || pw.next.length < 6} onClick={async () => { try { await api("/me/password", { body: pw }); setPw({ current: "", next: "" }); toast("Password updated 🔐"); } catch (e) { toast((e as Error).message); } }}>Update</button>
       </div>
 
       <div className="lite card rise" style={{ ["--i" as string]: 5, marginBottom: 12 }}>
         <h2 style={{ marginBottom: 8 }}>Blocked accounts</h2>
-        {blocked.length === 0 ? <p className="sub">Koi block nahi kiya 😇</p> : blocked.map((b) => (
+        {blocked.length === 0 ? <p className="sub">You haven't blocked anyone 😇</p> : blocked.map((b) => (
           <div key={b.id} className="li" style={{ cursor: "default" }}>
             <Avatar u={b} size={38} />
             <p><b>{b.username}</b><small>{b.name}</small></p>
-            <button className="btn sm" onClick={async () => { await api(`/users/${b.username}/block`, { body: { on: false } }); setBlocked((l) => l.filter((x) => x.id !== b.id)); toast("Unblock ho gaya"); }}>Unblock</button>
+            <button className="btn sm" onClick={async () => { await api(`/users/${b.username}/block`, { body: { on: false } }); setBlocked((l) => l.filter((x) => x.id !== b.id)); toast("User unblocked"); }}>Unblock</button>
           </div>
         ))}
       </div>
@@ -148,14 +148,14 @@ export default function SettingsPage() {
         <h2 style={{ marginBottom: 8 }}>Account</h2>
         <div className="row" style={{ flexWrap: "wrap" }}>
           <button className="btn" onClick={async () => { await api("/auth/logout", { body: {} }); window.location.href = "/login"; }}><Icon n="logout" size={14} style={{ verticalAlign: -2, marginRight: 6 }} />Logout</button>
-          <button className="btn red" onClick={() => setDel(true)}>Account delete karo</button>
+          <button className="btn red" onClick={() => setDel(true)}>Delete account</button>
         </div>
       </div>
 
       {del && (
-        <Modal onClose={() => setDel(false)} title="Account delete? 😢" width={420}>
+        <Modal onClose={() => setDel(false)} title="Delete account? 😢" width={420}>
           <div className="mb">
-            <p className="sub" style={{ marginBottom: 12 }}>Saare posts, vibes aur messages hamesha ke liye ud jaayenge. Confirm karne ke liye password daalo.</p>
+            <p className="sub" style={{ marginBottom: 12 }}>All your posts, stories and messages will be permanently deleted. Enter your password to confirm.</p>
             <input className="inp" type="password" placeholder="Password" value={delPw} onChange={(e) => setDelPw(e.target.value)} autoFocus />
             <button className="btn red" style={{ width: "100%", marginTop: 12, padding: 11 }} disabled={!delPw} onClick={async () => { try { await api("/me", { method: "DELETE", body: { password: delPw } }); window.location.href = "/login"; } catch (e) { toast((e as Error).message); } }}>Haan, delete kar do</button>
           </div>
