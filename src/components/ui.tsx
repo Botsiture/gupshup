@@ -96,7 +96,7 @@ export function Avatar({ u, size = 40, ring }: { u: { avatarUrl: string | null; 
 export const VB = ({ show }: { show?: boolean }) => (show ? <i className="vb" title="Verified">✓</i> : null);
 
 /* ---------- modal ---------- */
-export function Modal({ children, onClose, width = 520, title }: { children: ReactNode; onClose: () => void; width?: number; title?: ReactNode }) {
+export function Modal({ children, onClose, width = 520, title, className }: { children: ReactNode; onClose: () => void; width?: number; title?: ReactNode; className?: string }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -104,7 +104,7 @@ export function Modal({ children, onClose, width = 520, title }: { children: Rea
   }, [onClose]);
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="ov" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={"ov" + (className ? " " + className : "")} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="mod" style={{ "--w": width + "px" } as CSSProperties} role="dialog" aria-modal="true">
         {title !== undefined && (
           <div className="mh">
