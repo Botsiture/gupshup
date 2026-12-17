@@ -41,7 +41,7 @@ function HighlightMaker({ onClose, onDone }: { onClose: () => void; onDone: () =
   const save = async () => {
     try {
       await api("/highlights", { body: { title, storyIds: sel } });
-      toast("Highlight ban gaya ⭐");
+      toast("Highlight created ⭐");
       onDone();
       onClose();
     } catch (e) {
@@ -49,10 +49,10 @@ function HighlightMaker({ onClose, onDone }: { onClose: () => void; onDone: () =
     }
   };
   return (
-    <Modal onClose={onClose} title="Naya highlight ⭐" width={520}>
+    <Modal onClose={onClose} title="New highlight ⭐" width={520}>
       <div className="mb">
         <p className="sub" style={{ marginBottom: 10 }}>Apni purani vibes chuno jo profile pe hamesha rahengi</p>
-        {!items ? <Spinner /> : items.length === 0 ? <p className="sub" style={{ textAlign: "center", padding: 24 }}>Abhi koi vibe nahi — pehle ek vibe daalo!</p> : (
+        {!items ? <Spinner /> : items.length === 0 ? <p className="sub" style={{ textAlign: "center", padding: 24 }}>No stories yet — share your first story!</p> : (
           <div className="grid3" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
             {items.map((s) => {
               const on = sel.includes(s.id);
@@ -132,16 +132,16 @@ export default function ProfilePage() {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${location.origin}/${un}`);
-      app.toast("Profile link copy ho gaya 🔗");
+      app.toast("Profile link copied 🔗");
     } catch {
-      app.toast("Copy nahi hua");
+      app.toast("Could not copy the link");
     }
   };
 
   if (err)
     return (
       <div className="lite" style={{ maxWidth: 560, margin: "40px auto" }}>
-        <Empty em="🫥" title="Ye account mila nahi" sub={err} />
+        <Empty em="🫥" title="Account not found" sub={err} />
       </div>
     );
   if (!u || !data) return <div style={{ maxWidth: 820, margin: "0 auto" }}><div className="lite prof"><div className="prof-h"><div className="skel" style={{ width: 110, height: 110, borderRadius: "50%" }} /><div style={{ flex: 1 }}><div className="skel" style={{ width: 180, height: 20 }} /><div className="skel" style={{ width: 260, height: 14, marginTop: 14 }} /><div className="skel" style={{ width: 220, height: 14, marginTop: 10 }} /></div></div></div></div>;
@@ -173,7 +173,7 @@ export default function ProfilePage() {
             <div className="row" style={{ flexWrap: "wrap" }}>
               {isMe ? (
                 <>
-                  <button className="btn lime" onClick={() => router.push("/settings")}>Profile edit karo</button>
+                  <button className="btn lime" onClick={() => router.push("/settings")}>Edit profile</button>
                   <button className="btn" onClick={copy}>Profile share</button>
                   <button className="btn" onClick={() => app.openCreate("vibe")}>＋ Vibe</button>
                 </>
@@ -181,7 +181,7 @@ export default function ProfilePage() {
                 <>
                   {!u.blocked && <FollowBtn big username={u.username} rel={u.rel} onChange={(r) => { setData({ ...data, canView: !u.isPrivate || r === "accepted", user: { ...u, rel: r } }); load(); }} />}
                   {!u.blocked && <button className="btn" onClick={() => router.push(`/messages?u=${u.username}`)}>Message</button>}
-                  {u.blocked && <button className="btn red" onClick={async () => { await api(`/users/${u.username}/block`, { body: { on: false } }); app.toast("Unblock ho gaya"); load(); }}>Unblock karo</button>}
+                  {u.blocked && <button className="btn red" onClick={async () => { await api(`/users/${u.username}/block`, { body: { on: false } }); app.toast("User unblocked"); load(); }}>Unblock</button>}
                   <button className="btn" aria-label="Aur options" onClick={() => setMenu(true)}><Icon n="more" size={16} /></button>
                 </>
               )}
@@ -190,7 +190,7 @@ export default function ProfilePage() {
         </div>
         <div style={{ marginTop: 16 }}>
           <b>{u.name}</b>
-          {u.followsMe && !isMe && <span className="chip" style={{ marginLeft: 8 }}>Tumhe follow karta hai</span>}
+          {u.followsMe && !isMe && <span className="chip" style={{ marginLeft: 8 }}>Follows you</span>}
           {u.bio && <p className="bio"><Rich text={u.bio} /></p>}
           {u.website && <a className="link" style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 4 }} href={/^https?:/.test(u.website) ? u.website : "https://" + u.website} target="_blank" rel="noopener noreferrer"><Icon n="link" size={13} /> {u.website}</a>}
         </div>
@@ -208,9 +208,9 @@ export default function ProfilePage() {
               </div>
             ))}
             {isMe && (
-              <button className="sti" onClick={() => setMaker(true)} aria-label="Naya highlight">
+              <button className="sti" onClick={() => setMaker(true)} aria-label="New highlight">
                 <span className="avr"><span className="av" style={{ ["--s" as string]: "60px", background: "rgba(255,255,255,.07)", color: "var(--lime)", fontSize: 26, border: "2.5px solid #0c1015", boxSizing: "content-box" }}>＋</span></span>
-                <span>Naya</span>
+                <span>New</span>
               </button>
             )}
           </div>
@@ -235,10 +235,10 @@ export default function ProfilePage() {
             <div className="lite">
               <Empty
                 em={tab === "saved" ? "📌" : tab === "clips" ? "🎬" : tab === "tagged" ? "🏷️" : "📷"}
-                title={tab === "saved" ? "Kuch save nahi kiya abhi" : tab === "tagged" ? "Kisi ne tag nahi kiya" : isMe ? "Pehla post daalo!" : "Abhi koi post nahi"}
+                title={tab === "saved" ? "Nothing saved yet" : tab === "tagged" ? "No tagged posts yet" : isMe ? "Share your first post!" : "No posts yet"}
                 sub={tab === "saved" ? "Post pe bookmark dabao, yahan aa jayega" : undefined}
               >
-                {isMe && tab !== "saved" && tab !== "tagged" && <button className="btn lime" style={{ marginTop: 12 }} onClick={() => app.openCreate(tab === "clips" ? "clip" : "post")}>Kuch daalo</button>}
+                {isMe && tab !== "saved" && tab !== "tagged" && <button className="btn lime" style={{ marginTop: 12 }} onClick={() => app.openCreate(tab === "clips" ? "clip" : "post")}>Create a post</button>}
               </Empty>
             </div>
           ) : (
@@ -248,7 +248,7 @@ export default function ProfilePage() {
         </>
       ) : (
         <div className="lite rise" style={{ marginTop: 14 }}>
-          <Empty em={u.blocked ? "🚫" : "🔒"} title={u.blocked ? "Tumne isse block kiya hai" : "Ye account private hai"} sub={u.blocked ? "Unblock karoge to posts dikhenge" : "Follow request bhejo, accept hote hi posts dikhenge"} />
+          <Empty em={u.blocked ? "🚫" : "🔒"} title={u.blocked ? "Tumne isse block kiya hai" : "Ye account private hai"} sub={u.blocked ? "Unblockge to posts dikhenge" : "Follow request bhejo, accept hote hi posts dikhenge"} />
         </div>
       )}
 
@@ -258,7 +258,7 @@ export default function ProfilePage() {
           items={[
             { label: "Profile link copy karo", run: copy },
             { label: "Report karo", red: true, run: async () => { await api(`/users/${u.username}/report`, { body: { reason: "profile" } }).catch(() => {}); app.toast("Report ho gaya 🙏"); } },
-            { label: u.blocked ? "Unblock karo" : "Block karo", red: true, run: async () => { if (!u.blocked && !confirm(`@${u.username} ko block karein?`)) return; await api(`/users/${u.username}/block`, { body: { on: !u.blocked } }); app.toast(u.blocked ? "Unblock ho gaya" : "Block ho gaya"); load(); } },
+            { label: u.blocked ? "Unblock" : "Block karo", red: true, run: async () => { if (!u.blocked && !confirm(`@${u.username} ko block karein?`)) return; await api(`/users/${u.username}/block`, { body: { on: !u.blocked } }); app.toast(u.blocked ? "User unblocked" : "Block ho gaya"); load(); } },
           ]}
         />
       )}
