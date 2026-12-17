@@ -140,7 +140,7 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
                   <CommentRow c={c} canDelete={canDel(c)} onReply={() => reply(c)} onLike={() => likeC(c)} onDelete={() => delC(c)} />
                   {ks.length > 0 && !isOpen && (
                     <button className="sub rep" style={{ display: "block", margin: "-6px 0 12px 44px", fontWeight: 600 }} onClick={() => setOpen(new Set(open).add(c.id))}>
-                      — {ks.length} replies dekho
+                      View {ks.length} {ks.length === 1 ? "reply" : "replies"}
                     </button>
                   )}
                   {isOpen && ks.map((k) => <CommentRow key={k.id} c={k} reply canDelete={canDel(k)} onReply={() => reply(c)} onLike={() => likeC(k)} onDelete={() => delC(k)} />)}
@@ -170,8 +170,25 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
             <div className="sub" style={{ fontSize: 11.5, marginTop: 2 }}>{timeAgo(p.createdAt)} ago</div>
           </div>
           {!p.commentsOff && (
+            <div className="comment-quick-reactions" aria-label="Quick reactions">
+              {["❤️", "🙌", "🔥", "👏", "😢", "😍", "😮", "😂"].map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  aria-label={`Add ${emoji} reaction`}
+                  onClick={() => {
+                    setText((current) => current + emoji);
+                    input.current?.focus();
+                  }}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
+          {!p.commentsOff && (
             <form className="cmtbox" style={{ padding: "0 8px" }} onSubmit={send}>
-              <input ref={input} className="inp" placeholder={replyTo ? `@${replyTo.username} ko reply…` : "Write a comment…"} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
+              <input ref={input} className="inp" placeholder={replyTo ? `Reply to @${replyTo.username}…` : "Write a comment…"} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
               {replyTo && (
                 <button type="button" className="xbtn" aria-label="Reply cancel" onClick={() => { setReplyTo(null); setText(""); }}>
                   <Icon n="close" />
