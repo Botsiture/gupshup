@@ -20,11 +20,11 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
     <Modal onClose={onClose} title={title} width={440}>
       <div className="mb" style={{ minHeight: 160, maxHeight: "60dvh" }}>
         {err ? (
-          <p className="sub" style={{ textAlign: "center", padding: 30 }}>🔒 {err}</p>
+          <p className="sub" style={{ textAlign: "center", padding: 30 }}><Icon n="lock" /> {err}</p>
         ) : !items ? (
           <Spinner />
         ) : items.length === 0 ? (
-          <p className="sub" style={{ textAlign: "center", padding: 30 }}>Nothing here yet 👀</p>
+          <p className="sub" style={{ textAlign: "center", padding: 30 }}>Nothing here yet</p>
         ) : (
           items.map((u) => (
             <div key={u.id} className="li" style={{ cursor: "default" }}>
@@ -33,7 +33,7 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
               </Link>
               <Link href={`/${u.username}`} onClick={onClose} style={{ flex: 1, minWidth: 0 }}>
                 <b style={{ fontSize: 13.5, display: "block" }}>{u.username}<VB show={u.verified} /></b>
-                <small style={{ color: "var(--mu)", fontSize: 12 }}>{u.name}{u.liked ? " · ❤️" : ""}</small>
+                <small style={{ color: "var(--mu)", fontSize: 12 }}>{u.name}{u.liked ? " · Liked" : ""}</small>
               </Link>
               {u.id !== me.id && <FollowBtn username={u.username} rel={u.rel ?? "none"} />}
             </div>
@@ -64,7 +64,7 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
         await api(`/chats/${c.id}/messages`, { body: { kind: "post", postId } });
         if (note.trim()) await api(`/chats/${c.id}/messages`, { body: { kind: "text", body: note.trim() } });
       }
-      toast(`Sent to ${sel.length} people ✈️`);
+      toast(`Sent to ${sel.length} people`);
       window.dispatchEvent(new Event("gs:counts"));
       onClose();
     } catch (e) {
@@ -75,7 +75,7 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${location.origin}/p/${postId}`);
-      toast("Link copied 🔗");
+      toast("Link copied");
     } catch {
       toast("Couldn't copy the link. Copy it manually: /p/" + postId);
     }
