@@ -418,3 +418,64 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
   .app.profile-mode #view{padding-top:0}
 }
 
+/* ---------- Transparent Pixora header and full-screen activity ---------- */
+.top.home-top{
+  background:transparent!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+}
+.app.activity-mode main{gap:0}
+.app.activity-mode #view{padding:0 4px calc(100px + env(safe-area-inset-bottom))}
+.app.activity-mode #view>div{
+  max-width:none!important;
+  min-height:100%;
+  display:flex;
+  flex-direction:column;
+}
+.app.activity-mode #view>div>.lite.card{flex:1}
+
+/* ---------- Stable mobile comments sheet for clips and posts ---------- */
+@media(max-width:900px){
+  .ov:has(.pd){padding:0;align-items:stretch}
+  .ov:has(.pd) .mod{
+    width:100%!important;
+    height:100dvh;
+    max-height:100dvh;
+    border-radius:0;
+    border:0;
+    overflow:hidden;
+  }
+  .pd{
+    display:flex;
+    flex-direction:column;
+    height:100%;
+    max-height:none;
+    min-height:0;
+    overflow:hidden;
+  }
+  .pd>.pm{display:none}
+  .pd-r{
+    flex:1;
+    min-height:0;
+    border:0;
+    overflow:hidden;
+  }
+  .pd-r>.ph{flex:none}
+  .pd-c{
+    flex:1;
+    min-height:0;
+    max-height:none;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+  }
+  .pd-f{
+    flex:none;
+    padding-bottom:calc(10px + env(safe-area-inset-bottom));
+    background:rgba(10,13,19,.96);
+  }
+}
+.empty .em svg{width:42px;height:42px;fill:none;stroke:var(--lime);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
