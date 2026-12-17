@@ -26,7 +26,7 @@ function Rail() {
         </p>
       </Link>
       <div className="lite card rise" style={{ ["--i" as string]: 1 }}>
-        <h2 style={{ marginBottom: 6 }}>Tere liye suggestions</h2>
+        <h2 style={{ marginBottom: 6 }}>Suggested for you</h2>
         <SuggestionList limit={5} />
       </div>
       {tags.length > 0 && (
@@ -60,7 +60,7 @@ export default function FeedPage() {
           <button className="inp" style={{ textAlign: "left", color: "var(--mu)", cursor: "pointer" }} onClick={() => app.openCreate("post")}>
             What's happening, {app.me.name.split(" ")[0]}? 👀
           </button>
-          <button className="ib" aria-label="Photo ya video" onClick={() => app.openCreate("post")}>
+          <button className="ib" aria-label="Photo or video" onClick={() => app.openCreate("post")}>
             <Icon n="image" />
           </button>
           <button className="ib hide-m" aria-label="Clip" onClick={() => app.openCreate("clip")}>
@@ -69,7 +69,7 @@ export default function FeedPage() {
         </div>
 
         {loading && [0, 1].map((i) => <PostSkeleton key={i} />)}
-        {error && <Empty em="😵" title="Feed load nahi hua" sub={error} />}
+        {error && <Empty em="😵" title="Couldn't load your feed" sub={error} />}
         {!loading && !error && items.length === 0 && (
           <div className="lite rise" style={{ padding: 10 }}>
             <Empty em="🌱" title="Your feed is empty" sub="Follow people or share your first post!" />
@@ -87,8 +87,8 @@ export default function FeedPage() {
         {!loading && !hasMore && items.length > 0 && (
           <div className="empty" style={{ padding: 30 }}>
             <span className="em">🎉</span>
-            <b>Sab dekh liya!</b>
-            <p>Ab thodi chai pi lo ☕ ya Explore me ghoom aao.</p>
+            <b>You're all caught up!</b>
+            <p>Take a break or discover more in Explore.</p>
             <Link href="/explore" className="btn lime" style={{ display: "inline-block", marginTop: 12 }}>Explore</Link>
           </div>
         )}
