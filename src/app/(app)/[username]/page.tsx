@@ -218,11 +218,11 @@ export default function ProfilePage() {
     </div>
   );
 
-  const tabs: [string, string, string][] = [
+  const tabs = [
     ["posts", "Posts", "grid"],
     ["clips", "Clips", "clips"],
     ...(isMe ? [["saved", "Saved", "bookmark"], ["tagged", "Tagged", "at"]] : []),
-  ];
+  ] as [string, string, string][];
 
   return (
     <div className="profile-shell">
@@ -377,14 +377,33 @@ export default function ProfilePage() {
       )}
       {confirmAction && (
         <ConfirmDialog
-          title={confirmAction === "highlight" ? "Remove this highlight?" : "Block this account?"}
-          message={confirmAction === "highlight" ? `Remove "${targetHighlight?.title ?? "this highlight"}" from your profile?` : `Block @${u.username}? They will no longer be able to interact with your account.`}
-          confirmLabel={confirmAction === "highlight" ? "Remove highlight" : "Block account"}
+          title="Block this account?"
+          message={`Block @${u.username}? They will no longer be able to interact with your account.`}
+          confirmLabel="Block account"
           danger
           busy={confirmBusy}
-          onClose={() => { if (!confirmBusy) { setConfirmAction(null); setTargetHighlight(null); } }}
+          onClose={() => !confirmBusy && setConfirmAction(null)}
           onConfirm={() => void runConfirmation()}
         />
+      )}
+      {followingMenu && !isMe && u.rel === "accepted" && (
+        <Modal onClose={() => setFollowingMenu(false)} title={`Following @${u.username}`} width={420}>
+          <div className="mb profile-follow-menu">
+            <button className="profile-close-friend" disabled={closeFriendBusy} onClick={() => void toggleCloseFriend()}>
+              <span className="profile-close-friend-icon"><Icon n="heart" size={18} /></span>
+              <span className="profile-close-friend-copy">
+                <b>Close Friends</b>
+                <small>Keep this account in your Close Friends list.</small>
+              </span>
+              <span className={`profile-close-friend-state${u.isCloseFriend ? " on" : ""}`}>
+                {closeFriendBusy ? "…" : u.isCloseFriend ? "Added" : "Add"}
+              </span>
+            </button>
+            <button className="btn red profile-unfollow" disabled={followBusy} onClick={() => void updateFollow(false)}>
+              Unfollow @{u.username}
+            </button>
+          </div>
+        </Modal>
       )}
       {maker && <HighlightMaker onClose={() => setMaker(false)} onDone={load} />}
     </div>
