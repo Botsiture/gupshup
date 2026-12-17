@@ -1,20 +1,29 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { api, GRADIENTS, timeAgo } from "@/lib/client";
 import type { StoryGroup } from "@/lib/types";
 import { useApp } from "./app";
 import { UsersModal } from "./Sheets";
 import { Avatar, ConfirmDialog, Icon, Menu } from "./ui";
 
-const DUR = 5200;
+const IMAGE_STORY_DURATION = 5000;
 
-export default function StoryViewer({ groups: initial, start, highlightId, onClose }: { groups: StoryGroup[]; start: number; highlightId?: number; onClose: () => void }) {
+export default function StoryViewer({ groups: initial, start, highlightId, storyId, onClose }: { groups: StoryGroup[]; start: number; highlightId?: number; storyId?: number; onClose: () => void }) {
   const app = useApp();
+  const router = useRouter();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const [groups, setGroups] = useState(initial);
   const [gi, setGi] = useState(start);
   const [si, setSi] = useState(() => {
-    const i = initial[start]?.stories.findIndex((s) => !s.seen) ?? 0;
-    return i < 0 ? 0 : i;
+    const stories = initial[start]?.stories ?? [];
+    if (storyId) {
+      const direct = stories.findIndex((item) => item.id === storyId);
+      if (direct >= 0) return direct;
+    }
+    const unseen = stories.findIndex((item) => !item.seen);
+    return unseen < 0 ? 0 : unseen;
   });
   const [overlay, setOverlay] = useState<null | "viewers" | "menu">(null);
   const [typing, setTyping] = useState(false);
@@ -51,7 +60,9 @@ export default function StoryViewer({ groups: initial, start, highlightId, onClo
       setSi(0);
     } else setSi(0);
   };
+  const prevRef = useRef<() => void>(() => {});
   nextRef.current = next;
+  prevRef.current = prev;
 
   // progress loop
   useEffect(() => {
@@ -74,8 +85,8 @@ export default function StoryViewer({ groups: initial, start, highlightId, onClo
         }
       } else if (ready.current && !paused.current) {
         el += dt;
-        if (bar) bar.style.width = Math.min(el / DUR, 1) * 100 + "%";
-        if (el >= DUR) return nextRef.current();
+        if (bar) bar.style.width = Math.min(el / IMAGE_STORY_DURATION, 1) * 100 + "%";
+        if (el >= IMAGE_STORY_DURATION) return nextRef.current();
       }
       raf = requestAnimationFrame(loop);
     };
@@ -92,22 +103,39 @@ export default function StoryViewer({ groups: initial, start, highlightId, onClo
     setGroups((gs) => gs.map((x, i) => (i !== gi ? x : { ...x, stories: x.stories.map((y) => (y.id === s.id ? { ...y, seen: true } : y)), allSeen: x.stories.every((y) => y.id === s.id || y.seen) })));
   }, [s, g, gi]);
 
-  // keys + lifecycle
+  // Treat the story viewer as one navigation-history entry.
+  // Android/browser Back closes this viewer first, then the previous page remains in history.
   useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if (/INPUT|TEXTAREA/.test((e.target as HTMLElement).tagName)) return;
-      if (e.key === "Escape") onClose();
-      if (e.key === "ArrowRight") nextRef.current();
-      if (e.key === "ArrowLeft") prev();
+    const marker = "__pixoraStoryViewer";
+    const current = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+    window.history.pushState({ ...current, [marker]: true }, "", window.location.href);
+    let popped = false;
+    const onPop = () => {
+      popped = true;
+      onCloseRef.current();
     };
-    window.addEventListener("keydown", k);
-    const o = document.body.style.overflow;
+    const keydown = (event: KeyboardEvent) => {
+      if (/INPUT|TEXTAREA/.test((event.target as HTMLElement).tagName)) return;
+      if (event.key === "Escape") {
+        onCloseRef.current();
+      } else if (event.key === "ArrowRight") {
+        nextRef.current();
+      } else if (event.key === "ArrowLeft") {
+        prevRef.current();
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("keydown", keydown);
+    const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("keydown", k);
-      document.body.style.overflow = o;
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("keydown", keydown);
+      document.body.style.overflow = oldOverflow;
       window.dispatchEvent(new Event("gs:stories"));
+      if (!popped && window.history.state?.[marker]) window.history.back();
     };
+    // The callback refs keep this history entry stable while stories advance.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -150,6 +178,50 @@ export default function StoryViewer({ groups: initial, start, highlightId, onClo
     }
   };
 
+  const storyLink = () => {
+    const url = new URL(`/${encodeURIComponent(g.user.username)}`, window.location.origin);
+    url.searchParams.set("story", String(s.id));
+    return url.toString();
+  };
+
+  const shareStory = async () => {
+    const url = storyLink();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `Story by @${g.user.username}`, text: "View this story on Pixora", url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        app.toast("Story link copied");
+      }
+    } catch (error) {
+      if ((error as DOMException).name === "AbortError") return;
+      try {
+        await navigator.clipboard.writeText(url);
+        app.toast("Story link copied");
+      } catch {
+        app.toast("Couldn't share this story");
+      }
+    }
+  };
+
+  const copyStoryLink = async () => {
+    try {
+      await navigator.clipboard.writeText(storyLink());
+      app.toast("Story link copied");
+    } catch {
+      app.toast("Couldn't copy the story link");
+    }
+  };
+
+  const reportStory = async () => {
+    try {
+      await api(`/stories/${s.id}/report`, { body: { reason: "story" } });
+      app.toast("Story reported");
+    } catch (error) {
+      app.toast((error as Error).message);
+    }
+  };
+
   const del = () => setConfirmDelete("story");
 
   const confirmDel = async () => {
@@ -182,17 +254,14 @@ export default function StoryViewer({ groups: initial, start, highlightId, onClo
   };
 
   return (
-    <div className="sv" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <button className="xbtn sv-x" onClick={onClose} aria-label="Close">
-        <Icon n="close" />
-      </button>
+    <div className="sv" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onContextMenu={(e) => e.preventDefault()}>
       <button className="sv-arrow l" onClick={prev} aria-label="Previous story">‹</button>
       <button className="sv-arrow r" onClick={next} aria-label="Next story">›</button>
 
       <div className="sv-card" key={gi + "-" + g.user.id} style={s.type === "text" ? { background: s.bg || GRADIENTS[0] } : undefined}>
         {s.type === "image" && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={s.id} className="md" src={s.url} alt="" draggable={false} onLoad={() => (ready.current = true)} onError={() => (ready.current = true)} />
+          <img key={s.id} className="md" src={s.url} alt="" draggable={false} onContextMenu={(e) => e.preventDefault()} onLoad={() => (ready.current = true)} onError={() => (ready.current = true)} />
         )}
         {s.type === "video" && (
           <video
@@ -202,6 +271,8 @@ export default function StoryViewer({ groups: initial, start, highlightId, onClo
             src={s.url}
             playsInline
             autoPlay
+            preload="auto"
+            onContextMenu={(e) => e.preventDefault()}
             onLoadedData={() => (ready.current = true)}
             onEnded={() => nextRef.current()}
           />
@@ -221,11 +292,7 @@ export default function StoryViewer({ groups: initial, start, highlightId, onClo
           <b style={{ fontSize: 13.5 }}>{g.isMe ? "Your story" : g.user.username}</b>
           <span style={{ opacity: 0.75, fontSize: 12.5 }}>{timeAgo(s.createdAt)}</span>
           <span style={{ flex: 1 }} />
-          {g.isMe && (
-            <button className="xbtn" style={{ background: "rgba(0,0,0,.35)" }} aria-label="Options" onClick={() => setOverlay("menu")}>
-              <Icon n="more" />
-            </button>
-          )}
+
         </div>
 
         <div className="sv-nav l" {...press(-1)} />
@@ -251,6 +318,9 @@ export default function StoryViewer({ groups: initial, start, highlightId, onClo
               )}
             </form>
           )}
+          <button className="xbtn sv-more" aria-label="More story actions" onClick={() => setOverlay("menu")}>
+            <Icon n="more" />
+          </button>
         </div>
       </div>
 
@@ -269,11 +339,20 @@ export default function StoryViewer({ groups: initial, start, highlightId, onClo
       {overlay === "menu" && (
         <Menu
           onClose={() => setOverlay(null)}
-          items={highlightId ? [
-            { label: "Delete highlight", red: true, run: () => setConfirmDelete("highlight") },
+          items={g.isMe ? [
+            { label: "Viewers and likes", run: () => setOverlay("viewers") },
+            { label: "Share story", run: () => void shareStory() },
+            { label: "Copy story link", run: () => void copyStoryLink() },
+            ...(highlightId
+              ? [{ label: "Delete highlight", red: true, run: () => setConfirmDelete("highlight") }]
+              : [
+                  { label: "Add to highlights", run: () => { onClose(); window.location.href = `/${encodeURIComponent(g.user.username)}?hl=1`; } },
+                  { label: "Delete story", red: true, run: del },
+                ]),
           ] : [
-            { label: "Delete story", red: true, run: del },
-            { label: "Add to highlights", run: () => (window.location.href = `/${app.me.username}?hl=1`) },
+            { label: "Share story", run: () => void shareStory() },
+            { label: "Copy story link", run: () => void copyStoryLink() },
+            { label: "Report story", red: true, run: () => void reportStory() },
           ]}
         />
       )}
