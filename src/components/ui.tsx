@@ -101,7 +101,7 @@ export function Modal({ children, onClose, width = 520, title }: { children: Rea
         {title !== undefined && (
           <div className="mh">
             <span>{title}</span>
-            <button className="xbtn" onClick={onClose} aria-label="Band karo">
+            <button className="xbtn" onClick={onClose} aria-label="Close">
               <Icon n="close" />
             </button>
           </div>
@@ -227,7 +227,7 @@ export function FollowBtn({ username, rel, onChange, big }: { username: string; 
       const d = await api<{ rel: Rel }>(`/users/${encodeURIComponent(username)}/follow`, { body: { on } });
       setR(d.rel);
       onChange?.(d.rel);
-      if (d.rel === "pending") toast("Request bhej di ✋");
+      if (d.rel === "pending") toast("Follow request sent ✋");
     } catch (e) {
       setR(prev);
       toast((e as Error).message);
