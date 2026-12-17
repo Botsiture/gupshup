@@ -104,23 +104,6 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
   const hasStorySubOverlay = overlay !== null || confirmDelete !== null;
   const subOverlayRef = useRef(hasStorySubOverlay);
   subOverlayRef.current = hasStorySubOverlay;
-  useEffect(() => {
-    if (!hasStorySubOverlay) return;
-    const marker = "__pixoraStorySubOverlay";
-    const current = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
-    window.history.pushState({ ...current, [marker]: true }, "", window.location.href);
-    let popped = false;
-    const onPop = () => {
-      popped = true;
-      setOverlay(null);
-      setConfirmDelete(null);
-    };
-    window.addEventListener("popstate", onPop);
-    return () => {
-      window.removeEventListener("popstate", onPop);
-      if (!popped && window.history.state?.[marker]) window.history.back();
-    };
-  }, [hasStorySubOverlay]);
 
   // Treat the story viewer as one navigation-history entry.
   // Android/browser Back closes this viewer first, then the previous page remains in history.
@@ -131,13 +114,15 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
     let popped = false;
     const onPop = () => {
       if (subOverlayRef.current) {
+        // The single Back press dismisses the open story menu/dialog.
         setOverlay(null);
         setConfirmDelete(null);
+        const state = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+        if (!state.__pixoraStoryViewer) {
+          window.history.pushState({ ...state, __pixoraStoryViewer: true }, "", window.location.href);
+        }
         return;
       }
-      // A nested menu/dialog was closed manually and its own history entry
-      // popped back to this story marker; keep the story itself open.
-      if (window.history.state?.__pixoraStoryViewer) return;
       popped = true;
       onCloseRef.current();
     };
