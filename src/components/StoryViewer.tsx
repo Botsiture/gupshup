@@ -8,7 +8,7 @@ import { Avatar, ConfirmDialog, Icon, Menu } from "./ui";
 
 const DUR = 5200;
 
-export default function StoryViewer({ groups: initial, start, onClose }: { groups: StoryGroup[]; start: number; onClose: () => void }) {
+export default function StoryViewer({ groups: initial, start, highlightId, onClose }: { groups: StoryGroup[]; start: number; highlightId?: number; onClose: () => void }) {
   const app = useApp();
   const [groups, setGroups] = useState(initial);
   const [gi, setGi] = useState(start);
@@ -19,7 +19,7 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
   const [overlay, setOverlay] = useState<null | "viewers" | "menu">(null);
   const [typing, setTyping] = useState(false);
   const [reply, setReply] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<"story" | "highlight" | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const g = groups[gi];
   const s = g?.stories[si];
@@ -150,15 +150,23 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
     }
   };
 
-  const del = () => setConfirmDelete(true);
+  const del = () => setConfirmDelete("story");
 
   const confirmDel = async () => {
     if (deleteBusy) return;
     setDeleteBusy(true);
     try {
+      if (confirmDelete === "highlight" && highlightId) {
+        await api(`/highlights/${highlightId}`, { method: "DELETE" });
+        setConfirmDelete(null);
+        app.toast("Highlight deleted");
+        window.dispatchEvent(new Event("gs:stories"));
+        onClose();
+        return;
+      }
       await api(`/stories/${s.id}`, { method: "DELETE" });
       const rest = g.stories.filter((x) => x.id !== s.id);
-      setConfirmDelete(false);
+      setConfirmDelete(null);
       if (!rest.length) {
         onClose();
         return;
@@ -249,20 +257,22 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
       {overlay === "viewers" && <UsersModal title={`Story viewers (${s.viewCount})`} url={`/stories/${s.id}/viewers`} onClose={() => setOverlay(null)} />}
       {confirmDelete && (
         <ConfirmDialog
-          title="Delete this story?"
-          message="This story will be permanently removed."
-          confirmLabel="Delete story"
+          title={confirmDelete === "highlight" ? "Delete this highlight?" : "Delete this story?"}
+          message={confirmDelete === "highlight" ? "This highlight will be removed from your profile. Your original stories will remain in your archive." : "This story will be permanently removed."}
+          confirmLabel={confirmDelete === "highlight" ? "Delete highlight" : "Delete story"}
           danger
           busy={deleteBusy}
-          onClose={() => !deleteBusy && setConfirmDelete(false)}
+          onClose={() => !deleteBusy && setConfirmDelete(null)}
           onConfirm={() => void confirmDel()}
         />
       )}
       {overlay === "menu" && (
         <Menu
           onClose={() => setOverlay(null)}
-          items={[
-            { label: "Delete", red: true, run: del },
+          items={highlightId ? [
+            { label: "Delete highlight", red: true, run: () => setConfirmDelete("highlight") },
+          ] : [
+            { label: "Delete story", red: true, run: del },
             { label: "Add to highlights", run: () => (window.location.href = `/${app.me.username}?hl=1`) },
           ]}
         />
