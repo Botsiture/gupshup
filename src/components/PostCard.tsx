@@ -4,7 +4,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { api, compact, FILTERS, timeAgo } from "@/lib/client";
 import type { PostDTO } from "@/lib/types";
 import { useApp } from "./app";
-import { AutoVideo, Avatar, Icon, Menu, Modal, Rich, VB } from "./ui";
+import { AutoVideo, Avatar, ConfirmDialog, Icon, Menu, Modal, Rich, VB } from "./ui";
 
 /* ---------- carousel (native scroll-snap = buttery on touch) ---------- */
 export function PostMedia({ post, onLike, fill }: { post: PostDTO; onLike: () => void; fill?: boolean }) {
@@ -103,6 +103,8 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
   const [p, setP] = useState(initial);
   const [menu, setMenu] = useState(false);
   const [edit, setEdit] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<"delete" | "block" | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   useEffect(() => setP(initial), [initial]);
   const mine = p.userId === app.me.id;
 
@@ -137,6 +139,28 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
       app.toast((e as Error).message);
     }
   };
+  const runConfirmation = async () => {
+    if (!confirmAction || confirmBusy) return;
+    setConfirmBusy(true);
+    try {
+      if (confirmAction === "delete") {
+        await api(`/posts/${p.id}`, { method: "DELETE" });
+        app.toast("Post deleted 🗑️");
+        window.dispatchEvent(new Event("gs:posted"));
+        onDeleted?.();
+      } else {
+        await api(`/users/${p.username}/block`, { body: { on: true } });
+        app.toast(`@${p.username} blocked`);
+        onDeleted?.();
+      }
+      setConfirmAction(null);
+    } catch (e) {
+      app.toast((e as Error).message);
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${location.origin}/p/${p.id}`);
@@ -152,21 +176,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
         { label: p.hideLikes ? "Like count dikhao" : "Like count chhupao", run: () => patch({ hideLikes: !p.hideLikes }, p.hideLikes ? "Like counts are now visiblee" : "Likes chhup gaye 🙈") },
         { label: p.commentsOff ? "Turn comments on" : "Turn comments off", run: () => patch({ commentsOff: !p.commentsOff }, p.commentsOff ? "Comments chalu" : "Comments band") },
         { label: "Link copy karo", run: copy },
-        {
-          label: "Delete",
-          red: true,
-          run: async () => {
-            if (!confirm("Pakka delete karna hai? Ye wapas nahi aayega.")) return;
-            try {
-              await api(`/posts/${p.id}`, { method: "DELETE" });
-              app.toast("Post deleted 🗑️");
-              window.dispatchEvent(new Event("gs:posted"));
-              onDeleted?.();
-            } catch (e) {
-              app.toast((e as Error).message);
-            }
-          },
-        },
+        { label: "Delete", red: true, run: () => setConfirmAction("delete") },
       ]
     : [
         {
@@ -186,22 +196,24 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
           },
         },
         { label: "Link copy karo", run: copy },
-        {
-          label: "Block",
-          red: true,
-          run: async () => {
-            if (!confirm(`@${p.username} ko block karna hai?`)) return;
-            await api(`/users/${p.username}/block`, { body: { on: true } }).catch(() => {});
-            app.toast("Blocked");
-            onDeleted?.();
-          },
-        },
+        { label: "Block", red: true, run: () => setConfirmAction("block") },
       ];
 
   const modals = (
     <>
       {menu && <Menu items={items} onClose={() => setMenu(false)} />}
       {edit && <EditCaption p={p} onSaved={(c) => setP((x) => ({ ...x, caption: c }))} onClose={() => setEdit(false)} />}
+      {confirmAction && (
+        <ConfirmDialog
+          title={confirmAction === "delete" ? "Delete this post?" : "Block this account?"}
+          message={confirmAction === "delete" ? "This action cannot be undone. The post will be removed." : `Block @${p.username}? They will no longer be able to interact with your account.`}
+          confirmLabel={confirmAction === "delete" ? "Delete post" : "Block account"}
+          danger
+          busy={confirmBusy}
+          onClose={() => !confirmBusy && setConfirmAction(null)}
+          onConfirm={() => void runConfirmation()}
+        />
+      )}
     </>
   );
   return { p, setP, mine, like, save, openMenu: () => setMenu(true), modals, app };
