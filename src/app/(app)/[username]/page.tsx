@@ -1,5 +1,5 @@
 "use client";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, compact, GRADIENTS, timeAgo } from "@/lib/client";
 import { useEvent, useInfinite } from "@/lib/hooks";
@@ -87,6 +87,7 @@ export default function ProfilePage() {
   const un = decodeURIComponent(username);
   const app = useApp();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [data, setData] = useState<{ user: Profile; canView: boolean; isMe: boolean; highlights: HL[] } | null>(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("posts");
@@ -119,7 +120,7 @@ export default function ProfilePage() {
   }, [data?.isMe]);
 
   useEffect(() => {
-    const storyId = Number(new URLSearchParams(window.location.search).get("story"));
+    const storyId = Number(searchParams.get("story"));
     if (!data?.user || !storyId || openedStoryParam.current === storyId) return;
     openedStoryParam.current = storyId;
     let cancelled = false;
@@ -136,7 +137,7 @@ export default function ProfilePage() {
         if (!cancelled) app.toast("Couldn't open this story");
       });
     return () => { cancelled = true; };
-  }, [data?.user.id, data?.user.username, app]);
+  }, [data?.user.id, data?.user.username, app, searchParams]);
 
   const u = data?.user;
   const isMe = !!data?.isMe;
