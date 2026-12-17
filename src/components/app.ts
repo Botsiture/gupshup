@@ -8,7 +8,7 @@ export type App = {
   counts: Counts;
   refreshCounts: () => void;
   toast: (m: string) => void;
-  openPost: (id: number) => void;
+  openPost: (id: number, mode?: "comments" | "post") => void;
   openCreate: (tab?: "post" | "vibe" | "clip") => void;
   openStories: (groups: StoryGroup[], start: number) => void;
   openUsers: (title: string, url: string) => void;
