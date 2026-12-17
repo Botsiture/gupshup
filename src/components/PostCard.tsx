@@ -41,7 +41,7 @@ export function PostMedia({ post, onLike, fill }: { post: PostDTO; onLike: () =>
             <AutoVideo key={i} src={m.url} filter={post.filter} />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={i} src={m.url} alt={`${post.username} ka post`} loading="lazy" decoding="async" draggable={false} style={st} />
+            <img key={i} src={m.url} alt={`Post by ${post.username}`} loading="lazy" decoding="async" draggable={false} style={st} />
           ),
         )}
       </div>
@@ -221,7 +221,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
 
 export function LikesLine({ p, mine }: { p: PostDTO; mine: boolean }) {
   const { openUsers } = useApp();
-  if (p.hideLikes && !mine) return <span style={{ fontWeight: 600 }}>Likes chhupe hain 🙈</span>;
+  if (p.hideLikes && !mine) return <span style={{ fontWeight: 600 }}>Likes are hidden 🙈</span>;
   if (p.likeCount === 0) return <span className="sub">Be the first to like this ❤️</span>;
   return (
     <button style={{ fontWeight: 700 }} onClick={() => openUsers("People who liked this", `/posts/${p.id}/likes`)}>
