@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { conversations, highlightStories, highlights, messageReactions, messages, reports, stories, storyViews } from "@/db/schema";
+import { conversations, highlightStories, highlightStoryViews, highlights, messageReactions, messages, reports, stories, storyViews } from "@/db/schema";
 import { HttpError, canViewPost, notify, q, q1, userRow, visible } from "./q";
 import { route } from "./registry";
 
@@ -116,26 +116,134 @@ route("DELETE", "/stories/:id", async (c) => {
 
 /* ---------------- highlights ---------------- */
 route("POST", "/highlights", async (c) => {
-  const ids: number[] = (Array.isArray(c.body.storyIds) ? c.body.storyIds : []).map(Number).filter(Boolean).slice(0, 30);
+  const ids: number[] = [...new Set((Array.isArray(c.body.storyIds) ? c.body.storyIds : []).map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))].slice(0, 30);
   const title = String(c.body.title || "").trim().slice(0, 20) || "Highlights";
   if (!ids.length) throw new HttpError(400, "Choose at least one story.");
-  const mine = await q<{ id: number; url: string }>(sql`select id, url from stories where user_id=${c.me.id} and id in (${sql.join(ids.map((i) => sql`${i}`), sql`,`)}) order by id`);
-  if (!mine.length) throw new HttpError(400, "Stories not found");
-  const [h] = await db.insert(highlights).values({ userId: c.me.id, title, coverUrl: mine.find((m) => m.url)?.url ?? "" }).returning({ id: highlights.id });
-  await db.insert(highlightStories).values(mine.map((m) => ({ highlightId: h.id, storyId: m.id })));
+  const mine = await q<{ id: number; url: string; type: string; text: string; bg: string; createdAt: string }>(sql`
+    select id, url, type, text, bg, created_at as "createdAt"
+    from stories
+    where user_id=${c.me.id} and id in (${sql.join(ids.map((id) => sql`${id}`), sql`,`)})
+    order by id
+  `);
+  if (mine.length !== ids.length) throw new HttpError(400, "One or more selected stories are unavailable.");
+  const cover = mine.find((story) => story.url) ?? mine[0];
+  const [h] = await db.insert(highlights).values({
+    userId: c.me.id,
+    title,
+    coverUrl: cover.url,
+    coverBg: cover.bg,
+  }).returning({ id: highlights.id });
+  await db.insert(highlightStories).values(mine.map((story) => ({
+    highlightId: h.id,
+    storyId: story.id,
+    storyUrl: story.url,
+    storyType: story.type,
+    storyText: story.text,
+    storyBg: story.bg,
+    storyCreatedAt: new Date(story.createdAt),
+  })));
   return { id: h.id };
 });
 
 route("GET", "/highlights/:id", async (c) => {
   const v = c.me.id;
   const rows = await q(sql`
-    select ${storyCols(v)} from highlights h join highlight_stories hs on hs.highlight_id=h.id join stories s on s.id=hs.story_id join users u on u.id=s.user_id
-    where h.id=${Number(c.params.id)} and ${visible(v)} order by s.id asc`);
+    select
+      hs.story_id as id,
+      hs.story_url as url,
+      hs.story_type as type,
+      hs.story_text as text,
+      hs.story_bg as bg,
+      hs.story_created_at as "createdAt",
+      h.user_id as "userId",
+      u.username,
+      u.name,
+      u.avatar_url as "avatarUrl",
+      exists(
+        select 1 from highlight_story_views hv
+        where hv.highlight_id=hs.highlight_id and hv.story_id=hs.story_id and hv.user_id=${v}
+      ) as seen,
+      coalesce((
+        select hv.liked from highlight_story_views hv
+        where hv.highlight_id=hs.highlight_id and hv.story_id=hs.story_id and hv.user_id=${v}
+      ),false) as liked,
+      (select count(*) from highlight_story_views hv
+        where hv.highlight_id=hs.highlight_id and hv.story_id=hs.story_id)::int as "viewCount"
+    from highlights h
+    join highlight_stories hs on hs.highlight_id=h.id
+    join users u on u.id=h.user_id
+    where h.id=${Number(c.params.id)} and ${visible(v)}
+    order by hs.story_created_at asc, hs.story_id asc
+  `);
   return { groups: group(rows, v) };
 });
 
+route("POST", "/highlights/:id/stories/:storyId/view", async (c) => {
+  const highlightId = Number(c.params.id);
+  const storyId = Number(c.params.storyId);
+  const owner = await q1<{ userId: number }>(sql`
+    select h.user_id as "userId"
+    from highlights h join users u on u.id=h.user_id
+    where h.id=${highlightId} and ${visible(c.me.id)}
+      and exists(select 1 from highlight_stories hs where hs.highlight_id=h.id and hs.story_id=${storyId})
+  `);
+  if (!owner) throw new HttpError(404, "Highlight not found.");
+  if (owner.userId !== c.me.id) {
+    await db.insert(highlightStoryViews).values({ highlightId, storyId, userId: c.me.id })
+      .onConflictDoNothing();
+  }
+  return { ok: true };
+});
+
+route("POST", "/highlights/:id/stories/:storyId/like", async (c) => {
+  const highlightId = Number(c.params.id);
+  const storyId = Number(c.params.storyId);
+  const on = c.body.on !== false;
+  const owner = await q1<{ userId: number }>(sql`
+    select h.user_id as "userId"
+    from highlights h join users u on u.id=h.user_id
+    where h.id=${highlightId} and ${visible(c.me.id)}
+      and exists(select 1 from highlight_stories hs where hs.highlight_id=h.id and hs.story_id=${storyId})
+  `);
+  if (!owner) throw new HttpError(404, "Highlight not found.");
+  await db.insert(highlightStoryViews).values({ highlightId, storyId, userId: c.me.id, liked: on })
+    .onConflictDoUpdate({
+      target: [highlightStoryViews.highlightId, highlightStoryViews.storyId, highlightStoryViews.userId],
+      set: { liked: on, createdAt: new Date() },
+    });
+  if (on && owner.userId !== c.me.id) await notify(owner.userId, c.me.id, "story_like");
+  return { liked: on };
+});
+
+route("GET", "/highlights/:id/stories/:storyId/viewers", async (c) => {
+  const highlightId = Number(c.params.id);
+  const storyId = Number(c.params.storyId);
+  const owner = await q1(sql`select 1 from highlights where id=${highlightId} and user_id=${c.me.id}`);
+  if (!owner) throw new HttpError(403, "Only the highlight owner can view this.");
+  const items = await q(sql`
+    select ${userRow(c.me.id)}, hv.liked
+    from highlight_story_views hv
+    join users u on u.id=hv.user_id
+    where hv.highlight_id=${highlightId} and hv.story_id=${storyId}
+    order by hv.created_at desc
+  `);
+  return { items };
+});
+
+route("POST", "/highlights/:id/report", async (c) => {
+  const highlightId = Number(c.params.id);
+  const owner = await q1<{ userId: number }>(sql`
+    select h.user_id as "userId" from highlights h join users u on u.id=h.user_id
+    where h.id=${highlightId} and ${visible(c.me.id)}
+  `);
+  if (!owner || owner.userId === c.me.id) throw new HttpError(404, "Highlight not found.");
+  const existing = await q1(sql`select 1 from reports where reporter_id=${c.me.id} and target_type='highlight' and target_id=${highlightId}`);
+  if (!existing) await db.insert(reports).values({ reporterId: c.me.id, targetType: "highlight", targetId: highlightId, reason: String(c.body.reason || "highlight").slice(0, 200) });
+  return { ok: true };
+});
+
 route("DELETE", "/highlights/:id", async (c) => {
-  await db.execute(sql`delete from highlights where id=${Number(c.params.id)} and user_id=${c.me.id}`);
+  await db.delete(highlights).where(and(eq(highlights.id, Number(c.params.id)), eq(highlights.userId, c.me.id)));
   return { ok: true };
 });
 
