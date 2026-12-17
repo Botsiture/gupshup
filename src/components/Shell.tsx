@@ -200,13 +200,12 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
           </Link>
         </aside>
         <main>
-          {!hideTop && (
-            <header className={"top glass" + (pathname === "/" ? " home-top" : "")}>
+          {!hideTop && pathname !== "/" && (
+            <header className="top glass">
               {pathname === "/explore" && <Search />}
               <button className="ib lime" aria-label="Create post" onClick={() => setCreate({ tab: "post" })}>
                 <Icon n="plus" />
               </button>
-              {pathname === "/" && <Link href="/" className="top-wordmark" aria-label="Pixora home">Pixora</Link>}
               <Link href="/activity" className="ib" aria-label="Notifications" onClick={() => setPending("activity")}>
                 <Icon n="bell" />
                 {counts.notifications > 0 && <i className="badge">{counts.notifications > 9 ? "9+" : counts.notifications}</i>}
@@ -214,6 +213,18 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
             </header>
           )}
           <section id="view" aria-live="polite">
+            {pathname === "/" && (
+              <header className="top glass home-top">
+                <button className="ib lime" aria-label="Create post" onClick={() => setCreate({ tab: "post" })}>
+                  <Icon n="plus" />
+                </button>
+                <Link href="/" className="top-wordmark" aria-label="Pixora home">Pixora</Link>
+                <Link href="/activity" className="ib" aria-label="Notifications" onClick={() => setPending("activity")}>
+                  <Icon n="bell" />
+                  {counts.notifications > 0 && <i className="badge">{counts.notifications > 9 ? "9+" : counts.notifications}</i>}
+                </Link>
+              </header>
+            )}
             {children}
           </section>
         </main>
