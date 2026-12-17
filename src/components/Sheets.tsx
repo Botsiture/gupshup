@@ -64,7 +64,7 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
         await api(`/chats/${c.id}/messages`, { body: { kind: "post", postId } });
         if (note.trim()) await api(`/chats/${c.id}/messages`, { body: { kind: "text", body: note.trim() } });
       }
-      toast(`${sel.length} ko bhej diya ✈️`);
+      toast(`Sent to ${sel.length} people ✈️`);
       window.dispatchEvent(new Event("gs:counts"));
       onClose();
     } catch (e) {
@@ -77,14 +77,14 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
       await navigator.clipboard.writeText(`${location.origin}/p/${postId}`);
       toast("Link copied 🔗");
     } catch {
-      toast("Copy nahi hua, link manually le lo: /p/" + postId);
+      toast("Couldn't copy the link. Copy it manually: /p/" + postId);
     }
     onClose();
   };
   return (
     <Modal onClose={onClose} title="Share" width={440}>
       <div style={{ padding: "10px 16px 0" }}>
-        <input className="inp" placeholder="Dost dhundo…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="inp" placeholder="Search people…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="mb" style={{ minHeight: 180, maxHeight: "44dvh" }}>
         {!items ? (
