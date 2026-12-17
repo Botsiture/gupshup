@@ -138,10 +138,20 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
           {p.location && <p style={{ opacity: 0.8, fontSize: 12 }}><Icon n="pin" size={12} style={{ verticalAlign: -1 }} /> {p.location}</p>}
         </div>
         <div className="rail2">
-          <button className={"act" + (p.liked ? " liked" : "")} aria-label="Like" onClick={() => like(!p.liked)}>
-            <Icon n="heart" />
-            {!p.hideLikes && <span>{compact(p.likeCount)}</span>}
-          </button>
+          <div className="clip-like-action">
+            <button className={"act" + (p.liked ? " liked" : "")} aria-label="Like" aria-pressed={p.liked} onClick={() => like(!p.liked)}>
+              <Icon n="heart" />
+            </button>
+            {!p.hideLikes && (
+              <button
+                className="rail-count"
+                aria-label={`View ${p.likeCount} likes`}
+                onClick={() => app.openUsers("People who liked this", `/posts/${p.id}/likes`)}
+              >
+                {compact(p.likeCount)}
+              </button>
+            )}
+          </div>
           <button className="act" aria-label="Comments" onClick={() => app.openPost(p.id)}>
             <Icon n="comment" />
             <span>{compact(p.commentCount)}</span>
