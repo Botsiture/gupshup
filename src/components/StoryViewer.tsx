@@ -160,7 +160,7 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
 
   return (
     <div className="sv" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <button className="xbtn sv-x" onClick={onClose} aria-label="Band karo">
+      <button className="xbtn sv-x" onClick={onClose} aria-label="Close">
         <Icon n="close" />
       </button>
       <button className="sv-arrow l" onClick={prev} aria-label="Pichhli">‹</button>
@@ -216,9 +216,9 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
             </button>
           ) : (
             <form onSubmit={sendReply} style={{ display: "flex", flex: 1, gap: 8 }}>
-              <input className="inp" placeholder={`${g.user.username} ko reply bhejo…`} value={reply} onChange={(e) => setReply(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} maxLength={500} />
+              <input className="inp" placeholder={`${g.user.username} Reply to`} value={reply} onChange={(e) => setReply(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} maxLength={500} />
               {reply.trim() ? (
-                <button className="act" aria-label="Bhejo" style={{ color: "#fff" }}>
+                <button className="act" aria-label="Send" style={{ color: "#fff" }}>
                   <Icon n="send" />
                 </button>
               ) : (
@@ -236,8 +236,8 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
         <Menu
           onClose={() => setOverlay(null)}
           items={[
-            { label: "Delete karo", red: true, run: del },
-            { label: "Highlight me daalo", run: () => (window.location.href = `/${app.me.username}?hl=1`) },
+            { label: "Delete", red: true, run: del },
+            { label: "Add to highlights", run: () => (window.location.href = `/${app.me.username}?hl=1`) },
           ]}
         />
       )}
