@@ -44,6 +44,12 @@ const P: Record<string, string> = {
   camera: '<path d="M3 8a2 2 0 012-2h2l2-2h6l2 2h2a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><circle cx="12" cy="13" r="4"/>',
   type: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/>',
+  alert: '<path d="M12 3l10 18H2z"/><path d="M12 9v5M12 18h.01"/>',
+  sparkles: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l1 2.5 2.5 1-2.5 1L19 22l-1-2.5-2.5-1 2.5-1z"/>',
+  tag: '<path d="M20 13l-7 7-10-10V3h7z"/><circle cx="7.5" cy="7.5" r="1"/>',
+  block: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  reply: '<path d="M9 17l-5-5 5-5M4 12h9a6 6 0 016 6v1"/>',
 };
 
 export function Icon({ n, size, fill, className, style }: { n: string; size?: number; fill?: boolean; className?: string; style?: CSSProperties }) {
