@@ -179,15 +179,31 @@ export default function ProfilePage() {
   return (
     <div style={{ maxWidth: 820, margin: "0 auto" }}>
       <div className="lite prof rise">
+        {isMe && (
+          <div className="profile-topbar">
+            <button className="ib lime" aria-label="Create post" onClick={() => app.openCreate("post")}>
+              <Icon n="plus" />
+            </button>
+            <div className="profile-handle">
+              <h1>{u.username}<VB show={u.verified} /></h1>
+              {u.isPrivate && <Icon n="lock" size={14} />}
+            </div>
+            <button className="ib" aria-label="Profile menu" onClick={() => setMenu(true)}>
+              <Icon n="menu" />
+            </button>
+          </div>
+        )}
         <div className="prof-h">
           <button onClick={openStory} aria-label="View story" disabled={!u.hasStory} style={{ cursor: u.hasStory ? "pointer" : "default" }}>
             <Avatar u={u} size={u.hasStory ? 118 : 108} ring={u.hasStory && data.canView ? (u.storyUnseen ? "new" : "seen") : undefined} />
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="row" style={{ flexWrap: "wrap", gap: 10 }}>
-              <h1 style={{ fontSize: 22 }}>{u.username}<VB show={u.verified} /></h1>
-              {u.isPrivate && <Icon n="lock" size={16} />}
-            </div>
+            {!isMe && (
+              <div className="row" style={{ flexWrap: "wrap", gap: 10 }}>
+                <h1 style={{ fontSize: 22 }}>{u.username}<VB show={u.verified} /></h1>
+                {u.isPrivate && <Icon n="lock" size={16} />}
+              </div>
+            )}
             <div className="stats">
               <div><b>{compact(u.postCount)}</b><span>posts</span></div>
               <button disabled={!data.canView} onClick={() => app.openUsers("Followers", `/users/${u.username}/followers`)}><b>{compact(u.followers)}</b><span>followers</span></button>
@@ -278,7 +294,15 @@ export default function ProfilePage() {
       {menu && (
         <Menu
           onClose={() => setMenu(false)}
-          items={[
+          items={isMe ? [
+            { label: "Create post", run: () => app.openCreate("post") },
+            { label: "Create story", run: () => app.openCreate("vibe") },
+            { label: "Saved posts", run: () => setTab("saved") },
+            { label: "Activity", run: () => router.push("/activity") },
+            { label: "Messages", run: () => router.push("/messages") },
+            { label: "Settings and privacy", run: () => router.push("/settings") },
+            { label: "Log out", red: true, run: async () => { await api("/auth/logout", { body: {} }); window.location.href = "/login"; } },
+          ] : [
             { label: "Copy profile link", run: copy },
             { label: "Report account", red: true, run: async () => { await api(`/users/${u.username}/report`, { body: { reason: "profile" } }).catch(() => {}); app.toast("Report submitted 🙏"); } },
             { label: u.blocked ? "Unblock" : "Block account", red: true, run: async () => {
