@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { api, GRADIENTS, timeAgo } from "@/lib/client";
 import type { StoryGroup } from "@/lib/types";
 import { useApp } from "./app";
@@ -11,7 +10,6 @@ const IMAGE_STORY_DURATION = 5000;
 
 export default function StoryViewer({ groups: initial, start, highlightId, storyId, onClose }: { groups: StoryGroup[]; start: number; highlightId?: number; storyId?: number; onClose: () => void }) {
   const app = useApp();
-  const router = useRouter();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const [groups, setGroups] = useState(initial);
