@@ -12,8 +12,8 @@ const isBig = (t: string) => t.length <= 8 && t.length > 0 && !/[A-Za-z0-9\u0900
 
 function preview(c: ChatDTO, me: number) {
   const mine = c.lastSender === me;
-  const b = c.kind === "image" ? "📷 Photo" : c.kind === "video" ? "🎥 Video" : c.kind === "post" ? "📎 Post share kiya" : c.kind === "story" ? "💌 Vibe pe reply" : c.body || "Naya chat — hello bolo 👋";
-  return (mine ? "Tum: " : "") + b;
+  const b = c.kind === "image" ? "📷 Photo" : c.kind === "video" ? "🎥 Video" : c.kind === "post" ? "📎 Post share kiya" : c.kind === "story" ? "💌 Replied to story" : c.body || "New chat — say hello 👋";
+  return (mine ? "You: " : "") + b;
 }
 
 function NewChat({ onPick, onClose }: { onPick: (id: number) => void; onClose: () => void }) {
@@ -35,7 +35,7 @@ function NewChat({ onPick, onClose }: { onPick: (id: number) => void; onClose: (
     }
   };
   return (
-    <Modal onClose={onClose} title="Naya message ✉️" width={440}>
+    <Modal onClose={onClose} title="New message ✉️" width={440}>
       <div style={{ padding: "10px 16px 0" }}>
         <input className="inp" autoFocus placeholder="Kisko message karna hai?" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
@@ -76,7 +76,7 @@ function Bubble({ m, mine, tight, onReact, onDelete }: { m: MessageDTO; mine: bo
           ))}
         {m.kind === "story" && (
           <div>
-            <small style={{ opacity: 0.7, display: "block", marginBottom: 4 }}>💌 Vibe pe reply</small>
+            <small style={{ opacity: 0.7, display: "block", marginBottom: 4 }}>💌 Replied to story</small>
             {m.mediaUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={m.mediaUrl} alt="" style={{ width: 64, height: 100, objectFit: "cover", borderRadius: 10, display: "block", marginBottom: 6 }} />
@@ -92,7 +92,7 @@ function Bubble({ m, mine, tight, onReact, onDelete }: { m: MessageDTO; mine: bo
           <button key={e} aria-label={`React ${e}`} onClick={() => onReact(e)}>{e}</button>
         ))}
         {mine && (
-          <button aria-label="Unsend karo" onClick={onDelete}>
+          <button aria-label="Unsend message" onClick={onDelete}>
             <Icon n="trash" size={13} />
           </button>
         )}
@@ -203,7 +203,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
         {!msgs ? (
           <Spinner />
         ) : msgs.length === 0 ? (
-          <Empty em="👋" title="Hello bolo!" sub={other ? `${other.name} ko pehla message bhejo` : ""} />
+          <Empty em="👋" title="Hello bolo!" sub={other ? `${other.name} Send the first message to` : ""} />
         ) : (
           msgs.map((m, i) => {
             const mine = m.senderId === me.id;
@@ -225,10 +225,10 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
           </div>
         )}
         <button type="button" className="ib" aria-label="Emoji" onClick={() => setEmoji((v) => !v)}><Icon n="smile" /></button>
-        <button type="button" className="ib" aria-label="Photo bhejo" onClick={() => file.current?.click()}><Icon n="image" /></button>
+        <button type="button" className="ib" aria-label="Send photo" onClick={() => file.current?.click()}><Icon n="image" /></button>
         <input ref={file} type="file" hidden accept="image/*,video/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f); e.target.value = ""; }} />
-        <input className="inp" placeholder="Message likho…" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setEmoji(false)} maxLength={2000} aria-label="Message" />
-        <button className="ib lime" aria-label={text.trim() ? "Bhejo" : "Dil bhejo"} disabled={sending && !!text.trim()}>
+        <input className="inp" placeholder="Write a message…" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setEmoji(false)} maxLength={2000} aria-label="Message" />
+        <button className="ib lime" aria-label={text.trim() ? "Send" : "Send a heart"} disabled={sending && !!text.trim()}>
           {text.trim() ? <Icon n="send" /> : "❤️"}
         </button>
       </form>
@@ -271,16 +271,16 @@ function MessagesInner() {
     <div className={"chat" + (active ? " open" : "")}>
       <aside className="cl lite rise">
         <div className="row" style={{ justifyContent: "space-between", padding: "4px 6px 10px" }}>
-          <h1 style={{ fontSize: 20 }}>Gupshup</h1>
-          <button className="ib lime" onClick={() => setNewChat(true)} aria-label="Naya message"><Icon n="edit" /></button>
+          <h1 style={{ fontSize: 20 }}>Pixora</h1>
+          <button className="ib lime" onClick={() => setNewChat(true)} aria-label="New message"><Icon n="edit" /></button>
         </div>
         <input className="inp" style={{ marginBottom: 8, padding: "9px 13px" }} placeholder="Chats me dhundo…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="cl-s">
           {!chats ? (
             <Spinner />
           ) : list.length === 0 ? (
-            <Empty em="💬" title="Koi chat nahi" sub="Naya message bhejo — dost wait kar rahe hain">
-              <button className="btn lime" style={{ marginTop: 12 }} onClick={() => setNewChat(true)}>Message bhejo</button>
+            <Empty em="💬" title="No conversations yet" sub="Start a conversation with someone.">
+              <button className="btn lime" style={{ marginTop: 12 }} onClick={() => setNewChat(true)}>Send a message</button>
             </Empty>
           ) : (
             list.map((c) => (
@@ -311,7 +311,7 @@ function MessagesInner() {
           <Thread key={active} chatId={active} onBack={() => setActive(null)} onChanged={loadChats} />
         ) : (
           <div style={{ flex: 1, display: "grid", placeItems: "center" }}>
-            <Empty em="💌" title="Apni chats yahan dikhengi" sub="Kisi dost ko pakdo aur gupshup shuru karo" />
+            <Empty em="💌" title="Apni chats yahawill appear here" sub="Kisi dost ko pakdo aur gupshup shuru karo" />
           </div>
         )}
       </section>
