@@ -92,14 +92,14 @@ export default function SettingsPage() {
           <div>
             <b>{me.name}<VB show={me.verified} /></b>
             <div className="row" style={{ marginTop: 8 }}>
-              <button className="btn sm lime" onClick={() => file.current?.click()}><Icon n="camera" size={13} style={{ verticalAlign: -2, marginRight: 5 }} />Photo badlo</button>
-              {me.avatarUrl && <button className="btn sm" onClick={async () => { apply(await api("/me", { method: "PATCH", body: { avatarUrl: null } })); toast("Photo hata di"); }}>Hatao</button>}
+              <button className="btn sm lime" onClick={() => file.current?.click()}><Icon n="camera" size={13} style={{ verticalAlign: -2, marginRight: 5 }} />Change photo</button>
+              {me.avatarUrl && <button className="btn sm" onClick={async () => { apply(await api("/me", { method: "PATCH", body: { avatarUrl: null } })); toast("Profile photo removed"); }}>Remove</button>}
             </div>
             <input ref={file} type="file" hidden accept="image/*" onChange={(e) => { const x = e.target.files?.[0]; if (x) photo(x); e.target.value = ""; }} />
           </div>
         </div>
         <div className="g" style={{ ["--c" as string]: "1fr 1fr", marginBottom: 0 }}>
-          <label className="f">Naam<input className="inp" value={f.name} maxLength={50} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+          <label className="f">Name<input className="inp" value={f.name} maxLength={50} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
           <label className="f">Username<input className="inp" value={f.username} maxLength={24} autoCapitalize="none" onChange={(e) => setF({ ...f, username: e.target.value })} /></label>
         </div>
         <label className="f">Bio<textarea className="inp" rows={3} maxLength={200} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} placeholder="Tell people about yourself…" /></label>
@@ -110,7 +110,7 @@ export default function SettingsPage() {
       <div className="lite card rise" style={{ ["--i" as string]: 2, marginBottom: 12 }}>
         <h2>Privacy</h2>
         <div className="opt"><div><b>Private account</b><p className="sub">Only approved followers can see your posts</p></div><Switch on={me.isPrivate} set={(v) => toggle("isPrivate", v)} label="Private account" /></div>
-        <div className="opt" style={{ borderTop: "1px solid var(--ln)" }}><div><b>Like count chhupao</b><p className="sub">Tumhare saare posts pe likes ka number nahi dikhega</p></div><Switch on={me.hideLikes} set={(v) => toggle("hideLikes", v)} label="Like count chhupao" /></div>
+        <div className="opt" style={{ borderTop: "1px solid var(--ln)" }}><div><b>Hide like counts</b><p className="sub">Like counts will be hidden on all your posts.</p></div><Switch on={me.hideLikes} set={(v) => toggle("hideLikes", v)} label="Like count chhupao" /></div>
       </div>
 
       <div className="lite card rise" style={{ ["--i" as string]: 3, marginBottom: 12 }}>
@@ -121,13 +121,13 @@ export default function SettingsPage() {
             <button key={k} className={"swatch" + (accent === k ? " on" : "")} style={{ ["--c" as string]: c }} aria-label={n} title={n} onClick={() => setAcc(k)} />
           ))}
         </div>
-        <div className="opt" style={{ borderTop: "1px solid var(--ln)", marginTop: 12 }}><div><b>Calm mode</b><p className="sub">Animations kam karo (battery aur aankhon ke liye)</p></div><Switch on={calm} set={setCalmMode} label="Calm mode" /></div>
+        <div className="opt" style={{ borderTop: "1px solid var(--ln)", marginTop: 12 }}><div><b>Calm mode</b><p className="sub">Reduce animations to save battery and minimize motion.</p></div><Switch on={calm} set={setCalmMode} label="Calm mode" /></div>
       </div>
 
       <div className="lite card rise" style={{ ["--i" as string]: 4, marginBottom: 12 }}>
-        <h2 style={{ marginBottom: 8 }}>Password badlo</h2>
+        <h2 style={{ marginBottom: 8 }}>Change password</h2>
         <div className="g" style={{ ["--c" as string]: "1fr 1fr", marginBottom: 0 }}>
-          <label className="f">Purana<input className="inp" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></label>
+          <label className="f">Current password<input className="inp" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></label>
           <label className="f">New password<input className="inp" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
         </div>
         <button className="btn" disabled={!pw.current || pw.next.length < 6} onClick={async () => { try { await api("/me/password", { body: pw }); setPw({ current: "", next: "" }); toast("Password updated 🔐"); } catch (e) { toast((e as Error).message); } }}>Update</button>
@@ -157,7 +157,7 @@ export default function SettingsPage() {
           <div className="mb">
             <p className="sub" style={{ marginBottom: 12 }}>All your posts, stories and messages will be permanently deleted. Enter your password to confirm.</p>
             <input className="inp" type="password" placeholder="Password" value={delPw} onChange={(e) => setDelPw(e.target.value)} autoFocus />
-            <button className="btn red" style={{ width: "100%", marginTop: 12, padding: 11 }} disabled={!delPw} onClick={async () => { try { await api("/me", { method: "DELETE", body: { password: delPw } }); window.location.href = "/login"; } catch (e) { toast((e as Error).message); } }}>Haan, delete kar do</button>
+            <button className="btn red" style={{ width: "100%", marginTop: 12, padding: 11 }} disabled={!delPw} onClick={async () => { try { await api("/me", { method: "DELETE", body: { password: delPw } }); window.location.href = "/login"; } catch (e) { toast((e as Error).message); } }}>Yes, delete my account</button>
           </div>
         </Modal>
       )}
