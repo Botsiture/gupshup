@@ -102,6 +102,8 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
   }, [s, g, gi]);
 
   const hasStorySubOverlay = overlay !== null || confirmDelete !== null;
+  const subOverlayRef = useRef(hasStorySubOverlay);
+  subOverlayRef.current = hasStorySubOverlay;
   useEffect(() => {
     if (!hasStorySubOverlay) return;
     const marker = "__pixoraStorySubOverlay";
@@ -128,6 +130,11 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
     window.history.pushState({ ...current, [marker]: true }, "", window.location.href);
     let popped = false;
     const onPop = () => {
+      if (subOverlayRef.current) {
+        setOverlay(null);
+        setConfirmDelete(null);
+        return;
+      }
       popped = true;
       onCloseRef.current();
     };
@@ -363,7 +370,11 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
             ...(highlightId
               ? [{ label: "Delete highlight", red: true, run: () => setConfirmDelete("highlight") }]
               : [
-                  { label: "Add to highlights", run: () => { onClose(); window.location.href = `/${encodeURIComponent(g.user.username)}?hl=1`; } },
+                  { label: "Add to highlights", run: () => {
+                    const url = `/${encodeURIComponent(g.user.username)}?hl=1`;
+                    window.history.replaceState({}, "", url);
+                    window.location.reload();
+                  } },
                   { label: "Delete story", red: true, run: del },
                 ]),
           ] : [
