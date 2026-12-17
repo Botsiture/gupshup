@@ -288,7 +288,7 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
         <button className={"act" + (p.liked ? " liked" : "")} aria-label="Like" aria-pressed={p.liked} onClick={() => like(!p.liked)}>
           <Icon n="heart" />
         </button>
-        <button className="act" aria-label="Comments" onClick={() => app.openPost(p.id)}>
+        <button className="act" aria-label="Comments" onClick={() => app.openPost(p.id, "comments")}>
           <Icon n="comment" />
         </button>
         <button className="act" aria-label="Share" onClick={() => app.share(p.id)}>
@@ -316,7 +316,7 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
           <span className="mu" style={{ cursor: "default", display: "block" }}>Comments are turned off for this post</span>
         ) : (
           p.commentCount + extra > 0 && (
-            <button className="mu" style={{ display: "block" }} onClick={() => app.openPost(p.id)}>
+            <button className="mu" style={{ display: "block" }} onClick={() => app.openPost(p.id, "comments")}>
               View all {p.commentCount + extra} comments
             </button>
           )
