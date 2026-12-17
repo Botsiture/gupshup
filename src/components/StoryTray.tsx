@@ -30,7 +30,7 @@ export default function StoryTray() {
     );
 
   return (
-    <div className="tray lite rise" style={{ padding: 14, borderRadius: 20, marginBottom: 14 }} aria-label="Vibes">
+    <div className="tray lite rise" style={{ padding: 14, borderRadius: 20, marginBottom: 14 }} aria-label="Stories">
       {groups.map((g, i) => {
         const has = g.stories.length > 0;
         return (
@@ -46,7 +46,7 @@ export default function StoryTray() {
                 <span
                   className="addb"
                   role="button"
-                  aria-label="Nayi vibe"
+                  aria-label="Add to story"
                   onClick={(e) => {
                     e.stopPropagation();
                     app.openCreate("vibe");
