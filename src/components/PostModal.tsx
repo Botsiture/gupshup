@@ -130,7 +130,7 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
           ) : p.commentsOff ? (
             <p className="sub" style={{ textAlign: "center", padding: 20 }}>Comments are turned off for this post</p>
           ) : tops.length === 0 ? (
-            <p className="sub" style={{ textAlign: "center", padding: "30px 0" }}>No comments yet — start the conversation 💬</p>
+            <p className="sub" style={{ textAlign: "center", padding: "30px 0" }}>No comments yet — start the conversation</p>
           ) : (
             tops.map((c) => {
               const ks = kids(c.id);
@@ -199,7 +199,7 @@ export function PostDetail({ id, onClose }: { id: number; onClose?: () => void }
   if (err)
     return (
       <div className="empty">
-        <span className="em">🔒</span>
+        <span className="em"><Icon n="lock" /></span>
         <b>Post not found</b>
         <p>{err}</p>
       </div>
