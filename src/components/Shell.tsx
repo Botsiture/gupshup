@@ -17,6 +17,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const pathname = usePathname();
   const [me, setMe] = useState<MeDTO>(initialMe);
   const [counts, setCounts] = useState<Counts>(initialCounts);
+  const [chatSearch, setChatSearch] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [toasts, setToasts] = useState<{ id: number; m: string }[]>([]);
   const [muted, setMuted] = useState(true);
@@ -49,6 +50,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     setPostId(null);
     setUsers(null);
     setSharing(null);
+    setChatSearch("");
   }, [pathname]);
 
   useEffect(() => {
@@ -90,6 +92,8 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       me,
       patchMe: (p) => setMe((m) => ({ ...m, ...p })),
       counts,
+      chatSearch,
+      setChatSearch,
       refreshCounts,
       toast,
       openPost: (id, mode = "comments") => { setPostMode(mode); setPostId(id); },
@@ -100,7 +104,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       muted,
       toggleMute: () => setMuted((m) => !m),
     }),
-    [me, counts, refreshCounts, toast, muted],
+    [me, counts, chatSearch, refreshCounts, toast, muted],
   );
 
   const derived =
@@ -201,15 +205,34 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         </aside>
         <main>
           {!hideTop && pathname !== "/" && (
-            <header className="top glass">
-              {pathname === "/explore" && <Search />}
-              <button className="ib lime" aria-label="Create post" onClick={() => setCreate({ tab: "post" })}>
-                <Icon n="plus" />
-              </button>
-              <Link href="/activity" className="ib" aria-label="Notifications" onClick={() => setPending("activity")}>
-                <Icon n="bell" />
-                {counts.notifications > 0 && <i className="badge">{counts.notifications > 9 ? "9+" : counts.notifications}</i>}
-              </Link>
+            <header className={"top glass" + (pathname === "/explore" || pathname === "/messages" ? " top-search-only" : "")}>
+              {pathname === "/explore" ? (
+                <Search />
+              ) : pathname === "/messages" ? (
+                <div className="search chat-search" role="search">
+                  <Icon n="search" />
+                  <input
+                    id="gs-chat-search"
+                    type="search"
+                    value={chatSearch}
+                    onChange={(e) => setChatSearch(e.target.value)}
+                    placeholder="Search chats…"
+                    aria-label="Search conversations"
+                    autoComplete="off"
+                  />
+                  {chatSearch && <button type="button" className="chat-search-clear" aria-label="Clear chat search" onClick={() => setChatSearch("")}><Icon n="x" size={15} /></button>}
+                </div>
+              ) : (
+                <>
+                  <button className="ib lime" aria-label="Create post" onClick={() => setCreate({ tab: "post" })}>
+                    <Icon n="plus" />
+                  </button>
+                  <Link href="/activity" className="ib" aria-label="Notifications" onClick={() => setPending("activity")}>
+                    <Icon n="bell" />
+                    {counts.notifications > 0 && <i className="badge">{counts.notifications > 9 ? "9+" : counts.notifications}</i>}
+                  </Link>
+                </>
+              )}
             </header>
           )}
           <section id="view" aria-live="polite">
