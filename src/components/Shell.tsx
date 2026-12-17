@@ -21,6 +21,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const [toasts, setToasts] = useState<{ id: number; m: string }[]>([]);
   const [muted, setMuted] = useState(true);
   const [postId, setPostId] = useState<number | null>(null);
+  const [postMode, setPostMode] = useState<"comments" | "post">("comments");
   const [create, setCreate] = useState<null | { tab: "post" | "vibe" | "clip" }>(null);
   const [stories, setStories] = useState<null | { groups: StoryGroup[]; start: number }>(null);
   const [users, setUsers] = useState<null | { title: string; url: string }>(null);
@@ -91,7 +92,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       counts,
       refreshCounts,
       toast,
-      openPost: setPostId,
+      openPost: (id, mode = "comments") => { setPostMode(mode); setPostId(id); },
       openCreate: (tab = "post") => setCreate({ tab }),
       openStories: (groups, start) => setStories({ groups, start }),
       openUsers: (title, url) => setUsers({ title, url }),
@@ -151,7 +152,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         <i />
         <i />
       </div>
-      <div className={"app" + (pathname === "/clips" ? " clips-mode no-top" : "") + (pathname === "/activity" ? " activity-mode no-top" : "") + (isProfileRoute ? " profile-mode no-top" : "")}>
+      <div className={"app" + (pathname === "/" ? " home-mode" : "") + (pathname === "/clips" ? " clips-mode no-top" : "") + (pathname === "/activity" ? " activity-mode no-top" : "") + (isProfileRoute ? " profile-mode no-top" : "")}>
         <aside className="side glass">
           <Link href="/" className="brand">
             <img className="logo-mark" src="/pixora-mark.svg" alt="" />
@@ -218,7 +219,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         </main>
       </div>
 
-      {postId !== null && <PostModal id={postId} onClose={() => setPostId(null)} />}
+      {postId !== null && <PostModal id={postId} mode={postMode} onClose={() => setPostId(null)} />}
       {create && <CreateModal tab={create.tab} onClose={() => setCreate(null)} />}
       {stories && <StoryViewer groups={stories.groups} start={stories.start} onClose={() => setStories(null)} />}
       {users && <UsersModal title={users.title} url={users.url} onClose={() => setUsers(null)} />}
