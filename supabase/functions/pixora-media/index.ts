@@ -90,19 +90,19 @@ async function canReadMedia(viewerId: number, file: string) {
   if (file.startsWith(`${viewerId}-`)) return true;
   const path = `/api/media/${file}`;
 
-  const [profileMedia, postMedia, stories, highlights, messages] = await Promise.all([
-    rows("users", {
-      select: "id",
-      or: `(avatar_url.eq.${path},banner_url.eq.${path})`,
-      limit: "10",
-    }),
+  const [avatars, banners, postMedia, stories, highlights, messages] = await Promise.all([
+    rows("users", { select: "id", avatar_url: `eq.${path}`, limit: "1" }),
+    rows("users", { select: "id", banner_url: `eq.${path}`, limit: "10" }),
     rows("post_media", { select: "post_id,posts!inner(user_id)", url: `eq.${path}` }),
     rows("stories", { select: "user_id", url: `eq.${path}`, expires_at: `gt.${new Date().toISOString()}` }),
     rows("highlights", { select: "user_id", cover_url: `eq.${path}` }),
     rows("messages", { select: "conversation_id,conversations!inner(user_a,user_b)", media_url: `eq.${path}` }),
   ]);
 
-  for (const item of profileMedia) {
+  // Profile avatars retain their previous visibility. Cover photos follow
+  // the account's privacy rules, just like posts and stories.
+  if (avatars.length) return true;
+  for (const item of banners) {
     if (await canViewOwner(viewerId, Number(item.id))) return true;
   }
 
