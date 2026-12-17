@@ -138,7 +138,7 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
           <button className={"act" + (p.saved ? " saved" : "")} aria-label="Save" onClick={save}>
             <Icon n="bookmark" />
           </button>
-          <button className="act" aria-label="Aur" onClick={openMenu}>
+          <button className="act" aria-label="More options" onClick={openMenu}>
             <Icon n="more" />
           </button>
         </div>
@@ -159,8 +159,8 @@ export default function ClipsPage() {
         <div style={{ height: "100%", display: "grid", placeItems: "center" }}><Spinner /></div>
       ) : items.length === 0 ? (
         <div style={{ height: "100%", display: "grid", placeItems: "center" }}>
-          <Empty em="🎬" title="Abhi koi clip nahi" sub="Pehli clip tum daal do!">
-            <button className="btn lime" style={{ marginTop: 14 }} onClick={() => app.openCreate("clip")}>Clip banao</button>
+          <Empty em="🎬" title="No clips yet" sub="Be the first to share a clip!">
+            <button className="btn lime" style={{ marginTop: 14 }} onClick={() => app.openCreate("clip")}>Create a clip</button>
           </Empty>
         </div>
       ) : (
