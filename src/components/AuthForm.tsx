@@ -28,7 +28,7 @@ export default function AuthForm() {
       <div className="auth">
         <div className="auth-c glass rise">
           <div className="auth-hero">
-            <img className="logo-mark auth-logo" src="/pixora-mark.svg" alt="Pixora logo" />
+            <div className="logo">P</div>
             <h1>Pixora</h1>
             <p className="sub">Your social world — photos, stories, clips and messages.</p>
           </div>
