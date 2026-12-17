@@ -35,7 +35,7 @@ export default function ExplorePage() {
         <h2 style={{ margin: "0 4px 8px" }}>Suggested accounts</h2>
         <SuggestionStrip />
       </div>
-      {loading ? <Spinner /> : items.length === 0 ? <Empty em="🔭" title="Nothing to explore yet" sub="Check back soon for new content." /> : <PostGrid items={items} mosaic />}
+      {loading ? <Spinner /> : items.length === 0 ? <Empty icon="search" title="Nothing to explore yet" sub="Check back soon for new content." /> : <PostGrid items={items} mosaic />}
       {hasMore && <div ref={sentinel}><Spinner /></div>}
     </div>
   );
