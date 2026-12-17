@@ -105,6 +105,10 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
                   ? "me"
                   : null;
   const active = pending ?? derived;
+  const isProfileRoute =
+    /^\\/[^/]+\\/?$/.test(pathname) &&
+    !["/explore", "/messages", "/activity", "/settings"].includes(pathname);
+  const hideTop = pathname === "/clips" || isProfileRoute;
 
   const NAV = [
     { k: "feed", href: "/", label: "Feed", icon: "home" },
@@ -181,16 +185,19 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
           </Link>
         </aside>
         <main>
-          <header className="top glass">
-            {pathname === "/explore" && <Search />}
-            <button className="ib lime" aria-label="New post" onClick={() => setCreate({ tab: "post" })}>
-              <Icon n="plus" />
-            </button>
-            <Link href="/activity" className="ib" aria-label="Activity" onClick={() => setPending("activity")}>
-              <Icon n="bell" />
-              {counts.notifications > 0 && <i className="badge">{counts.notifications > 9 ? "9+" : counts.notifications}</i>}
-            </Link>
-          </header>
+          {!hideTop && (
+            <header className={"top glass" + (pathname === "/" ? " home-top" : "")}>
+              {pathname === "/explore" && <Search />}
+              <button className="ib lime" aria-label="Create post" onClick={() => setCreate({ tab: "post" })}>
+                <Icon n="plus" />
+              </button>
+              {pathname === "/" && <Link href="/" className="top-wordmark" aria-label="Pixora home">Pixora</Link>}
+              <Link href="/activity" className="ib" aria-label="Notifications" onClick={() => setPending("activity")}>
+                <Icon n="bell" />
+                {counts.notifications > 0 && <i className="badge">{counts.notifications > 9 ? "9+" : counts.notifications}</i>}
+              </Link>
+            </header>
+          )}
           <section id="view" aria-live="polite">
             {children}
           </section>
