@@ -22,6 +22,7 @@ export const users = pgTable("users", {
   bio: text("bio").notNull().default(""),
   website: text("website").notNull().default(""),
   avatarUrl: text("avatar_url"),
+  bannerUrl: text("banner_url"),
   isPrivate: boolean("is_private").notNull().default(false),
   isVerified: boolean("is_verified").notNull().default(false),
   isDemo: boolean("is_demo").notNull().default(false),
