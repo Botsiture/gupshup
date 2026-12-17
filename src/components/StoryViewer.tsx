@@ -141,7 +141,7 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
     try {
       const c = await api<{ id: number }>("/chats", { body: { userId: g.user.id } });
       await api(`/chats/${c.id}/messages`, { body: { kind: "story", body: reply.trim(), mediaUrl: s.url || null } });
-      app.toast(`Reply sent to @${g.user.username} 💌`);
+      app.toast(`Reply sent to @${g.user.username}`);
       setReply("");
       (document.activeElement as HTMLElement | null)?.blur();
       setTyping(false);
