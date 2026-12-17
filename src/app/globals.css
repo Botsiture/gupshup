@@ -427,7 +427,8 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
   box-shadow:none!important;
 }
 .app.activity-mode main{gap:0}
-.app.activity-mode #view{padding:0 4px calc(100px + env(safe-area-inset-bottom))}
+.app.activity-mode #view{padding:0 4px}
+@media(max-width:760px){.app.activity-mode #view{padding-bottom:calc(100px + env(safe-area-inset-bottom))}}
 .app.activity-mode #view>div{
   max-width:none!important;
   min-height:100%;
