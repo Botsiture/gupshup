@@ -126,11 +126,36 @@ route("GET", "/posts/:id/likes", async (c) => {
   const v = c.me.id;
   const id = Number(c.params.id);
   if (!(await canViewPost(v, id))) throw new HttpError(404, "Post not found");
+
+  const search = String(c.query.get("q") || "").trim().slice(0, 60);
+  const needle = search.replace(/[\\%_]/g, "\\$&");
+  const cursorParts = String(c.query.get("cursor") || "").split("|");
+  const cursorAt = cursorParts.length === 2 ? new Date(cursorParts[0]) : null;
+  const cursorUserId = Number(cursorParts[1]);
+  const hasCursor = !!cursorAt && !Number.isNaN(cursorAt.getTime()) && Number.isSafeInteger(cursorUserId) && cursorUserId > 0;
+  const cursorWhere = hasCursor
+    ? sql`(l.created_at, l.user_id) < (${cursorAt}, ${cursorUserId})`
+    : sql`true`;
+  const searchWhere = search
+    ? sql`(u.username ILIKE ${"%" + needle + "%"} OR u.name ILIKE ${"%" + needle + "%"})`
+    : sql`true`;
+
   const items = await q(sql`
     select u.id, u.username, u.name, u.avatar_url as "avatarUrl", u.is_verified as verified, u.is_private as "isPrivate",
-      coalesce((select f.status from follows f where f.follower_id=${v} and f.following_id=u.id),'none') as rel, (u.id=${v}) as "isMe"
-    from likes l join users u on u.id=l.user_id where l.post_id=${id} order by l.created_at desc limit 200`);
-  return { items };
+      coalesce((select f.status from follows f where f.follower_id=${v} and f.following_id=u.id),'none') as rel,
+      (u.id=${v}) as "isMe", l.created_at as "likedAt"
+    from likes l join users u on u.id=l.user_id
+    where l.post_id=${id} and ${searchWhere} and ${cursorWhere}
+    order by l.created_at desc, l.user_id desc
+    limit 40
+  `);
+  const total = await q1<{ n: number }>(sql`
+    select count(*)::int as n from likes l join users u on u.id=l.user_id
+    where l.post_id=${id} and ${searchWhere}
+  `);
+  const last = items[items.length - 1];
+  const next = items.length === 40 && last ? `${last.likedAt}|${last.id}` : null;
+  return { items: items.map(({ likedAt: _likedAt, ...item }) => item), total: total?.n ?? 0, next };
 });
 
 /* ---------------- comments ---------------- */
