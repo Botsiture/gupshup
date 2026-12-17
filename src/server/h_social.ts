@@ -59,7 +59,7 @@ route("POST", "/stories", async (c) => {
   const url = String(c.body.url || "");
   if (type !== "text" && !url.startsWith("/api/media/")) throw new HttpError(400, "Photo ya video chahiye");
   const text = String(c.body.text || "").slice(0, 280);
-  if (type === "text" && !text.trim()) throw new HttpError(400, "Kuch likho to sahi");
+  if (type === "text" && !text.trim()) throw new HttpError(400, "Please enter a message");
   const [s] = await db
     .insert(stories)
     .values({ userId: c.me.id, url: type === "text" ? "" : url, type, text, bg: String(c.body.bg || "").slice(0, 200), expiresAt: new Date(Date.now() + 24 * 3600e3) })
@@ -102,7 +102,7 @@ route("POST", "/highlights", async (c) => {
   const title = String(c.body.title || "").trim().slice(0, 20) || "Highlights";
   if (!ids.length) throw new HttpError(400, "Kam se kam ek vibe chuno");
   const mine = await q<{ id: number; url: string }>(sql`select id, url from stories where user_id=${c.me.id} and id in (${sql.join(ids.map((i) => sql`${i}`), sql`,`)}) order by id`);
-  if (!mine.length) throw new HttpError(400, "Vibes mili nahi");
+  if (!mine.length) throw new HttpError(400, "Stories not found");
   const [h] = await db.insert(highlights).values({ userId: c.me.id, title, coverUrl: mine.find((m) => m.url)?.url ?? "" }).returning({ id: highlights.id });
   await db.insert(highlightStories).values(mine.map((m) => ({ highlightId: h.id, storyId: m.id })));
   return { id: h.id };
@@ -126,7 +126,7 @@ const typing: Map<number, number> = ((globalThis as any).__gsTyping ??= new Map(
 
 async function member(chatId: number, v: number) {
   const c = await q1(sql`select id, case when user_a=${v} then user_b else user_a end as other from conversations where id=${chatId} and (user_a=${v} or user_b=${v})`);
-  if (!c) throw new HttpError(404, "Chat nahi mili");
+  if (!c) throw new HttpError(404, "Conversation not found");
   return c as { id: number; other: number };
 }
 
@@ -150,9 +150,9 @@ route("POST", "/chats", async (c) => {
   const v = c.me.id;
   let other = Number(c.body.userId || 0);
   if (!other && c.body.username) other = (await q1(sql`select id from users where username=${String(c.body.username).toLowerCase()}`))?.id ?? 0;
-  if (!other || other === v) throw new HttpError(400, "Is user ko message nahi bhej sakte");
+  if (!other || other === v) throw new HttpError(400, "You can't message this user");
   if (await q1(sql`select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=${other}) or (b.blocker_id=${other} and b.blocked_id=${v})`))
-    throw new HttpError(403, "Message nahi bhej sakte");
+    throw new HttpError(403, "You can't send this message");
   const [a, b] = v < other ? [v, other] : [other, v];
   await db.execute(sql`insert into conversations (user_a, user_b) values (${a}, ${b}) on conflict do nothing`);
   const conv = await q1(sql`select id from conversations where user_a=${a} and user_b=${b}`);
@@ -188,15 +188,15 @@ route("POST", "/chats/:id/messages", async (c) => {
   const chatId = Number(c.params.id);
   const m = await member(chatId, v);
   if (await q1(sql`select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=${m.other}) or (b.blocker_id=${m.other} and b.blocked_id=${v})`))
-    throw new HttpError(403, "Message nahi bhej sakte");
+    throw new HttpError(403, "You can't send this message");
   const kind = ["text", "image", "video", "post", "story"].includes(c.body.kind) ? c.body.kind : "text";
   const body = String(c.body.body || "").trim().slice(0, 2000);
   const rawMedia = c.body.mediaUrl ? String(c.body.mediaUrl) : null;
   const mediaUrl = rawMedia && (rawMedia.startsWith("/api/media/") || rawMedia.startsWith("https://")) ? rawMedia : null;
   const postId = c.body.postId ? Number(c.body.postId) : null;
-  if (kind === "text" && !body) throw new HttpError(400, "Kuch likho");
+  if (kind === "text" && !body) throw new HttpError(400, "Please enter a message");
   if ((kind === "image" || kind === "video") && !mediaUrl?.startsWith("/api/media/")) throw new HttpError(400, "Media chahiye");
-  if (kind === "post" && (!postId || !(await canViewPost(v, postId)))) throw new HttpError(400, "Post share nahi ho sakta");
+  if (kind === "post" && (!postId || !(await canViewPost(v, postId)))) throw new HttpError(400, "This post can't be shared");
   const [row] = await db.insert(messages).values({ conversationId: chatId, senderId: v, kind, body, mediaUrl, postId }).returning();
   // demo accounts reply on their own so the chat feels alive
   const o = await q1(sql`select is_demo as d from users where id=${m.other}`);
@@ -222,7 +222,7 @@ route("DELETE", "/messages/:id", async (c) => {
 route("POST", "/messages/:id/react", async (c) => {
   const id = Number(c.params.id);
   const msg = await q1(sql`select m.id from messages m join conversations cv on cv.id=m.conversation_id where m.id=${id} and (cv.user_a=${c.me.id} or cv.user_b=${c.me.id})`);
-  if (!msg) throw new HttpError(404, "Message nahi mila");
+  if (!msg) throw new HttpError(404, "Message not found");
   if (!c.body.emoji) await db.delete(messageReactions).where(and(eq(messageReactions.messageId, id), eq(messageReactions.userId, c.me.id)));
   else
     await db.execute(sql`insert into message_reactions (message_id, user_id, emoji) values (${id}, ${c.me.id}, ${String(c.body.emoji).slice(0, 8)}) on conflict (message_id, user_id) do update set emoji=excluded.emoji`);
