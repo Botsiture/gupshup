@@ -7,7 +7,7 @@ import type { PostDTO, Rel, StoryGroup } from "@/lib/types";
 import { useApp } from "@/components/app";
 import { PostGrid } from "@/components/Grid";
 import { Liquid } from "@/components/Liquid";
-import { Avatar, ConfirmDialog, Empty, FollowBtn, Icon, Menu, Modal, Rich, Spinner, VB } from "@/components/ui";
+import { Avatar, ConfirmDialog, Empty, Icon, Menu, Modal, Rich, Spinner, VB } from "@/components/ui";
 
 type Profile = {
   id: number;
@@ -290,7 +290,7 @@ export default function ProfilePage() {
                   {followBusy ? "Please wait…" : u.rel === "pending" ? "Requested" : "Follow"}
                 </button>
               )}
-              {!u.blocked && <button className="btn" onClick={() => router.push(`/messages?u=${encodeURIComponent(u.username)}`)}><Icon n="message" size={14} /> Message</button>}
+              {!u.blocked && <button className="btn" onClick={() => router.push(`/messages?u=${encodeURIComponent(u.username)}`)}><Icon n="chat" size={14} /> Message</button>}
             </>
           )}
         </div>
@@ -319,8 +319,8 @@ export default function ProfilePage() {
 
       {data.canView ? (
         <>
-          <div style={{ display: "flex", justifyContent: "center", margin: "14px 0" }}>
-            <Liquid activeKey={tab} className="seg" label="Profile tabs">
+          <div className="profile-tabs-wrap">
+            <Liquid activeKey={tab} className="seg profile-tabs" label="Profile tabs">
               {tabs.map(([k, l, ic]) => (
                 <button key={k} data-k={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
                   <Icon n={ic} />
