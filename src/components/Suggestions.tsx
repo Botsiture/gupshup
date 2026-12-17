@@ -18,7 +18,7 @@ export function useSuggestions(limit = 6) {
 export function SuggestionList({ limit = 5 }: { limit?: number }) {
   const items = useSuggestions(limit);
   if (!items) return <div className="spin" />;
-  if (!items.length) return <p className="sub">Abhi koi suggestion nahi 🙌</p>;
+  if (!items.length) return <p className="sub">No suggestions right now 🙌</p>;
   return (
     <>
       {items.map((u) => (
