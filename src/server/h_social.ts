@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { conversations, highlightStories, highlights, messageReactions, messages, stories, storyViews } from "@/db/schema";
+import { conversations, highlightStories, highlights, messageReactions, messages, reports, stories, storyViews } from "@/db/schema";
 import { HttpError, canViewPost, notify, q, q1, userRow, visible } from "./q";
 import { route } from "./registry";
 
@@ -65,6 +65,24 @@ route("POST", "/stories", async (c) => {
     .values({ userId: c.me.id, url: type === "text" ? "" : url, type, text, bg: String(c.body.bg || "").slice(0, 200), expiresAt: new Date(Date.now() + 24 * 3600e3) })
     .returning({ id: stories.id });
   return { id: s.id };
+});
+
+route("POST", "/stories/:id/report", async (c) => {
+  const id = Number(c.params.id);
+  const story = await q1<{ id: number; userId: number }>(sql`
+    select id, user_id as "userId" from stories
+    where id=${id} and expires_at > now() and ${visible(c.me.id)}
+  `);
+  if (!story || story.userId === c.me.id) throw new HttpError(404, "Story not found.");
+  const existing = await q1(sql`select 1 from reports where reporter_id=${c.me.id} and target_type='story' and target_id=${id}`);
+  if (existing) return { ok: true };
+  await db.insert(reports).values({
+    reporterId: c.me.id,
+    targetType: "story",
+    targetId: id,
+    reason: String(c.body.reason || "story").slice(0, 200),
+  });
+  return { ok: true };
 });
 
 route("POST", "/stories/:id/view", async (c) => {
