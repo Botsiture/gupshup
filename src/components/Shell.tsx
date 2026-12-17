@@ -117,13 +117,13 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
 
   const checks = [
     [!!me.avatarUrl, "Profile photo lagao"],
-    [!!me.bio, "Bio likho"],
-    [me.postCount > 0, "Pehla post daalo"],
-    [me.following >= 3, "3 log follow karo"],
-    [!!me.website, "Website/link add karo"],
+    [!!me.bio, "Add a bio"],
+    [me.postCount > 0, "Share your first post"],
+    [me.following >= 3, "Follow 3 people"],
+    [!!me.website, "Add a website or link"],
   ] as const;
   const pct = Math.round((checks.filter((c) => c[0]).length / checks.length) * 100);
-  const hint = checks.find((c) => !c[0])?.[1] ?? "Sab set hai, mast! 🎉";
+  const hint = checks.find((c) => !c[0])?.[1] ?? "Your profile is complete! 🎉";
 
   return (
     <AppCtx.Provider value={app}>
@@ -160,7 +160,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
             ))}
           </Liquid>
           <button className="btn lime hide-m" onClick={() => setCreate({ tab: "post" })}>
-            ＋ Kuch naya daalo
+            ＋ Create something
           </button>
           <div className="plan glass">
             <b>Profile {pct}% ready</b>
@@ -182,7 +182,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         <main>
           <header className="top glass">
             <Search />
-            <button className="ib lime" aria-label="Naya post" onClick={() => setCreate({ tab: "post" })}>
+            <button className="ib lime" aria-label="New post" onClick={() => setCreate({ tab: "post" })}>
               <Icon n="plus" />
             </button>
             <Link href="/activity" className="ib" aria-label="Activity" onClick={() => setPending("activity")}>
