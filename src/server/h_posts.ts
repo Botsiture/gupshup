@@ -176,7 +176,7 @@ route("GET", "/posts/:id/comments", async (c) => {
 route("POST", "/posts/:id/comments", async (c) => {
   const id = Number(c.params.id);
   const body = String(c.body.body || "").trim().slice(0, 1000);
-  if (!body) throw new HttpError(400, "Please enter some text 🙂");
+  if (!body) throw new HttpError(400, "Please enter a comment.");
   if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post not found");
   const post = await q1(sql`select user_id as u, comments_off as off from posts where id=${id}`);
   if (post.off) throw new HttpError(403, "Comments are turned off for this post.");
