@@ -12,7 +12,7 @@ const isBig = (t: string) => t.length <= 8 && t.length > 0 && !/[A-Za-z0-9\u0900
 
 function preview(c: ChatDTO, me: number) {
   const mine = c.lastSender === me;
-  const b = c.kind === "image" ? "📷 Photo" : c.kind === "video" ? "🎥 Video" : c.kind === "post" ? "📎 Shared a post" : c.kind === "story" ? "💌 Replied to story" : c.body || "New chat — say hello 👋";
+  const b = c.kind === "image" ? "Photo" : c.kind === "video" ? "Video" : c.kind === "post" ? "Shared a post" : c.kind === "story" ? "Replied to story" : c.body || "New chat";
   return (mine ? "You: " : "") + b;
 }
 
