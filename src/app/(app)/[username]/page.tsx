@@ -43,7 +43,7 @@ function HighlightMaker({ onClose, onDone }: { onClose: () => void; onDone: () =
   const save = async () => {
     try {
       await api("/highlights", { body: { title, storyIds: sel } });
-      toast("Highlight created ⭐");
+      toast("Highlight created");
       onDone();
       onClose();
     } catch (e) {
@@ -51,7 +51,7 @@ function HighlightMaker({ onClose, onDone }: { onClose: () => void; onDone: () =
     }
   };
   return (
-    <Modal onClose={onClose} title="New highlight ⭐" width={520}>
+    <Modal onClose={onClose} title="New highlight" width={520}>
       <div className="mb">
         <p className="sub" style={{ marginBottom: 10 }}>Choose past stories to keep on your profile</p>
         {!items ? <Spinner /> : items.length === 0 ? <p className="sub" style={{ textAlign: "center", padding: 24 }}>No stories yet — share your first story!</p> : (
