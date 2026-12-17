@@ -54,8 +54,8 @@ route("POST", "/posts", async (c) => {
   const b = c.body;
   const kind = b.kind === "reel" ? "reel" : "post";
   const media: { url: string; type: string }[] = Array.isArray(b.media) ? b.media.slice(0, 10) : [];
-  if (!media.length || !media.every((m) => mediaOk(m.url))) throw new HttpError(400, "Kam se kam ek photo ya video chahiye");
-  if (kind === "reel" && media[0].type !== "video") throw new HttpError(400, "Clip ke liye video chahiye");
+  if (!media.length || !media.every((m) => mediaOk(m.url))) throw new HttpError(400, "Add at least one photo or video.");
+  if (kind === "reel" && media[0].type !== "video") throw new HttpError(400, "A video is required for a clip.");
   const caption = String(b.caption || "").slice(0, 2200);
   const [p] = await db
     .insert(posts)
@@ -154,7 +154,7 @@ route("POST", "/posts/:id/comments", async (c) => {
   if (!body) throw new HttpError(400, "Please enter some text 🙂");
   if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post not found");
   const post = await q1(sql`select user_id as u, comments_off as off from posts where id=${id}`);
-  if (post.off) throw new HttpError(403, "Is post pe comments band hain");
+  if (post.off) throw new HttpError(403, "Comments are turned off for this post.");
   let parentId: number | null = null;
   let parentUser: number | null = null;
   if (c.body.parentId) {
