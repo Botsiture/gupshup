@@ -368,3 +368,26 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
 .brand b{letter-spacing:.02em}
 
 .auth-logo{width:64px;height:64px;margin:0 auto 12px;display:block}
+
+/* ---------- Pixora mobile full-screen clips ---------- */
+@media(max-width:760px){
+  .app.clips-mode{padding-left:0;padding-right:0;gap:0}
+  .app.clips-mode main{gap:8px}
+  .app.clips-mode #view{padding:0 0 calc(96px + env(safe-area-inset-bottom));overflow:hidden}
+  .app.clips-mode .clips{width:100%;height:100%;overscroll-behavior:contain}
+  .app.clips-mode .clip{display:block;width:100%;height:100%;padding:0}
+  .app.clips-mode .cv{width:100%;max-width:none;height:100%;aspect-ratio:auto;border-radius:0;box-shadow:none}
+  .app.clips-mode .cv video{width:100%;height:100%;object-fit:cover}
+  .app.clips-mode .cv .info{left:16px;right:76px;bottom:22px}
+  .app.clips-mode .rail2{right:12px;bottom:22px;gap:13px}
+}
+.clips .rail2 .act,
+.clips .rail2 .act:hover,
+.clips .rail2 .act:focus-visible{
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+
