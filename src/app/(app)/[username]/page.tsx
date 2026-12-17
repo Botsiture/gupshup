@@ -16,7 +16,9 @@ type Profile = {
   bio: string;
   website: string;
   avatarUrl: string | null;
+  bannerUrl: string | null;
   isPrivate: boolean;
+  isCloseFriend: boolean;
   verified: boolean;
   postCount: number;
   followers: number;
@@ -90,9 +92,11 @@ export default function ProfilePage() {
   const [tab, setTab] = useState("posts");
   const [menu, setMenu] = useState(false);
   const [maker, setMaker] = useState(false);
-  const [confirmAction, setConfirmAction] = useState<"block" | "highlight" | null>(null);
-  const [targetHighlight, setTargetHighlight] = useState<HL | null>(null);
+  const [confirmAction, setConfirmAction] = useState<"block" | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+  const [followingMenu, setFollowingMenu] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [closeFriendBusy, setCloseFriendBusy] = useState(false);
 
   const load = useCallback(() => {
     api(`/users/${encodeURIComponent(un)}`)
@@ -121,34 +125,65 @@ export default function ProfilePage() {
   const openStory = async () => {
     if (!u || !u.hasStory) return;
     const d = await api<{ groups: StoryGroup[] }>(`/stories/user/${encodeURIComponent(u.username)}`).catch(() => null);
-    if (d?.groups.length) app.openStories(d.groups, 0);
+    if (d?.groups.length) app.openStories(d.groups, 0, h.id);
   };
   const openHL = async (h: HL) => {
     const d = await api<{ groups: StoryGroup[] }>(`/highlights/${h.id}`).catch(() => null);
     if (d?.groups.length) app.openStories(d.groups, 0);
   };
-  const delHL = (h: HL) => {
-    setTargetHighlight(h);
-    setConfirmAction("highlight");
-  };
   const runConfirmation = async () => {
     if (!confirmAction || confirmBusy) return;
     setConfirmBusy(true);
     try {
-      if (confirmAction === "highlight" && targetHighlight) {
-        await api(`/highlights/${targetHighlight.id}`, { method: "DELETE" });
-        app.toast("Highlight removed");
-      } else if (confirmAction === "block") {
-        await api(`/users/${u!.username}/block`, { body: { on: true } });
-        app.toast(`@${u!.username} blocked`);
-      }
+      await api(`/users/${u!.username}/block`, { body: { on: true } });
+      app.toast(`@${u!.username} blocked`);
       setConfirmAction(null);
-      setTargetHighlight(null);
       load();
     } catch (e) {
       app.toast((e as Error).message);
     } finally {
       setConfirmBusy(false);
+    }
+  };
+
+  const updateFollow = async (on: boolean) => {
+    if (!u || followBusy) return;
+    setFollowBusy(true);
+    try {
+      const d = await api<{ rel: Rel }>(`/users/${encodeURIComponent(u.username)}/follow`, { body: { on } });
+      setData((current) => current ? {
+        ...current,
+        canView: !current.user.isPrivate || current.isMe || d.rel === "accepted",
+        user: { ...current.user, rel: d.rel, isCloseFriend: d.rel === "accepted" ? current.user.isCloseFriend : false },
+      } : current);
+      if (d.rel === "pending") app.toast("Follow request sent");
+      if (!on) {
+        setFollowingMenu(false);
+        setTab("posts");
+      }
+    } catch (e) {
+      app.toast((e as Error).message);
+    } finally {
+      setFollowBusy(false);
+    }
+  };
+
+  const toggleCloseFriend = async () => {
+    if (!u || closeFriendBusy) return;
+    setCloseFriendBusy(true);
+    try {
+      const d = await api<{ isCloseFriend: boolean }>(`/users/${encodeURIComponent(u.username)}/close-friends`, {
+        body: { on: !u.isCloseFriend },
+      });
+      setData((current) => current ? {
+        ...current,
+        user: { ...current.user, isCloseFriend: d.isCloseFriend },
+      } : current);
+      app.toast(d.isCloseFriend ? "Added to Close Friends" : "Removed from Close Friends");
+    } catch (e) {
+      app.toast((e as Error).message);
+    } finally {
+      setCloseFriendBusy(false);
     }
   };
 
@@ -167,91 +202,117 @@ export default function ProfilePage() {
         <Empty icon="user" title="Account not found" sub={err} />
       </div>
     );
-  if (!u || !data) return <div style={{ maxWidth: 820, margin: "0 auto" }}><div className="lite prof"><div className="prof-h"><div className="skel" style={{ width: 110, height: 110, borderRadius: "50%" }} /><div style={{ flex: 1 }}><div className="skel" style={{ width: 180, height: 20 }} /><div className="skel" style={{ width: 260, height: 14, marginTop: 14 }} /><div className="skel" style={{ width: 220, height: 14, marginTop: 10 }} /></div></div></div></div>;
+  if (!u || !data) return (
+    <div className="profile-shell profile-loading">
+      <div className="profile-card lite">
+        <div className="profile-topbar"><div className="skel profile-load-icon" /><div className="skel profile-load-title" /><div className="skel profile-load-icon" /></div>
+        <div className="skel profile-load-cover" />
+        <div className="profile-load-identity"><div className="skel profile-load-avatar" /><div className="skel profile-load-name" /></div>
+        <div className="profile-load-stats">{[0,1,2].map((x)=><div key={x}><div className="skel profile-load-stat"/><div className="skel profile-load-line"/></div>)}</div>
+        <div className="skel profile-load-bio" />
+        <div className="profile-load-actions"><div className="skel"/><div className="skel"/></div>
+        <div className="profile-load-highlights">{[0,1,2].map((x)=><div key={x} className="skel"/>)}</div>
+      </div>
+      <div className="profile-load-tabs skel" />
+      <div className="profile-load-grid">{[0,1,2,3,4,5].map((x)=><div key={x} className="skel"/>)}</div>
+    </div>
+  );
 
-  const tabs = [
+  const tabs: [string, string, string][] = [
     ["posts", "Posts", "grid"],
     ["clips", "Clips", "clips"],
-    ...(isMe ? [["saved", "Saved", "bookmark"]] : []),
-    ["tagged", "Tagged", "at"],
+    ...(isMe ? [["saved", "Saved", "bookmark"], ["tagged", "Tagged", "at"]] : []),
   ];
 
   return (
-    <div style={{ maxWidth: 820, margin: "0 auto" }}>
-      <div className="lite prof rise">
-        {isMe && (
-          <div className="profile-topbar">
-            <button className="ib lime" aria-label="Create post" onClick={() => app.openCreate("post")}>
-              <Icon n="plus" />
-            </button>
-            <div className="profile-handle">
-              <h1>{u.username}<VB show={u.verified} /></h1>
-              {u.isPrivate && <Icon n="lock" size={14} />}
-            </div>
-            <button className="ib" aria-label="Profile menu" onClick={() => setMenu(true)}>
-              <Icon n="menu" />
-            </button>
+    <div className="profile-shell">
+      <div className="profile-card lite rise">
+        <div className="profile-topbar">
+          {isMe ? (
+            <button className="ib lime" aria-label="Create post" onClick={() => app.openCreate("post")}><Icon n="plus" /></button>
+          ) : (
+            <button className="ib" aria-label="Back" onClick={() => router.back()}><Icon n="back" /></button>
+          )}
+          <div className="profile-handle">
+            <h1>{u.username}<VB show={u.verified} /></h1>
+            {u.isPrivate && <Icon n="lock" size={13} />}
+          </div>
+          <button className="ib" aria-label="Profile menu" onClick={() => setMenu(true)}><Icon n="menu" /></button>
+        </div>
+
+        <div className="profile-cover" style={u.bannerUrl ? { backgroundImage: `linear-gradient(180deg,rgba(5,7,10,.02),rgba(5,7,10,.32)),url("${u.bannerUrl}")` } : undefined}>
+          {!u.bannerUrl && <div className="profile-cover-art" />}
+        </div>
+
+        <div className="profile-identity">
+          <button className="profile-avatar" onClick={openStory} aria-label="View story" disabled={!u.hasStory}>
+            <Avatar u={u} size={104} ring={u.hasStory && data.canView ? (u.storyUnseen ? "new" : "seen") : undefined} />
+          </button>
+          <div className="profile-name">
+            <h2>{u.name}<VB show={u.verified} /></h2>
+            <p>@{u.username}</p>
+            {u.followsMe && !isMe && <span className="chip">Follows you</span>}
+          </div>
+        </div>
+
+        <div className="profile-stats">
+          <div><b>{compact(u.postCount)}</b><span>Posts</span></div>
+          <button disabled={!data.canView} onClick={() => app.openUsers("Followers", `/users/${u.username}/followers`)}><b>{compact(u.followers)}</b><span>Followers</span></button>
+          <button disabled={!data.canView} onClick={() => app.openUsers("Following", `/users/${u.username}/following`)}><b>{compact(u.following)}</b><span>Following</span></button>
+        </div>
+
+        {(u.bio || u.website) && (
+          <div className="profile-bio">
+            {u.bio && <p className="bio"><Rich text={u.bio} /></p>}
+            {u.website && <a className="link" href={/^https?:/.test(u.website) ? u.website : "https://" + u.website} target="_blank" rel="noopener noreferrer"><Icon n="link" size={13} /> {u.website}</a>}
           </div>
         )}
-        <div className="prof-h">
-          <button onClick={openStory} aria-label="View story" disabled={!u.hasStory} style={{ cursor: u.hasStory ? "pointer" : "default" }}>
-            <Avatar u={u} size={u.hasStory ? 118 : 108} ring={u.hasStory && data.canView ? (u.storyUnseen ? "new" : "seen") : undefined} />
-          </button>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            {!isMe && (
-              <div className="row" style={{ flexWrap: "wrap", gap: 10 }}>
-                <h1 style={{ fontSize: 22 }}>{u.username}<VB show={u.verified} /></h1>
-                {u.isPrivate && <Icon n="lock" size={16} />}
-              </div>
-            )}
-            <div className="stats">
-              <div><b>{compact(u.postCount)}</b><span>posts</span></div>
-              <button disabled={!data.canView} onClick={() => app.openUsers("Followers", `/users/${u.username}/followers`)}><b>{compact(u.followers)}</b><span>followers</span></button>
-              <button disabled={!data.canView} onClick={() => app.openUsers("Following", `/users/${u.username}/following`)}><b>{compact(u.following)}</b><span>following</span></button>
-            </div>
-            <div className="row" style={{ flexWrap: "wrap" }}>
-              {isMe ? (
-                <>
-                  <button className="btn lime" onClick={() => router.push("/settings")}>Edit profile</button>
-                  <button className="btn" onClick={copy}>Share profile</button>
-                  <button className="btn" onClick={() => app.openCreate("vibe")}>＋ Vibe</button>
-                </>
+
+        <div className="profile-actions">
+          {isMe ? (
+            <>
+              <button className="btn lime" onClick={() => router.push("/settings")}>Edit profile</button>
+              <button className="btn" onClick={copy}>Share profile</button>
+            </>
+          ) : (
+            <>
+              {u.blocked ? (
+                <button className="btn red" disabled={followBusy} onClick={async () => {
+                  try { await api(`/users/${u.username}/block`, { body: { on: false } }); app.toast("Account unblocked"); load(); }
+                  catch (e) { app.toast((e as Error).message); }
+                }}>Unblock</button>
+              ) : u.rel === "accepted" ? (
+                <button className="btn profile-following" disabled={followBusy} onClick={() => setFollowingMenu(true)}>
+                  Following <Icon n="chevron-down" size={14} />
+                </button>
               ) : (
-                <>
-                  {!u.blocked && <FollowBtn big username={u.username} rel={u.rel} onChange={(r) => { setData({ ...data, canView: !u.isPrivate || r === "accepted", user: { ...u, rel: r } }); load(); }} />}
-                  {!u.blocked && <button className="btn" onClick={() => router.push(`/messages?u=${u.username}`)}>Message</button>}
-                  {u.blocked && <button className="btn red" onClick={async () => { await api(`/users/${u.username}/block`, { body: { on: false } }); app.toast("User unblocked"); load(); }}>Unblock</button>}
-                  <button className="btn" aria-label="Aur options" onClick={() => setMenu(true)}><Icon n="more" size={16} /></button>
-                </>
+                <button className="btn lime" disabled={followBusy} onClick={() => void updateFollow(u.rel !== "pending")}>
+                  {followBusy ? "Please wait…" : u.rel === "pending" ? "Requested" : "Follow"}
+                </button>
+              )}
+              {!u.blocked && <button className="btn" onClick={() => router.push(`/messages?u=${encodeURIComponent(u.username)}`)}><Icon n="message" size={14} /> Message</button>}
+            </>
+          )}
+        </div>
+
+        {data.canView && (data.highlights.length > 0 || isMe) && (
+          <div className="profile-highlights">
+            <div className="profile-highlights-track">
+              {data.highlights.map((h) => (
+                <button key={h.id} className="profile-highlight" onClick={() => openHL(h)} aria-label={h.title}>
+                  <span className="profile-highlight-cover" style={{ background: h.coverUrl ? `center/cover no-repeat url("${h.coverUrl}")` : h.bg || GRADIENTS[0] }}>
+                    <span className="profile-highlight-ring" />
+                  </span>
+                  <span className="profile-highlight-title">{h.title}</span>
+                </button>
+              ))}
+              {isMe && (
+                <button className="profile-highlight" onClick={() => setMaker(true)} aria-label="Create highlight">
+                  <span className="profile-highlight-cover profile-highlight-new"><Icon n="plus" size={25} /></span>
+                  <span className="profile-highlight-title">New</span>
+                </button>
               )}
             </div>
-          </div>
-        </div>
-        <div style={{ marginTop: 16 }}>
-          <b>{u.name}</b>
-          {u.followsMe && !isMe && <span className="chip" style={{ marginLeft: 8 }}>Follows you</span>}
-          {u.bio && <p className="bio"><Rich text={u.bio} /></p>}
-          {u.website && <a className="link" style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 4 }} href={/^https?:/.test(u.website) ? u.website : "https://" + u.website} target="_blank" rel="noopener noreferrer"><Icon n="link" size={13} /> {u.website}</a>}
-        </div>
-        {data.canView && (data.highlights.length > 0 || isMe) && (
-          <div className="hls">
-            {data.highlights.map((h) => (
-              <div key={h.id} className="sti" style={{ position: "relative" }}>
-                <button onClick={() => openHL(h)} aria-label={h.title}>
-                  <span className="avr" style={{ ["--s" as string]: "64px" }}>
-                    <span className="av" style={{ ["--s" as string]: "60px", background: h.coverUrl ? `center/cover url(${h.coverUrl})` : h.bg || GRADIENTS[0], border: "2.5px solid #0c1015", boxSizing: "content-box" }} />
-                  </span>
-                </button>
-                <span>{h.title}</span>
-                {isMe && <button className="xbtn" aria-label="Remove highlight" style={{ position: "absolute", top: -4, right: 2, width: 20, height: 20 }} onClick={() => delHL(h)}><Icon n="close" size={10} /></button>}
-              </div>
-            ))}
-            {isMe && (
-              <button className="sti" onClick={() => setMaker(true)} aria-label="New highlight">
-                <span className="avr"><span className="av" style={{ ["--s" as string]: "60px", background: "rgba(255,255,255,.07)", color: "var(--lime)", fontSize: 26, border: "2.5px solid #0c1015", boxSizing: "content-box" }}>＋</span></span>
-                <span>New</span>
-              </button>
-            )}
           </div>
         )}
       </div>
