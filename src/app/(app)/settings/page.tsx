@@ -28,6 +28,8 @@ export default function SettingsPage() {
   const [del, setDel] = useState(false);
   const [delPw, setDelPw] = useState("");
   const file = useRef<HTMLInputElement>(null);
+  const bannerFile = useRef<HTMLInputElement>(null);
+  const [bannerBusy, setBannerBusy] = useState(false);
 
   useEffect(() => {
     setAccent(document.documentElement.dataset.accent || "lime");
@@ -65,6 +67,30 @@ export default function SettingsPage() {
       toast((e as Error).message);
     }
   };
+  const banner = async (image: File) => {
+    setBannerBusy(true);
+    try {
+      const up = await uploadFile(await compressImage(image, 1800, 0.84));
+      apply(await api("/me", { method: "PATCH", body: { bannerUrl: up.url } }));
+      toast("Cover photo updated");
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBannerBusy(false);
+    }
+  };
+  const removeBanner = async () => {
+    setBannerBusy(true);
+    try {
+      apply(await api("/me", { method: "PATCH", body: { bannerUrl: null } }));
+      toast("Cover photo removed");
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBannerBusy(false);
+    }
+  };
+
   const setAcc = (k: string) => {
     setAccent(k);
     document.documentElement.dataset.accent = k;
@@ -86,6 +112,21 @@ export default function SettingsPage() {
       </div>
 
       <div className="lite card rise" style={{ ["--i" as string]: 1, marginBottom: 12 }}>
+        <h2 style={{ marginBottom: 10 }}>Cover photo</h2>
+        <div className="settings-cover-preview" style={me.bannerUrl ? { backgroundImage: `linear-gradient(180deg,transparent,rgba(0,0,0,.35)),url("${me.bannerUrl}")` } : undefined}>
+          {!me.bannerUrl && <span className="sub">Add a cover photo to personalise your profile</span>}
+        </div>
+        <div className="row" style={{ marginTop: 10, flexWrap: "wrap" }}>
+          <button className="btn lime" disabled={bannerBusy} onClick={() => bannerFile.current?.click()}>
+            <Icon n="image" size={14} style={{ verticalAlign: -2, marginRight: 6 }} />
+            {bannerBusy ? "Uploading…" : me.bannerUrl ? "Change cover" : "Add cover"}
+          </button>
+          {me.bannerUrl && <button className="btn" disabled={bannerBusy} onClick={() => void removeBanner()}>Remove</button>}
+        </div>
+        <input ref={bannerFile} type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif" onChange={(e) => { const x = e.target.files?.[0]; if (x) void banner(x); e.target.value = ""; }} />
+      </div>
+
+      <div className="lite card rise" style={{ ["--i" as string]: 2, marginBottom: 12 }}>
         <h2 style={{ marginBottom: 12 }}>Profile</h2>
         <div className="row" style={{ gap: 14, marginBottom: 16 }}>
           <Avatar u={me} size={72} />
