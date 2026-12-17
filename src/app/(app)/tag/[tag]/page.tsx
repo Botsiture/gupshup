@@ -18,7 +18,7 @@ export default function TagPage() {
           <p className="sub">{meta ? `${meta.count} posts` : "…"}</p>
         </div>
       </div>
-      {loading ? <Spinner /> : items.length === 0 ? <Empty em="🫥" title="No posts for this tag yet" sub="Be the first to share a post with this tag!" /> : <PostGrid items={items} mosaic />}
+      {loading ? <Spinner /> : items.length === 0 ? <Empty icon="tag" title="No posts for this tag yet" sub="Be the first to share a post with this tag!" /> : <PostGrid items={items} mosaic />}
       {hasMore && <div ref={sentinel}><Spinner /></div>}
     </div>
   );
