@@ -4,7 +4,7 @@ import { api, GRADIENTS, timeAgo } from "@/lib/client";
 import type { StoryGroup } from "@/lib/types";
 import { useApp } from "./app";
 import { UsersModal } from "./Sheets";
-import { Avatar, Icon, Menu } from "./ui";
+import { Avatar, ConfirmDialog, Icon, Menu } from "./ui";
 
 const DUR = 5200;
 
@@ -19,6 +19,8 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
   const [overlay, setOverlay] = useState<null | "viewers" | "menu">(null);
   const [typing, setTyping] = useState(false);
   const [reply, setReply] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const g = groups[gi];
   const s = g?.stories[si];
 
@@ -148,14 +150,27 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
     }
   };
 
-  const del = async () => {
-    if (!confirm("Ye vibe delete kar dein?")) return;
-    await api(`/stories/${s.id}`, { method: "DELETE" }).catch(() => {});
-    const rest = g.stories.filter((x) => x.id !== s.id);
-    if (!rest.length) return onClose();
-    setGroups((gs) => gs.map((x, i) => (i !== gi ? x : { ...x, stories: rest })));
-    setSi(Math.min(si, rest.length - 1));
-    app.toast("Story deleted");
+  const del = () => setConfirmDelete(true);
+
+  const confirmDel = async () => {
+    if (deleteBusy) return;
+    setDeleteBusy(true);
+    try {
+      await api(`/stories/${s.id}`, { method: "DELETE" });
+      const rest = g.stories.filter((x) => x.id !== s.id);
+      setConfirmDelete(false);
+      if (!rest.length) {
+        onClose();
+        return;
+      }
+      setGroups((gs) => gs.map((x, i) => (i !== gi ? x : { ...x, stories: rest })));
+      setSi(Math.min(si, rest.length - 1));
+      app.toast("Story deleted");
+    } catch (e) {
+      app.toast((e as Error).message);
+    } finally {
+      setDeleteBusy(false);
+    }
   };
 
   return (
@@ -163,8 +178,8 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
       <button className="xbtn sv-x" onClick={onClose} aria-label="Close">
         <Icon n="close" />
       </button>
-      <button className="sv-arrow l" onClick={prev} aria-label="Pichhli">‹</button>
-      <button className="sv-arrow r" onClick={next} aria-label="Agli">›</button>
+      <button className="sv-arrow l" onClick={prev} aria-label="Previous story">‹</button>
+      <button className="sv-arrow r" onClick={next} aria-label="Next story">›</button>
 
       <div className="sv-card" key={gi + "-" + g.user.id} style={s.type === "text" ? { background: s.bg || GRADIENTS[0] } : undefined}>
         {s.type === "image" && (
@@ -212,11 +227,11 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
           {g.isMe ? (
             <button className="btn" style={{ background: "rgba(0,0,0,.4)", color: "#fff" }} onClick={() => setOverlay("viewers")}>
               <Icon n="eye" size={15} style={{ verticalAlign: -3, marginRight: 6 }} />
-              {s.viewCount} ne dekha
+              {s.viewCount} views
             </button>
           ) : (
             <form onSubmit={sendReply} style={{ display: "flex", flex: 1, gap: 8 }}>
-              <input className="inp" placeholder={`${g.user.username} Reply to`} value={reply} onChange={(e) => setReply(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} maxLength={500} />
+              <input className="inp" placeholder={`Reply to ${g.user.username}…`} value={reply} onChange={(e) => setReply(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} maxLength={500} />
               {reply.trim() ? (
                 <button className="act" aria-label="Send" style={{ color: "#fff" }}>
                   <Icon n="send" />
@@ -231,7 +246,18 @@ export default function StoryViewer({ groups: initial, start, onClose }: { group
         </div>
       </div>
 
-      {overlay === "viewers" && <UsersModal title={`Dekhne walon me ${s.viewCount}`} url={`/stories/${s.id}/viewers`} onClose={() => setOverlay(null)} />}
+      {overlay === "viewers" && <UsersModal title={`Story viewers (${s.viewCount})`} url={`/stories/${s.id}/viewers`} onClose={() => setOverlay(null)} />}
+      {confirmDelete && (
+        <ConfirmDialog
+          title="Delete this story?"
+          message="This story will be permanently removed."
+          confirmLabel="Delete story"
+          danger
+          busy={deleteBusy}
+          onClose={() => !deleteBusy && setConfirmDelete(false)}
+          onConfirm={() => void confirmDel()}
+        />
+      )}
       {overlay === "menu" && (
         <Menu
           onClose={() => setOverlay(null)}
