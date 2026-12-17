@@ -45,7 +45,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
   const add = (list: FileList | File[]) => {
     const arr = [...list].filter((f) => f.type.startsWith("image/") || f.type.startsWith("video/"));
     if (!arr.length) return app.toast("Choose an image or video.");
-    if (arr.some((f) => f.size > 80 * 1024 * 1024)) return app.toast("Files must be 80 MB or smaller.");
+    if (arr.some((f) => f.size > 50 * 1024 * 1024)) return app.toast("Files must be 50 MB or smaller.");
     const mk = (f: File): F => {
       const url = URL.createObjectURL(f);
       urls.current.push(url);
