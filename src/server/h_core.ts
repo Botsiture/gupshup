@@ -178,6 +178,7 @@ route("POST", "/users/:username/follow", async (c) => {
   await db.execute(sql`delete from notifications where user_id=${t.id} and actor_id=${me} and type in ('follow','follow_request')`);
   if (c.body.on === false) {
     await db.delete(follows).where(and(eq(follows.followerId, me), eq(follows.followingId, t.id)));
+    await db.delete(closeFriends).where(and(eq(closeFriends.userId, me), eq(closeFriends.friendId, t.id)));
     return { rel: "none" };
   }
   if (await q1(sql`select 1 from blocks b where (b.blocker_id=${me} and b.blocked_id=${t.id}) or (b.blocker_id=${t.id} and b.blocked_id=${me})`))
@@ -224,6 +225,7 @@ route("POST", "/users/:username/block", async (c) => {
   } else {
     await db.execute(sql`insert into blocks (blocker_id, blocked_id) values (${c.me.id}, ${t.id}) on conflict do nothing`);
     await db.delete(follows).where(or(and(eq(follows.followerId, c.me.id), eq(follows.followingId, t.id)), and(eq(follows.followerId, t.id), eq(follows.followingId, c.me.id))));
+    await db.delete(closeFriends).where(or(and(eq(closeFriends.userId, c.me.id), eq(closeFriends.friendId, t.id)), and(eq(closeFriends.userId, t.id), eq(closeFriends.friendId, c.me.id))));
   }
   return { blocked: c.body.on !== false };
 });
