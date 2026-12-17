@@ -97,7 +97,10 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
   useEffect(() => {
     if (!s || !g || g.isMe || s.seen || seenSet.current.has(s.id)) return;
     seenSet.current.add(s.id);
-    api(`/stories/${s.id}/view`, { body: {} }).catch(() => {});
+    const viewUrl = highlightId
+      ? `/highlights/${highlightId}/stories/${s.id}/view`
+      : `/stories/${s.id}/view`;
+    api(viewUrl, { body: {} }).catch(() => {});
     setGroups((gs) => gs.map((x, i) => (i !== gi ? x : { ...x, stories: x.stories.map((y) => (y.id === s.id ? { ...y, seen: true } : y)), allSeen: x.stories.every((y) => y.id === s.id || y.seen) })));
   }, [s, g, gi]);
 
@@ -172,7 +175,10 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
   const like = async () => {
     const on = !s.liked;
     setGroups((gs) => gs.map((x, i) => (i !== gi ? x : { ...x, stories: x.stories.map((y) => (y.id === s.id ? { ...y, liked: on } : y)) })));
-    api(`/stories/${s.id}/like`, { body: { on } }).catch(() => {});
+    const likeUrl = highlightId
+      ? `/highlights/${highlightId}/stories/${s.id}/like`
+      : `/stories/${s.id}/like`;
+    api(likeUrl, { body: { on } }).catch((error) => app.toast((error as Error).message));
   };
 
   const sendReply = async (e: React.FormEvent) => {
@@ -192,6 +198,7 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
 
   const storyLink = () => {
     const url = new URL(`/${encodeURIComponent(g.user.username)}`, window.location.origin);
+    if (highlightId) url.searchParams.set("highlight", String(highlightId));
     url.searchParams.set("story", String(s.id));
     return url.toString();
   };
@@ -227,7 +234,10 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
 
   const reportStory = async () => {
     try {
-      await api(`/stories/${s.id}/report`, { body: { reason: "story" } });
+      const reportUrl = highlightId
+        ? `/highlights/${highlightId}/report`
+        : `/stories/${s.id}/report`;
+      await api(reportUrl, { body: { reason: "story" } });
       app.toast("Story reported");
     } catch (error) {
       app.toast((error as Error).message);
@@ -336,7 +346,7 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
         </div>
       </div>
 
-      {overlay === "viewers" && <UsersModal title={`Story viewers (${s.viewCount})`} url={`/stories/${s.id}/viewers`} onClose={() => setOverlay(null)} />}
+      {overlay === "viewers" && <UsersModal title={`Story viewers (${s.viewCount})`} url={highlightId ? `/highlights/${highlightId}/stories/${s.id}/viewers` : `/stories/${s.id}/viewers`} onClose={() => setOverlay(null)} />}
       {confirmDelete && (
         <ConfirmDialog
           title={confirmDelete === "highlight" ? "Delete this highlight?" : "Delete this story?"}
