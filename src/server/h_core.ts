@@ -77,8 +77,8 @@ route("PATCH", "/me", async (c) => {
   }
   if (typeof b.username === "string" && b.username.trim().toLowerCase() !== c.me.username) {
     const un = b.username.trim().toLowerCase();
-    if (!USERNAME.test(un)) throw new HttpError(400, "Username 3-24 chars ka ho: letters, numbers, _ ya .");
-    if (await q1(sql`select 1 from users where username=${un}`)) throw new HttpError(409, "Ye username pehle se kisi ka hai");
+    if (!USERNAME.test(un)) throw new HttpError(400, "Username must be 3–24 characters and may contain letters, numbers, underscores, or periods.");
+    if (await q1(sql`select 1 from users where username=${un}`)) throw new HttpError(409, "That username is already taken.");
     patch.username = un;
   }
   if (Object.keys(patch).length) await db.update(users).set(patch).where(eq(users.id, c.me.id));
@@ -86,15 +86,15 @@ route("PATCH", "/me", async (c) => {
 });
 
 route("POST", "/me/password", async (c) => {
-  if (!checkPw(String(c.body.current || ""), c.me.passwordHash)) throw new HttpError(400, "Purana password galat hai");
+  if (!checkPw(String(c.body.current || ""), c.me.passwordHash)) throw new HttpError(400, "Current password is incorrect.");
   const n = String(c.body.next || "");
-  if (n.length < 6) throw new HttpError(400, "Naya password kam se kam 6 characters ka ho");
+  if (n.length < 6) throw new HttpError(400, "New password must be at least 6 characters long.");
   await db.update(users).set({ passwordHash: hashPw(n) }).where(eq(users.id, c.me.id));
   return { ok: true };
 });
 
 route("DELETE", "/me", async (c) => {
-  if (!checkPw(String(c.body.password || ""), c.me.passwordHash)) throw new HttpError(400, "Password galat hai");
+  if (!checkPw(String(c.body.password || ""), c.me.passwordHash)) throw new HttpError(400, "Password is incorrect.");
   await db.delete(users).where(eq(users.id, c.me.id));
   await endSession();
   return { ok: true };
@@ -115,7 +115,7 @@ route("GET", "/users/:username", async (c) => {
       exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now() and not exists(select 1 from story_views sv where sv.story_id=s.id and sv.user_id=${v})) as "storyUnseen"
     from users u where u.username=${c.params.username.toLowerCase()}
       and not exists(select 1 from blocks b where b.blocker_id=u.id and b.blocked_id=${v})`);
-  if (!u) throw new HttpError(404, "Ye account mila nahi");
+  if (!u) throw new HttpError(404, "Account not found.");
   const canView = !u.blocked && (!u.isPrivate || u.id === v || u.rel === "accepted");
   const highlights = canView
     ? await q(sql`select h.id, h.title, h.cover_url as "coverUrl",
@@ -128,7 +128,7 @@ route("GET", "/users/:username", async (c) => {
 route("GET", "/users/:username/posts", async (c) => {
   const v = c.me.id;
   const u = await q1(sql`select id, username, is_private as "isPrivate", ${relOf(v, sql`u.id`)} as rel from users u where username=${c.params.username.toLowerCase()}`);
-  if (!u) throw new HttpError(404, "Ye account mila nahi");
+  if (!u) throw new HttpError(404, "Account not found.");
   if (u.isPrivate && u.id !== v && u.rel !== "accepted") return { items: [], next: null, locked: true };
   const kind = c.query.get("kind") || "all";
   const off = Number(c.query.get("cursor") || 0);
@@ -157,8 +157,8 @@ route("GET", "/saved", async (c) => {
 async function userList(c: { me: { id: number }; params: Record<string, string> }, dir: "followers" | "following") {
   const v = c.me.id;
   const t = await q1(sql`select id, is_private as "isPrivate", ${relOf(v, sql`u.id`)} as rel from users u where username=${c.params.username.toLowerCase()}`);
-  if (!t) throw new HttpError(404, "Ye account mila nahi");
-  if (t.isPrivate && t.id !== v && t.rel !== "accepted") throw new HttpError(403, "Ye account private hai");
+  if (!t) throw new HttpError(404, "Account not found.");
+  if (t.isPrivate && t.id !== v && t.rel !== "accepted") throw new HttpError(403, "This account is private.");
   const [a, b] = dir === "followers" ? [sql`f.following_id`, sql`f.follower_id`] : [sql`f.follower_id`, sql`f.following_id`];
   const items = await q(sql`select ${userRow(v)} from follows f join users u on u.id=${b} where ${a}=${t.id} and f.status='accepted' order by f.created_at desc limit 200`);
   return { items: items.map((x: any) => ({ ...x, isMe: x.id === v })) };
@@ -170,15 +170,15 @@ route("GET", "/users/:username/following", (c) => userList(c, "following"));
 route("POST", "/users/:username/follow", async (c) => {
   const me = c.me.id;
   const t = await q1(sql`select id, is_private as "isPrivate" from users where username=${c.params.username.toLowerCase()}`);
-  if (!t) throw new HttpError(404, "Ye account mila nahi");
-  if (t.id === me) throw new HttpError(400, "Khud ko follow nahi kar sakte 😅");
+  if (!t) throw new HttpError(404, "Account not found.");
+  if (t.id === me) throw new HttpError(400, "You can't follow your own account 😅");
   await db.execute(sql`delete from notifications where user_id=${t.id} and actor_id=${me} and type in ('follow','follow_request')`);
   if (c.body.on === false) {
     await db.delete(follows).where(and(eq(follows.followerId, me), eq(follows.followingId, t.id)));
     return { rel: "none" };
   }
   if (await q1(sql`select 1 from blocks b where (b.blocker_id=${me} and b.blocked_id=${t.id}) or (b.blocker_id=${t.id} and b.blocked_id=${me})`))
-    throw new HttpError(403, "Follow nahi ho sakta");
+    throw new HttpError(403, "This account can't be followed.");
   const status = t.isPrivate ? "pending" : "accepted";
   await db.execute(sql`insert into follows (follower_id, following_id, status) values (${me}, ${t.id}, ${status}) on conflict do nothing`);
   const rel = (await q1(sql`select status from follows where follower_id=${me} and following_id=${t.id}`))?.status ?? status;
@@ -201,7 +201,7 @@ route("POST", "/requests/:userId", async (c) => {
 
 route("POST", "/users/:username/block", async (c) => {
   const t = await q1(sql`select id from users where username=${c.params.username.toLowerCase()}`);
-  if (!t || t.id === c.me.id) throw new HttpError(400, "Ye nahi ho sakta");
+  if (!t || t.id === c.me.id) throw new HttpError(400, "This action isn't available.");
   if (c.body.on === false) {
     await db.delete(blocks).where(and(eq(blocks.blockerId, c.me.id), eq(blocks.blockedId, t.id)));
   } else {
@@ -213,7 +213,7 @@ route("POST", "/users/:username/block", async (c) => {
 
 route("POST", "/users/:username/report", async (c) => {
   const t = await q1(sql`select id from users where username=${c.params.username.toLowerCase()}`);
-  if (!t) throw new HttpError(404, "Ye account mila nahi");
+  if (!t) throw new HttpError(404, "Account not found.");
   await db.insert(reports).values({ reporterId: c.me.id, targetType: "user", targetId: t.id, reason: String(c.body.reason || "").slice(0, 200) });
   return { ok: true };
 });
