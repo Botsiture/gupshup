@@ -24,13 +24,30 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const [postId, setPostId] = useState<number | null>(null);
   const [postMode, setPostMode] = useState<"comments" | "post">("comments");
   const [create, setCreate] = useState<null | { tab: "post" | "vibe" | "clip" }>(null);
-  const [stories, setStories] = useState<null | { groups: StoryGroup[]; start: number; highlightId?: number }>(null);
+  const [stories, setStories] = useState<null | { groups: StoryGroup[]; start: number; highlightId?: number; storyId?: number }>(null);
   const [users, setUsers] = useState<null | { title: string; url: string }>(null);
   const [sharing, setSharing] = useState<number | null>(null);
   const tid = useRef(0);
 
   const refreshCounts = useCallback(() => {
     api<Counts>("/counts").then(setCounts).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const blockMediaMenu = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("img, video")) event.preventDefault();
+    };
+    const blockMediaDrag = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("img, video")) event.preventDefault();
+    };
+    document.addEventListener("contextmenu", blockMediaMenu);
+    document.addEventListener("dragstart", blockMediaDrag);
+    return () => {
+      document.removeEventListener("contextmenu", blockMediaMenu);
+      document.removeEventListener("dragstart", blockMediaDrag);
+    };
   }, []);
 
   useEffect(() => {
@@ -98,7 +115,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       toast,
       openPost: (id, mode = "comments") => { setPostMode(mode); setPostId(id); },
       openCreate: (tab = "post") => setCreate({ tab }),
-      openStories: (groups, start, highlightId) => setStories({ groups, start, highlightId }),
+      openStories: (groups, start, highlightId, storyId) => setStories({ groups, start, highlightId, storyId }),
       openUsers: (title, url) => setUsers({ title, url }),
       share: setSharing,
       muted,
@@ -255,7 +272,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
 
       {postId !== null && <PostModal id={postId} mode={postMode} onClose={() => setPostId(null)} />}
       {create && <CreateModal tab={create.tab} onClose={() => setCreate(null)} />}
-      {stories && <StoryViewer groups={stories.groups} start={stories.start} highlightId={stories.highlightId} onClose={() => setStories(null)} />}
+      {stories && <StoryViewer groups={stories.groups} start={stories.start} highlightId={stories.highlightId} storyId={stories.storyId} onClose={() => setStories(null)} />}
       {users && <UsersModal title={users.title} url={users.url} onClose={() => setUsers(null)} />}
       {sharing !== null && <ShareSheet postId={sharing} onClose={() => setSharing(null)} />}
       <div className="toasts" aria-live="polite">
