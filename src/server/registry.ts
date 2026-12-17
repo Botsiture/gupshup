@@ -36,7 +36,7 @@ export async function dispatch(req: Request): Promise<Response> {
       const mm = r.re.exec(path);
       if (!mm) continue;
       const me = await getViewer();
-      if (!me && !r.pub) throw new HttpError(401, "Pehle login karo");
+      if (!me && !r.pub) throw new HttpError(401, "Please log in first");
       let body: Record<string, any> = {};
       if (req.method !== "GET") {
         try {
@@ -55,6 +55,6 @@ export async function dispatch(req: Request): Promise<Response> {
   } catch (e) {
     if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
     console.error("[api]", e);
-    return Response.json({ error: "Kuch gadbad ho gayi, dobara try karo" }, { status: 500 });
+    return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 });
   }
 }
