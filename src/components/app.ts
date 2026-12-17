@@ -10,7 +10,7 @@ export type App = {
   toast: (m: string) => void;
   openPost: (id: number, mode?: "comments" | "post") => void;
   openCreate: (tab?: "post" | "vibe" | "clip") => void;
-  openStories: (groups: StoryGroup[], start: number) => void;
+  openStories: (groups: StoryGroup[], start: number, highlightId?: number) => void;
   openUsers: (title: string, url: string) => void;
   share: (postId: number) => void;
   muted: boolean;
