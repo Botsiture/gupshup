@@ -139,7 +139,7 @@ export default function Search() {
           ) : !res ? (
             <div className="spin" />
           ) : res.users.length + res.tags.length === 0 ? (
-            <p className="sub" style={{ padding: 16, textAlign: "center" }}>“{q}” No results found for 🤷</p>
+            <p className="sub" style={{ padding: 16, textAlign: "center" }}>“{q}” No results found</p>
           ) : (
             <>
               {res.users.length > 0 && <h3>People</h3>}
