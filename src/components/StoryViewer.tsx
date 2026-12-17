@@ -135,6 +135,9 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
         setConfirmDelete(null);
         return;
       }
+      // A nested menu/dialog was closed manually and its own history entry
+      // popped back to this story marker; keep the story itself open.
+      if (window.history.state?.__pixoraStoryViewer) return;
       popped = true;
       onCloseRef.current();
     };
