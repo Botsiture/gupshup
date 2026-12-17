@@ -53,8 +53,8 @@ export function PostMedia({ post, onLike, fill }: { post: PostDTO; onLike: () =>
           ))}
         </div>
       )}
-      {n > 1 && idx > 0 && <button className="nb l" aria-label="Pehle wala" onClick={(e) => { e.stopPropagation(); go(-1); }}>‹</button>}
-      {n > 1 && idx < n - 1 && <button className="nb r" aria-label="Agla" onClick={(e) => { e.stopPropagation(); go(1); }}>›</button>}
+      {n > 1 && idx > 0 && <button className="nb l" aria-label="Previous" onClick={(e) => { e.stopPropagation(); go(-1); }}>‹</button>}
+      {n > 1 && idx < n - 1 && <button className="nb r" aria-label="Next" onClick={(e) => { e.stopPropagation(); go(1); }}>›</button>}
       {burst > 0 && (
         <div className="burst" key={burst}>
           <Icon n="heart" fill />
@@ -73,7 +73,7 @@ function EditCaption({ p, onSaved, onClose }: { p: PostDTO; onSaved: (c: string)
   const [v, setV] = useState(p.caption);
   const { toast } = useApp();
   return (
-    <Modal onClose={onClose} title="Caption edit karo" width={460}>
+    <Modal onClose={onClose} title="Edit caption" width={460}>
       <div className="mb">
         <textarea className="inp" rows={5} value={v} maxLength={2200} onChange={(e) => setV(e.target.value)} autoFocus />
         <button
@@ -83,14 +83,14 @@ function EditCaption({ p, onSaved, onClose }: { p: PostDTO; onSaved: (c: string)
             try {
               await api(`/posts/${p.id}`, { method: "PATCH", body: { caption: v } });
               onSaved(v);
-              toast("Caption update ho gaya ✅");
+              toast("Caption updated ✅");
               onClose();
             } catch (e) {
               toast((e as Error).message);
             }
           }}
         >
-          Save karo
+          Save
         </button>
       </div>
     </Modal>
@@ -140,7 +140,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${location.origin}/p/${p.id}`);
-      app.toast("Link copy ho gaya 🔗");
+      app.toast("Link copied 🔗");
     } catch {
       app.toast("Copy nahi hua");
     }
@@ -148,18 +148,18 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
 
   const items = mine
     ? [
-        { label: "Caption edit karo", run: () => setEdit(true) },
-        { label: p.hideLikes ? "Like count dikhao" : "Like count chhupao", run: () => patch({ hideLikes: !p.hideLikes }, p.hideLikes ? "Likes ab dikhenge" : "Likes chhup gaye 🙈") },
-        { label: p.commentsOff ? "Comments chalu karo" : "Comments band karo", run: () => patch({ commentsOff: !p.commentsOff }, p.commentsOff ? "Comments chalu" : "Comments band") },
+        { label: "Edit caption", run: () => setEdit(true) },
+        { label: p.hideLikes ? "Like count dikhao" : "Like count chhupao", run: () => patch({ hideLikes: !p.hideLikes }, p.hideLikes ? "Like counts are now visiblee" : "Likes chhup gaye 🙈") },
+        { label: p.commentsOff ? "Turn comments on" : "Turn comments off", run: () => patch({ commentsOff: !p.commentsOff }, p.commentsOff ? "Comments chalu" : "Comments band") },
         { label: "Link copy karo", run: copy },
         {
-          label: "Delete karo",
+          label: "Delete",
           red: true,
           run: async () => {
             if (!confirm("Pakka delete karna hai? Ye wapas nahi aayega.")) return;
             try {
               await api(`/posts/${p.id}`, { method: "DELETE" });
-              app.toast("Post delete ho gaya 🗑️");
+              app.toast("Post deleted 🗑️");
               window.dispatchEvent(new Event("gs:posted"));
               onDeleted?.();
             } catch (e) {
@@ -170,7 +170,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
       ]
     : [
         {
-          label: "Report karo",
+          label: "Report",
           red: true,
           run: async () => {
             await api(`/users/${p.username}/report`, { body: { reason: "post:" + p.id } }).catch(() => {});
@@ -178,7 +178,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
           },
         },
         {
-          label: p.rel === "accepted" ? "Unfollow karo" : "Follow karo",
+          label: p.rel === "accepted" ? "Unfollow" : "Follow",
           run: async () => {
             const on = p.rel !== "accepted";
             const d = await api<{ rel: PostDTO["rel"] }>(`/users/${p.username}/follow`, { body: { on } }).catch(() => null);
@@ -187,12 +187,12 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
         },
         { label: "Link copy karo", run: copy },
         {
-          label: "Block karo",
+          label: "Block",
           red: true,
           run: async () => {
             if (!confirm(`@${p.username} ko block karna hai?`)) return;
             await api(`/users/${p.username}/block`, { body: { on: true } }).catch(() => {});
-            app.toast("Block ho gaya");
+            app.toast("Blocked");
             onDeleted?.();
           },
         },
@@ -210,7 +210,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
 export function LikesLine({ p, mine }: { p: PostDTO; mine: boolean }) {
   const { openUsers } = useApp();
   if (p.hideLikes && !mine) return <span style={{ fontWeight: 600 }}>Likes chhupe hain 🙈</span>;
-  if (p.likeCount === 0) return <span className="sub">Pehla like tumhara ho sakta hai ❤️</span>;
+  if (p.likeCount === 0) return <span className="sub">Be the first to like this ❤️</span>;
   return (
     <button style={{ fontWeight: 700 }} onClick={() => openUsers("Kisne like kiya", `/posts/${p.id}/likes`)}>
       {compact(p.likeCount)} {p.likeCount === 1 ? "like" : "likes"}
@@ -313,7 +313,7 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
       {!p.commentsOff && (
         <form className="cmtbox" onSubmit={send}>
           <Avatar u={app.me} size={28} />
-          <input className="inp" placeholder="Kuch bolo…" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} aria-label="Comment likho" />
+          <input className="inp" placeholder="Write a comment…" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} aria-label="Write a comment" />
           {text.trim() && <button className="link" disabled={busy}>Post</button>}
         </form>
       )}
