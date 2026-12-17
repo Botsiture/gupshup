@@ -132,14 +132,14 @@ export default function Search() {
                   )}
                 </>
               )}
-              <h3>Trending abhi</h3>
+              <h3>Trending now</h3>
               {trend.length === 0 && <p className="sub" style={{ padding: "6px 10px 10px" }}>Loading…</p>}
               {trend.slice(0, 6).map((t) => tagRow(t.tag, t.n))}
             </>
           ) : !res ? (
             <div className="spin" />
           ) : res.users.length + res.tags.length === 0 ? (
-            <p className="sub" style={{ padding: 16, textAlign: "center" }}>“{q}” ke liye kuch nahi mila 🤷</p>
+            <p className="sub" style={{ padding: 16, textAlign: "center" }}>“{q}” No results found for 🤷</p>
           ) : (
             <>
               {res.users.length > 0 && <h3>Log</h3>}
