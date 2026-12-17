@@ -208,9 +208,9 @@ export function PostDetail({ id, onClose }: { id: number; onClose?: () => void }
   return <Detail post={post} onClose={onClose} />;
 }
 
-export default function PostModal({ id, onClose }: { id: number; onClose: () => void }) {
+export default function PostModal({ id, mode = "comments", onClose }: { id: number; mode?: "comments" | "post"; onClose: () => void }) {
   return (
-    <Modal onClose={onClose} width={1040}>
+    <Modal onClose={onClose} width={1040} className={mode === "comments" ? "comments-mode" : "post-mode"}>
       <PostDetail id={id} onClose={onClose} />
     </Modal>
   );
