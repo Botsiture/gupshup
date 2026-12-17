@@ -159,7 +159,7 @@ export default function ClipsPage() {
         <div style={{ height: "100%", display: "grid", placeItems: "center" }}><Spinner /></div>
       ) : items.length === 0 ? (
         <div style={{ height: "100%", display: "grid", placeItems: "center" }}>
-          <Empty em="🎬" title="No clips yet" sub="Be the first to share a clip!">
+          <Empty icon="play" title="No clips yet" sub="Be the first to share a clip!">
             <button className="btn lime" style={{ marginTop: 14 }} onClick={() => app.openCreate("clip")}>Create a clip</button>
           </Empty>
         </div>
