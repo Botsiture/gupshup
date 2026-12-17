@@ -418,13 +418,36 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
   .app.profile-mode #view{padding-top:0}
 }
 
-/* ---------- Transparent Pixora header and full-screen activity ---------- */
+/* ---------- Pixora floating glass header and full-screen activity ---------- */
+.app.home-mode main{gap:0}
 .top.home-top{
-  background:transparent!important;
-  -webkit-backdrop-filter:none!important;
-  backdrop-filter:none!important;
-  border-color:transparent!important;
-  box-shadow:none!important;
+  justify-content:space-between;
+  min-height:68px;
+  padding:8px 14px;
+  border-radius:32px;
+  background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.045)),rgba(20,16,29,.66)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(180%)!important;
+  backdrop-filter:blur(24px) saturate(180%)!important;
+  border:1px solid rgba(255,255,255,.15)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 10px 28px rgba(0,0,0,.22)!important;
+}
+.top.home-top .ib{width:42px;height:42px;border-radius:14px}
+.top-wordmark{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-family:Georgia,"Times New Roman",serif;font-size:25px;font-weight:700;
+  font-style:italic;letter-spacing:.075em;line-height:1;
+  background:linear-gradient(110deg,#fff 5%,#ff9ce5 52%,#c6f432 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:0 0 24px rgba(255,107,187,.16);white-space:nowrap;
+}
+@media(max-width:760px){
+  .app.home-mode main{gap:0}
+  .app.home-mode .top.home-top{
+    position:fixed;top:8px;left:10px;right:10px;z-index:60;
+    width:auto;margin:0;
+  }
+  .app.home-mode #view{padding-top:0}
+  .top-wordmark{font-size:24px;letter-spacing:.06em}
 }
 .app.activity-mode main{gap:0}
 .app.activity-mode #view{padding:0 4px}
@@ -437,46 +460,67 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
 }
 .app.activity-mode #view>div>.lite.card{flex:1}
 
-/* ---------- Stable mobile comments sheet for clips and posts ---------- */
+/* ---------- Instagram-style post detail and comments sheet ---------- */
 @media(max-width:900px){
-  .ov:has(.pd){padding:0;align-items:stretch}
-  .ov:has(.pd) .mod{
+  .ov.comments-mode{padding:0;align-items:end;background:rgba(3,5,8,.42)}
+  .ov.comments-mode .mod{
     width:100%!important;
-    height:100dvh;
-    max-height:100dvh;
-    border-radius:0;
-    border:0;
+    height:min(74dvh,720px);
+    max-height:88dvh;
+    border-radius:28px 28px 0 0;
+    border:1px solid rgba(255,255,255,.12);
     overflow:hidden;
+    animation:sheet .38s cubic-bezier(.2,.8,.2,1) both;
   }
-  .pd{
-    display:flex;
-    flex-direction:column;
-    height:100%;
-    max-height:none;
-    min-height:0;
-    overflow:hidden;
+  .ov.comments-mode .pd{
+    display:flex;flex-direction:column;
+    height:100%;max-height:none;min-height:0;overflow:hidden;
   }
-  .pd>.pm{display:none}
-  .pd-r{
-    flex:1;
-    min-height:0;
-    border:0;
-    overflow:hidden;
+  .ov.comments-mode .pd>.pm{display:none!important}
+  .ov.comments-mode .pd-r{
+    flex:1;min-height:0;border:0;overflow:hidden;
   }
-  .pd-r>.ph{flex:none}
-  .pd-c{
-    flex:1;
-    min-height:0;
-    max-height:none;
-    overflow-y:auto;
-    overscroll-behavior:contain;
-    -webkit-overflow-scrolling:touch;
+  .ov.comments-mode .pd-r>.ph{
+    flex:none;position:relative;padding-top:22px;
   }
-  .pd-f{
-    flex:none;
-    padding-bottom:calc(10px + env(safe-area-inset-bottom));
-    background:rgba(10,13,19,.96);
+  .ov.comments-mode .pd-r>.ph:before{
+    content:"";position:absolute;top:8px;left:50%;transform:translateX(-50%);
+    width:38px;height:4px;border-radius:9px;background:rgba(255,255,255,.38);
+  }
+  .ov.comments-mode .pd-c{
+    flex:1;min-height:0;max-height:none;overflow-y:auto;
+    overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  }
+  .ov.comments-mode .pd-f{
+    flex:none;padding-bottom:calc(10px + env(safe-area-inset-bottom));
+    background:rgba(10,13,19,.97);
+  }
+
+  .ov.post-mode{padding:0;align-items:stretch;background:rgba(3,5,8,.94)}
+  .ov.post-mode .mod{
+    width:100%!important;height:100dvh;max-height:100dvh;
+    border-radius:0;border:0;overflow:hidden;animation:fade .2s both;
+  }
+  .ov.post-mode .pd{
+    display:flex;flex-direction:column;
+    width:100%;height:100%;max-height:none;min-height:0;overflow:hidden;
+  }
+  .ov.post-mode .pd>.pm{
+    display:block!important;flex:none;width:100%;
+    height:42dvh!important;max-height:420px;aspect-ratio:auto;
+    background:#05070b;
+  }
+  .ov.post-mode .pd-r{
+    flex:1;min-height:0;border:0;overflow:hidden;
+  }
+  .ov.post-mode .pd-r>.ph{flex:none}
+  .ov.post-mode .pd-c{
+    flex:1;min-height:0;max-height:none;overflow-y:auto;
+    overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  }
+  .ov.post-mode .pd-f{
+    flex:none;padding-bottom:calc(10px + env(safe-area-inset-bottom));
+    background:rgba(10,13,19,.97);
   }
 }
 .empty .em svg{width:42px;height:42px;fill:none;stroke:var(--lime);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-
