@@ -83,7 +83,7 @@ function EditCaption({ p, onSaved, onClose }: { p: PostDTO; onSaved: (c: string)
             try {
               await api(`/posts/${p.id}`, { method: "PATCH", body: { caption: v } });
               onSaved(v);
-              toast("Caption updated ✅");
+              toast("Caption updated");
               onClose();
             } catch (e) {
               toast((e as Error).message);
@@ -122,7 +122,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
   const save = async () => {
     const on = !p.saved;
     setP((x) => ({ ...x, saved: on }));
-    app.toast(on ? "Added to saved posts 📌" : "Removed from saved posts");
+    app.toast(on ? "Added to saved posts" : "Removed from saved posts");
     try {
       await api(`/posts/${p.id}/save`, { body: { on } });
     } catch (e) {
@@ -145,7 +145,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
     try {
       if (confirmAction === "delete") {
         await api(`/posts/${p.id}`, { method: "DELETE" });
-        app.toast("Post deleted 🗑️");
+        app.toast("Post deleted");
         window.dispatchEvent(new Event("gs:posted"));
         onDeleted?.();
       } else {
@@ -164,7 +164,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${location.origin}/p/${p.id}`);
-      app.toast("Link copied 🔗");
+      app.toast("Link copied");
     } catch {
       app.toast("Couldn't copy the link");
     }
@@ -173,7 +173,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
   const items = mine
     ? [
         { label: "Edit caption", run: () => setEdit(true) },
-        { label: p.hideLikes ? "Show like count" : "Hide like count", run: () => patch({ hideLikes: !p.hideLikes }, p.hideLikes ? "Like counts are now visible" : "Like counts are now hidden 🙈") },
+        { label: p.hideLikes ? "Show like count" : "Hide like count", run: () => patch({ hideLikes: !p.hideLikes }, p.hideLikes ? "Like counts are now visible" : "Like counts are now hidden") },
         { label: p.commentsOff ? "Turn comments on" : "Turn comments off", run: () => patch({ commentsOff: !p.commentsOff }, p.commentsOff ? "Comments are now on" : "Comments are now off") },
         { label: "Copy link", run: copy },
         { label: "Delete", red: true, run: () => setConfirmAction("delete") },
@@ -184,7 +184,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
           red: true,
           run: async () => {
             await api(`/users/${p.username}/report`, { body: { reason: "post:" + p.id } }).catch(() => {});
-            app.toast("Report submitted. We'll review it 🙏");
+            app.toast("Report submitted. We'll review it");
           },
         },
         {
@@ -221,8 +221,8 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
 
 export function LikesLine({ p, mine }: { p: PostDTO; mine: boolean }) {
   const { openUsers } = useApp();
-  if (p.hideLikes && !mine) return <span style={{ fontWeight: 600 }}>Likes are hidden 🙈</span>;
-  if (p.likeCount === 0) return <span className="sub">Be the first to like this ❤️</span>;
+  if (p.hideLikes && !mine) return <span style={{ fontWeight: 600 }}>Likes are hidden</span>;
+  if (p.likeCount === 0) return <span className="sub">Be the first to like this</span>;
   return (
     <button style={{ fontWeight: 700 }} onClick={() => openUsers("People who liked this", `/posts/${p.id}/likes`)}>
       {compact(p.likeCount)} {p.likeCount === 1 ? "like" : "likes"}
@@ -246,7 +246,7 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
       await api(`/posts/${p.id}/comments`, { body: { body: text.trim() } });
       setText("");
       setExtra((x) => x + 1);
-      app.toast("Comment daal diya 💬");
+      app.toast("Comment posted");
     } catch (x) {
       app.toast((x as Error).message);
     }
@@ -273,7 +273,7 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
           </small>
         </div>
         {!mine && p.rel === "none" && (
-          <button className="link" onClick={async () => { const d = await api<{ rel: PostDTO["rel"] }>(`/users/${p.username}/follow`, { body: { on: true } }).catch(() => null); if (d) app.toast(d.rel === "pending" ? "Follow request sent ✋" : `You are now following @${p.username} ✅`); }}>
+          <button className="link" onClick={async () => { const d = await api<{ rel: PostDTO["rel"] }>(`/users/${p.username}/follow`, { body: { on: true } }).catch(() => null); if (d) app.toast(d.rel === "pending" ? "Follow request sent" : `You are now following @${p.username}`); }}>
             Follow
           </button>
         )}
