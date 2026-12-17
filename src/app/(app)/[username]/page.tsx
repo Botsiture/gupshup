@@ -70,7 +70,7 @@ function HighlightMaker({ onClose, onDone }: { onClose: () => void; onDone: () =
         )}
         <label className="f" style={{ marginTop: 14 }}>
           Highlight title
-          <input className="inp" value={title} maxLength={20} placeholder="e.g. Trips ✈️" onChange={(e) => setTitle(e.target.value)} />
+          <input className="inp" value={title} maxLength={20} placeholder="e.g. Trips" onChange={(e) => setTitle(e.target.value)} />
         </label>
         <button className="btn lime" style={{ width: "100%", padding: 11 }} disabled={!sel.length} onClick={save}>
           Create ({sel.length})
@@ -155,7 +155,7 @@ export default function ProfilePage() {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${location.origin}/${un}`);
-      app.toast("Profile link copied 🔗");
+      app.toast("Profile link copied");
     } catch {
       app.toast("Could not copy the link");
     }
@@ -164,7 +164,7 @@ export default function ProfilePage() {
   if (err)
     return (
       <div className="lite" style={{ maxWidth: 560, margin: "40px auto" }}>
-        <Empty em="🫥" title="Account not found" sub={err} />
+        <Empty icon="user" title="Account not found" sub={err} />
       </div>
     );
   if (!u || !data) return <div style={{ maxWidth: 820, margin: "0 auto" }}><div className="lite prof"><div className="prof-h"><div className="skel" style={{ width: 110, height: 110, borderRadius: "50%" }} /><div style={{ flex: 1 }}><div className="skel" style={{ width: 180, height: 20 }} /><div className="skel" style={{ width: 260, height: 14, marginTop: 14 }} /><div className="skel" style={{ width: 220, height: 14, marginTop: 10 }} /></div></div></div></div>;
@@ -273,7 +273,7 @@ export default function ProfilePage() {
           ) : items.length === 0 ? (
             <div className="lite">
               <Empty
-                em={tab === "saved" ? "📌" : tab === "clips" ? "🎬" : tab === "tagged" ? "🏷️" : "📷"}
+                icon={tab === "saved" ? "bookmark" : tab === "clips" ? "play" : tab === "tagged" ? "tag" : "image"}
                 title={tab === "saved" ? "Nothing saved yet" : tab === "tagged" ? "No tagged posts yet" : isMe ? "Share your first post!" : "No posts yet"}
                 sub={tab === "saved" ? "Posts you save will appear here" : undefined}
               >
@@ -287,7 +287,7 @@ export default function ProfilePage() {
         </>
       ) : (
         <div className="lite rise" style={{ marginTop: 14 }}>
-          <Empty em={u.blocked ? "🚫" : "🔒"} title={u.blocked ? "You blocked this account" : "This account is private"} sub={u.blocked ? "Unblock this account to see its posts" : "Send a follow request. Posts will appear here after it is accepted."} />
+          <Empty icon={u.blocked ? "block" : "lock"} title={u.blocked ? "You blocked this account" : "This account is private"} sub={u.blocked ? "Unblock this account to see its posts" : "Send a follow request. Posts will appear here after it is accepted."} />
         </div>
       )}
 
@@ -304,7 +304,7 @@ export default function ProfilePage() {
             { label: "Log out", red: true, run: async () => { await api("/auth/logout", { body: {} }); window.location.href = "/login"; } },
           ] : [
             { label: "Copy profile link", run: copy },
-            { label: "Report account", red: true, run: async () => { await api(`/users/${u.username}/report`, { body: { reason: "profile" } }).catch(() => {}); app.toast("Report submitted 🙏"); } },
+            { label: "Report account", red: true, run: async () => { await api(`/users/${u.username}/report`, { body: { reason: "profile" } }).catch(() => {}); app.toast("Report submitted"); } },
             { label: u.blocked ? "Unblock" : "Block account", red: true, run: async () => {
               if (!u.blocked) { setConfirmAction("block"); return; }
               await api(`/users/${u.username}/block`, { body: { on: false } });
