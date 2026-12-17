@@ -391,3 +391,30 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
   backdrop-filter:none!important;
 }
 
+/* ---------- Pixora home and profile navigation ---------- */
+.top.home-top{justify-content:space-between;min-height:54px;padding:7px 10px}
+.top-wordmark{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-family:Georgia,"Times New Roman",serif;font-size:25px;font-weight:700;
+  font-style:italic;letter-spacing:.075em;line-height:1;
+  background:linear-gradient(110deg,#fff 5%,#ff9ce5 52%,#c6f432 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:0 0 24px rgba(255,107,187,.16);white-space:nowrap;
+}
+.app.no-top main{gap:0}
+.profile-topbar{
+  display:grid;grid-template-columns:44px minmax(0,1fr) 44px;
+  align-items:center;gap:8px;margin:-4px 0 18px;
+}
+.profile-topbar .ib{width:42px;height:42px;border-radius:14px}
+.profile-handle{display:flex;justify-content:center;align-items:center;gap:7px;min-width:0}
+.profile-handle h1{font-size:21px;font-weight:700;letter-spacing:-.025em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:760px){
+  .top.home-top{padding:7px 8px;min-height:54px}
+  .top-wordmark{font-size:24px;letter-spacing:.06em}
+  .profile-topbar{grid-template-columns:44px minmax(0,1fr) 44px;margin:-2px 0 16px}
+  .profile-topbar .ib{width:42px;height:42px}
+  .profile-handle h1{font-size:20px}
+  .app.profile-mode #view{padding-top:0}
+}
+
