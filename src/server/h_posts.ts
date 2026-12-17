@@ -76,7 +76,7 @@ route("POST", "/posts", async (c) => {
 
 route("GET", "/posts/:id", async (c) => {
   const [post] = await listPosts(c.me.id, sql`p.id=${Number(c.params.id)}`, sql`p.id`, 1);
-  if (!post) throw new HttpError(404, "Ye post mila nahi (ya private hai)");
+  if (!post) throw new HttpError(404, "Post not found or private");
   return { post };
 });
 
@@ -87,20 +87,20 @@ route("PATCH", "/posts/:id", async (c) => {
   if (typeof c.body.commentsOff === "boolean") patch.commentsOff = c.body.commentsOff;
   if (typeof c.body.hideLikes === "boolean") patch.hideLikes = c.body.hideLikes;
   const r = await db.update(posts).set(patch).where(and(eq(posts.id, id), eq(posts.userId, c.me.id))).returning({ id: posts.id });
-  if (!r.length) throw new HttpError(403, "Ye post tumhara nahi hai");
+  if (!r.length) throw new HttpError(403, "You don't own this post");
   return { ok: true };
 });
 
 route("DELETE", "/posts/:id", async (c) => {
   const r = await db.delete(posts).where(and(eq(posts.id, Number(c.params.id)), eq(posts.userId, c.me.id))).returning({ id: posts.id });
-  if (!r.length) throw new HttpError(403, "Ye post tumhara nahi hai");
+  if (!r.length) throw new HttpError(403, "You don't own this post");
   await db.execute(sql`delete from notifications where post_id=${Number(c.params.id)}`);
   return { ok: true };
 });
 
 route("POST", "/posts/:id/like", async (c) => {
   const id = Number(c.params.id);
-  if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post nahi mila");
+  if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post not found");
   if (c.body.on === false) {
     await db.delete(likes).where(and(eq(likes.postId, id), eq(likes.userId, c.me.id)));
     await db.execute(sql`delete from notifications where actor_id=${c.me.id} and post_id=${id} and type='like'`);
@@ -125,7 +125,7 @@ route("POST", "/posts/:id/save", async (c) => {
 route("GET", "/posts/:id/likes", async (c) => {
   const v = c.me.id;
   const id = Number(c.params.id);
-  if (!(await canViewPost(v, id))) throw new HttpError(404, "Post nahi mila");
+  if (!(await canViewPost(v, id))) throw new HttpError(404, "Post not found");
   const items = await q(sql`
     select u.id, u.username, u.name, u.avatar_url as "avatarUrl", u.is_verified as verified, u.is_private as "isPrivate",
       coalesce((select f.status from follows f where f.follower_id=${v} and f.following_id=u.id),'none') as rel, (u.id=${v}) as "isMe"
@@ -137,7 +137,7 @@ route("GET", "/posts/:id/likes", async (c) => {
 route("GET", "/posts/:id/comments", async (c) => {
   const v = c.me.id;
   const id = Number(c.params.id);
-  if (!(await canViewPost(v, id))) throw new HttpError(404, "Post nahi mila");
+  if (!(await canViewPost(v, id))) throw new HttpError(404, "Post not found");
   const items = await q(sql`
     select c.id, c.parent_id as "parentId", c.body, c.created_at as "createdAt", u.id as "userId", u.username, u.avatar_url as "avatarUrl", u.is_verified as verified,
       (select count(*) from comment_likes cl where cl.comment_id=c.id)::int as "likeCount",
@@ -151,8 +151,8 @@ route("GET", "/posts/:id/comments", async (c) => {
 route("POST", "/posts/:id/comments", async (c) => {
   const id = Number(c.params.id);
   const body = String(c.body.body || "").trim().slice(0, 1000);
-  if (!body) throw new HttpError(400, "Kuch to likho 🙂");
-  if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post nahi mila");
+  if (!body) throw new HttpError(400, "Please enter some text 🙂");
+  if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post not found");
   const post = await q1(sql`select user_id as u, comments_off as off from posts where id=${id}`);
   if (post.off) throw new HttpError(403, "Is post pe comments band hain");
   let parentId: number | null = null;
@@ -193,7 +193,7 @@ route("DELETE", "/comments/:id", async (c) => {
   const id = Number(c.params.id);
   const cm = await q1(sql`select c.id, c.user_id as u, p.user_id as owner from comments c join posts p on p.id=c.post_id where c.id=${id}`);
   if (!cm) return { ok: true };
-  if (cm.u !== c.me.id && cm.owner !== c.me.id) throw new HttpError(403, "Ye comment tumhara nahi hai");
+  if (cm.u !== c.me.id && cm.owner !== c.me.id) throw new HttpError(403, "You don't own this comment");
   await db.delete(comments).where(or(eq(comments.id, id), eq(comments.parentId, id)));
   await db.execute(sql`delete from notifications where comment_id=${id}`);
   return { ok: true };
