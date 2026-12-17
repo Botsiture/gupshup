@@ -763,3 +763,31 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
   .nav .nb2{top:3px}
 }
 
+/* ---------- Explore and Messages use a search-only top bar ---------- */
+.top.top-search-only{gap:0;padding:7px 10px;min-height:56px}
+.top.top-search-only>.search{width:100%;min-width:0;min-height:42px;border-radius:14px;padding:9px 13px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.045)}
+.top.top-search-only>.search input{font-size:14px}
+.chat-search-clear{width:27px;height:27px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.08);color:var(--tx);flex:none}
+.chat-search-clear:active{transform:scale(.94)}
+.chat-search input::-webkit-search-cancel-button{display:none}
+
+/* ---------- Profile actions and highlights: balanced card bottom ---------- */
+.profile-card:has(.profile-highlights) .profile-actions{padding-bottom:4px}
+.profile-card:has(.profile-highlights) .profile-highlights{padding:12px 14px 7px}
+.profile-card:not(:has(.profile-highlights)) .profile-actions{padding-bottom:16px}
+.profile-card .profile-topbar .ib{
+  background:rgba(255,255,255,.115)!important;
+  border:1px solid rgba(255,255,255,.15);
+  color:#fff;
+  -webkit-backdrop-filter:blur(18px) saturate(175%);
+  backdrop-filter:blur(18px) saturate(175%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 5px 16px rgba(0,0,0,.2);
+}
+.profile-card .profile-topbar .ib:hover{background:rgba(255,255,255,.17)!important}
+@media(max-width:760px){
+  .top.top-search-only{padding:6px 9px;min-height:54px}
+  .top.top-search-only>.search{min-height:42px}
+  .profile-card:has(.profile-highlights) .profile-highlights{padding:11px 13px 6px}
+  .profile-card:not(:has(.profile-highlights)) .profile-actions{padding-bottom:15px}
+}
+
