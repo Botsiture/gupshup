@@ -137,7 +137,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
               <b style={{ color: "var(--tx)", fontSize: 15 }}>
                 {tab === "clip" ? "Drop a video here" : tab === "vibe" ? "Choose a photo or video" : "Drop photos or videos here"}
               </b>
-              <span className="sub">Click or tap to choose from your gallery {tab === "post" ? "(10 tak)" : ""}</span>
+              <span className="sub">Click or tap to choose from your gallery {tab === "post" ? "(up to 10)" : ""}</span>
               <span className="btn lime" style={{ marginTop: 4 }}>Open gallery</span>
             </div>
             {tab === "vibe" && (
@@ -193,7 +193,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
                   {files.map((f, i) => (
                     <button key={f.url + i} aria-label={`Media ${i + 1}`} onClick={() => document.querySelector<HTMLElement>(".pv .car")?.scrollTo({ left: i * (document.querySelector(".pv .car") as HTMLElement).clientWidth, behavior: "smooth" })}>
                       {f.type === "video" ? <video src={f.url} muted /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={f.url} alt="" />}
-                      <span className="rm" role="button" aria-label="Hatao" onClick={(e) => { e.stopPropagation(); setFiles(files.filter((_, j) => j !== i)); }}>✕</span>
+                      <span className="rm" role="button" aria-label="Remove" onClick={(e) => { e.stopPropagation(); setFiles(files.filter((_, j) => j !== i)); }}>✕</span>
                     </button>
                   ))}
                   {files.length < 10 && (
@@ -228,7 +228,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
               )}
               {!(tab === "vibe" && textMode) && (
                 <label className="f" style={{ margin: 0 }}>
-                  {tab === "vibe" ? "Vibe pe text (optional)" : "Caption"}
+                  {tab === "vibe" ? "Text for your story (optional)" : "Caption"}
                   <textarea className="inp" rows={tab === "vibe" ? 2 : 4} maxLength={tab === "vibe" ? 280 : 2200} placeholder={tab === "vibe" ? "Write something…" : "Write a caption… #hashtags and @mentions supported"} value={caption} onChange={(e) => setCaption(e.target.value)} />
                 </label>
               )}
