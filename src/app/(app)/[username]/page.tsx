@@ -1,6 +1,6 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, compact, GRADIENTS, timeAgo } from "@/lib/client";
 import { useEvent, useInfinite } from "@/lib/hooks";
 import type { PostDTO, Rel, StoryGroup } from "@/lib/types";
@@ -97,6 +97,7 @@ export default function ProfilePage() {
   const [followingMenu, setFollowingMenu] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
   const [closeFriendBusy, setCloseFriendBusy] = useState(false);
+  const openedStoryParam = useRef<number | null>(null);
 
   const load = useCallback(() => {
     api(`/users/${encodeURIComponent(un)}`)
@@ -116,6 +117,26 @@ export default function ProfilePage() {
   useEffect(() => {
     if (data?.isMe && new URLSearchParams(location.search).get("hl")) setMaker(true);
   }, [data?.isMe]);
+
+  useEffect(() => {
+    const storyId = Number(new URLSearchParams(window.location.search).get("story"));
+    if (!data?.user || !storyId || openedStoryParam.current === storyId) return;
+    openedStoryParam.current = storyId;
+    let cancelled = false;
+    api<{ groups: StoryGroup[] }>(`/stories/user/${encodeURIComponent(data.user.username)}`)
+      .then((result) => {
+        if (cancelled) return;
+        const groupIndex = result.groups.findIndex((group) =>
+          group.user.id === data.user.id && group.stories.some((story) => story.id === storyId),
+        );
+        if (groupIndex >= 0) app.openStories(result.groups, groupIndex, undefined, storyId);
+        else app.toast("This story is no longer available");
+      })
+      .catch(() => {
+        if (!cancelled) app.toast("Couldn't open this story");
+      });
+    return () => { cancelled = true; };
+  }, [data?.user.id, data?.user.username, app]);
 
   const u = data?.user;
   const isMe = !!data?.isMe;
