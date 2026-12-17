@@ -28,6 +28,56 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const [users, setUsers] = useState<null | { title: string; url: string }>(null);
   const [sharing, setSharing] = useState<number | null>(null);
   const tid = useRef(0);
+  const overlayStack = useRef<{ key: string; kind: "post" | "users" }[]>([]);
+  const overlaySequence = useRef(0);
+  const suppressNextOverlayPop = useRef(false);
+
+  const pushOverlayHistory = useCallback((kind: "post" | "users") => {
+    const key = `pixora-${kind}-${++overlaySequence.current}`;
+    const current = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+    window.history.pushState({ ...current, __pixoraOverlay: key }, "", window.location.href);
+    overlayStack.current.push({ key, kind });
+  }, []);
+
+  const openPost = useCallback((id: number, mode: "comments" | "post" = "comments") => {
+    pushOverlayHistory("post");
+    setPostMode(mode);
+    setPostId(id);
+  }, [pushOverlayHistory]);
+
+  const openUsers = useCallback((title: string, url: string) => {
+    pushOverlayHistory("users");
+    setUsers({ title, url });
+  }, [pushOverlayHistory]);
+
+  const closeOverlay = useCallback((kind: "post" | "users") => {
+    const stack = overlayStack.current;
+    const top = stack[stack.length - 1];
+    if (top?.kind === kind) {
+      stack.pop();
+      if (window.history.state?.__pixoraOverlay === top.key) {
+        suppressNextOverlayPop.current = true;
+        window.history.back();
+      }
+    }
+    if (kind === "post") setPostId(null);
+    else setUsers(null);
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => {
+      if (suppressNextOverlayPop.current) {
+        suppressNextOverlayPop.current = false;
+        return;
+      }
+      const top = overlayStack.current.pop();
+      if (!top) return;
+      if (top.kind === "post") setPostId(null);
+      else setUsers(null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   const refreshCounts = useCallback(() => {
     api<Counts>("/counts").then(setCounts).catch(() => {});
@@ -73,7 +123,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   useEffect(() => {
     if (pathname !== "/clips") return;
     const videos = Array.from(document.querySelectorAll<HTMLVideoElement>(".clips video"));
-    if (postId !== null) {
+    if (postId !== null || users !== null) {
       videos.forEach((video) => video.pause());
       return;
     }
@@ -82,7 +132,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       const visible = rect.bottom > 0 && rect.top < window.innerHeight;
       if (visible && !document.hidden) video.play().catch(() => {});
     });
-  }, [postId, pathname]);
+  }, [postId, users, pathname]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -113,15 +163,15 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       setChatSearch,
       refreshCounts,
       toast,
-      openPost: (id, mode = "comments") => { setPostMode(mode); setPostId(id); },
+      openPost,
       openCreate: (tab = "post") => setCreate({ tab }),
       openStories: (groups, start, highlightId, storyId) => setStories({ groups, start, highlightId, storyId }),
-      openUsers: (title, url) => setUsers({ title, url }),
+      openUsers,
       share: setSharing,
       muted,
       toggleMute: () => setMuted((m) => !m),
     }),
-    [me, counts, chatSearch, refreshCounts, toast, muted],
+    [me, counts, chatSearch, refreshCounts, toast, muted, openPost, openUsers],
   );
 
   const derived =
@@ -270,10 +320,10 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         </main>
       </div>
 
-      {postId !== null && <PostModal id={postId} mode={postMode} onClose={() => setPostId(null)} />}
+      {postId !== null && <PostModal id={postId} mode={postMode} onClose={() => closeOverlay("post")} />}
       {create && <CreateModal tab={create.tab} onClose={() => setCreate(null)} />}
       {stories && <StoryViewer groups={stories.groups} start={stories.start} highlightId={stories.highlightId} storyId={stories.storyId} onClose={() => setStories(null)} />}
-      {users && <UsersModal title={users.title} url={users.url} onClose={() => setUsers(null)} />}
+      {users && <UsersModal title={users.title} url={users.url} onClose={() => closeOverlay("users")} />}
       {sharing !== null && <ShareSheet postId={sharing} onClose={() => setSharing(null)} />}
       <div className="toasts" aria-live="polite">
         {toasts.map((t) => (
