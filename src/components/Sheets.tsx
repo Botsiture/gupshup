@@ -17,24 +17,27 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingRef = useRef(false);
+  const queryVersion = useRef(0);
 
   useEffect(() => {
     let active = true;
+    const version = ++queryVersion.current;
     setItems(null);
     setNext(null);
     setTotal(0);
     setErr("");
+    setLoadingMore(false);
     loadingRef.current = false;
     const endpoint = isLikes ? `${url}?q=${encodeURIComponent(query.trim())}` : url;
     api<{ items: UserLite[]; total?: number; next?: string | null }>(endpoint)
       .then((d) => {
-        if (!active) return;
+        if (!active || queryVersion.current !== version) return;
         setItems(d.items);
         setTotal(d.total ?? d.items.length);
         setNext(d.next ?? null);
       })
       .catch((e) => {
-        if (active) setErr(e.message);
+        if (active && queryVersion.current === version) setErr(e.message);
       });
     return () => { active = false; };
   }, [url, isLikes, query]);
@@ -43,16 +46,20 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
     if (!isLikes || !next || loadingRef.current) return;
     loadingRef.current = true;
     setLoadingMore(true);
+    const version = queryVersion.current;
     try {
       const endpoint = `${url}?q=${encodeURIComponent(query.trim())}&cursor=${encodeURIComponent(next)}`;
       const d = await api<{ items: UserLite[]; next?: string | null }>(endpoint);
+      if (queryVersion.current !== version) return;
       setItems((current) => [...(current ?? []), ...d.items]);
       setNext(d.next ?? null);
     } catch (e) {
-      setErr((e as Error).message);
+      if (queryVersion.current === version) setErr((e as Error).message);
     } finally {
-      loadingRef.current = false;
-      setLoadingMore(false);
+      if (queryVersion.current === version) {
+        loadingRef.current = false;
+        setLoadingMore(false);
+      }
     }
   };
 
