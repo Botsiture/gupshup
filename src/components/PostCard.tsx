@@ -122,7 +122,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
   const save = async () => {
     const on = !p.saved;
     setP((x) => ({ ...x, saved: on }));
-    app.toast(on ? "Saved me daal diya 📌" : "Saved se hata diya");
+    app.toast(on ? "Added to saved posts 📌" : "Removed from saved posts");
     try {
       await api(`/posts/${p.id}/save`, { body: { on } });
     } catch (e) {
@@ -166,16 +166,16 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
       await navigator.clipboard.writeText(`${location.origin}/p/${p.id}`);
       app.toast("Link copied 🔗");
     } catch {
-      app.toast("Copy nahi hua");
+      app.toast("Couldn't copy the link");
     }
   };
 
   const items = mine
     ? [
         { label: "Edit caption", run: () => setEdit(true) },
-        { label: p.hideLikes ? "Like count dikhao" : "Like count chhupao", run: () => patch({ hideLikes: !p.hideLikes }, p.hideLikes ? "Like counts are now visiblee" : "Likes chhup gaye 🙈") },
-        { label: p.commentsOff ? "Turn comments on" : "Turn comments off", run: () => patch({ commentsOff: !p.commentsOff }, p.commentsOff ? "Comments chalu" : "Comments band") },
-        { label: "Link copy karo", run: copy },
+        { label: p.hideLikes ? "Show like count" : "Hide like count", run: () => patch({ hideLikes: !p.hideLikes }, p.hideLikes ? "Like counts are now visible" : "Like counts are now hidden 🙈") },
+        { label: p.commentsOff ? "Turn comments on" : "Turn comments off", run: () => patch({ commentsOff: !p.commentsOff }, p.commentsOff ? "Comments are now on" : "Comments are now off") },
+        { label: "Copy link", run: copy },
         { label: "Delete", red: true, run: () => setConfirmAction("delete") },
       ]
     : [
@@ -184,7 +184,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
           red: true,
           run: async () => {
             await api(`/users/${p.username}/report`, { body: { reason: "post:" + p.id } }).catch(() => {});
-            app.toast("Report kar diya, hum dekh lenge 🙏");
+            app.toast("Report submitted. We'll review it 🙏");
           },
         },
         {
@@ -195,7 +195,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
             if (d) setP((x) => ({ ...x, rel: d.rel }));
           },
         },
-        { label: "Link copy karo", run: copy },
+        { label: "Copy link", run: copy },
         { label: "Block", red: true, run: () => setConfirmAction("block") },
       ];
 
@@ -224,7 +224,7 @@ export function LikesLine({ p, mine }: { p: PostDTO; mine: boolean }) {
   if (p.hideLikes && !mine) return <span style={{ fontWeight: 600 }}>Likes chhupe hain 🙈</span>;
   if (p.likeCount === 0) return <span className="sub">Be the first to like this ❤️</span>;
   return (
-    <button style={{ fontWeight: 700 }} onClick={() => openUsers("Kisne like kiya", `/posts/${p.id}/likes`)}>
+    <button style={{ fontWeight: 700 }} onClick={() => openUsers("People who liked this", `/posts/${p.id}/likes`)}>
       {compact(p.likeCount)} {p.likeCount === 1 ? "like" : "likes"}
     </button>
   );
@@ -273,11 +273,11 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
           </small>
         </div>
         {!mine && p.rel === "none" && (
-          <button className="link" onClick={async () => { const d = await api<{ rel: PostDTO["rel"] }>(`/users/${p.username}/follow`, { body: { on: true } }).catch(() => null); if (d) app.toast(d.rel === "pending" ? "Request bhej di ✋" : `@${p.username} ko follow kar liya ✅`); }}>
+          <button className="link" onClick={async () => { const d = await api<{ rel: PostDTO["rel"] }>(`/users/${p.username}/follow`, { body: { on: true } }).catch(() => null); if (d) app.toast(d.rel === "pending" ? "Follow request sent ✋" : `You are now following @${p.username} ✅`); }}>
             Follow
           </button>
         )}
-        <button className="act" aria-label="Aur options" onClick={openMenu}>
+        <button className="act" aria-label="More options" onClick={openMenu}>
           <Icon n="more" />
         </button>
       </div>
@@ -309,15 +309,15 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
         )}
         {long && !more && (
           <button className="mu" onClick={() => setMore(true)}>
-            aur dekho…
+            See more…
           </button>
         )}
         {p.commentsOff ? (
-          <span className="mu" style={{ cursor: "default", display: "block" }}>Is post pe comments band hain</span>
+          <span className="mu" style={{ cursor: "default", display: "block" }}>Comments are turned off for this post</span>
         ) : (
           p.commentCount + extra > 0 && (
             <button className="mu" style={{ display: "block" }} onClick={() => app.openPost(p.id)}>
-              Saare {p.commentCount + extra} comments dekho
+              View all {p.commentCount + extra} comments
             </button>
           )
         )}
