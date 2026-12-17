@@ -10,7 +10,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && typeof location !== "undefined" && !location.pathname.startsWith("/login")) location.href = "/login";
-    throw new Error(data.error || "Kuch gadbad ho gayi, dobara try karo");
+    throw new Error(data.error || "Something went wrong. Please try again.");
   }
   return data as T;
 }
@@ -59,12 +59,12 @@ export function uploadFile(file: Blob, onProgress?: (p: number) => void): Promis
       try {
         const d = JSON.parse(x.responseText);
         if (x.status < 300) resolve(d);
-        else reject(new Error(d.error || "Upload nahi hua"));
+        else reject(new Error(d.error || "Upload failed"));
       } catch {
-        reject(new Error("Upload nahi hua"));
+        reject(new Error("Upload failed"));
       }
     };
-    x.onerror = () => reject(new Error("Network issue, dobara try karo"));
+    x.onerror = () => reject(new Error("Network error. Please try again."));
     x.send(fd);
   });
 }
