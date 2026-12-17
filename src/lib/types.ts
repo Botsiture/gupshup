@@ -76,6 +76,7 @@ export type MeDTO = {
   bio: string;
   website: string;
   avatarUrl: string | null;
+  bannerUrl: string | null;
   isPrivate: boolean;
   verified: boolean;
   hideLikes: boolean;
