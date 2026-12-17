@@ -98,7 +98,7 @@ export default function ProfilePage() {
   const [followingMenu, setFollowingMenu] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
   const [closeFriendBusy, setCloseFriendBusy] = useState(false);
-  const openedStoryParam = useRef<number | null>(null);
+  const openedStoryParam = useRef<string | null>(null);
 
   const load = useCallback(() => {
     api(`/users/${encodeURIComponent(un)}`)
@@ -121,21 +121,36 @@ export default function ProfilePage() {
 
   useEffect(() => {
     const storyId = Number(searchParams.get("story"));
-    if (!data?.user || !storyId || openedStoryParam.current === storyId) return;
-    openedStoryParam.current = storyId;
+    const highlightId = Number(searchParams.get("highlight"));
+    const key = highlightId ? `highlight:${highlightId}:${storyId || 0}` : storyId ? `story:${storyId}` : "";
+    if (!data?.user || !key || openedStoryParam.current === key) return;
+    openedStoryParam.current = key;
     let cancelled = false;
-    api<{ groups: StoryGroup[] }>(`/stories/user/${encodeURIComponent(data.user.username)}`)
-      .then((result) => {
+
+    const open = async () => {
+      if (highlightId) {
+        const result = await api<{ groups: StoryGroup[] }>(`/highlights/${highlightId}`);
         if (cancelled) return;
-        const groupIndex = result.groups.findIndex((group) =>
-          group.user.id === data.user.id && group.stories.some((story) => story.id === storyId),
-        );
-        if (groupIndex >= 0) app.openStories(result.groups, groupIndex, undefined, storyId);
-        else app.toast("This story is no longer available");
-      })
-      .catch(() => {
-        if (!cancelled) app.toast("Couldn't open this story");
-      });
+        const groupIndex = result.groups.findIndex((group) => group.user.id === data.user.id);
+        const group = result.groups[groupIndex];
+        const storyIndex = group?.stories.findIndex((story) => story.id === storyId) ?? -1;
+        if (groupIndex >= 0) app.openStories(result.groups, groupIndex, highlightId, storyIndex >= 0 ? storyId : undefined);
+        else app.toast("This highlight is no longer available");
+        return;
+      }
+
+      const result = await api<{ groups: StoryGroup[] }>(`/stories/user/${encodeURIComponent(data.user.username)}`);
+      if (cancelled) return;
+      const groupIndex = result.groups.findIndex((group) =>
+        group.user.id === data.user.id && group.stories.some((story) => story.id === storyId),
+      );
+      if (groupIndex >= 0) app.openStories(result.groups, groupIndex, undefined, storyId);
+      else app.toast("This story is no longer available");
+    };
+
+    open().catch(() => {
+      if (!cancelled) app.toast(highlightId ? "Couldn't open this highlight" : "Couldn't open this story");
+    });
     return () => { cancelled = true; };
   }, [data?.user.id, data?.user.username, app, searchParams]);
 
