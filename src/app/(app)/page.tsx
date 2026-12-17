@@ -31,7 +31,7 @@ function Rail() {
       </div>
       {tags.length > 0 && (
         <div className="lite card rise" style={{ ["--i" as string]: 2 }}>
-          <h2 style={{ marginBottom: 10 }}>Abhi trending 🔥</h2>
+          <h2 style={{ marginBottom: 10 }}>Trending now 🔥</h2>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }} className="chips">
             {tags.slice(0, 8).map((t) => (
               <Link key={t.tag} href={`/tag/${t.tag}`} style={{ padding: "6px 12px", borderRadius: 99, background: "rgba(255,255,255,.07)", fontSize: 12.5 }}>
@@ -41,7 +41,7 @@ function Rail() {
           </div>
         </div>
       )}
-      <p className="sub" style={{ padding: "0 6px" }}>Gupshup · made with chai ☕ · koi algorithm drama nahi</p>
+      <p className="sub" style={{ padding: "0 6px" }}>Pixora · made for sharing ☕ · no algorithm drama</p>
     </aside>
   );
 }
@@ -58,7 +58,7 @@ export default function FeedPage() {
         <div className="lite card row rise" style={{ gap: 12, marginBottom: 14, ["--i" as string]: 1 }}>
           <Avatar u={app.me} size={42} />
           <button className="inp" style={{ textAlign: "left", color: "var(--mu)", cursor: "pointer" }} onClick={() => app.openCreate("post")}>
-            Kya chal raha hai, {app.me.name.split(" ")[0]}? 👀
+            What's happening, {app.me.name.split(" ")[0]}? 👀
           </button>
           <button className="ib" aria-label="Photo ya video" onClick={() => app.openCreate("post")}>
             <Icon n="image" />
@@ -72,7 +72,7 @@ export default function FeedPage() {
         {error && <Empty em="😵" title="Feed load nahi hua" sub={error} />}
         {!loading && !error && items.length === 0 && (
           <div className="lite rise" style={{ padding: 10 }}>
-            <Empty em="🌱" title="Feed abhi khaali hai" sub="Kuch log follow karo ya pehla post daal do!" />
+            <Empty em="🌱" title="Your feed is empty" sub="Follow people or share your first post!" />
             <SuggestionStrip />
           </div>
         )}
@@ -89,7 +89,7 @@ export default function FeedPage() {
             <span className="em">🎉</span>
             <b>Sab dekh liya!</b>
             <p>Ab thodi chai pi lo ☕ ya Explore me ghoom aao.</p>
-            <Link href="/explore" className="btn lime" style={{ display: "inline-block", marginTop: 12 }}>Explore karo</Link>
+            <Link href="/explore" className="btn lime" style={{ display: "inline-block", marginTop: 12 }}>Explore</Link>
           </div>
         )}
       </div>
