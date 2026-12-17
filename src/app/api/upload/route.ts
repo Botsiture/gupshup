@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   }
 
   const cookie = req.headers.get("cookie");
-  if (!cookie?.includes("sid=")) return Response.json({ error: "Pehle login karo" }, { status: 401 });
+  if (!cookie?.includes("sid=")) return Response.json({ error: "Please sign in first." }, { status: 401 });
 
   let form: FormData;
   try {
@@ -19,9 +19,9 @@ export async function POST(req: Request) {
   }
 
   const file = form.get("file");
-  if (!(file instanceof File)) return Response.json({ error: "File nahi mili" }, { status: 400 });
+  if (!(file instanceof File)) return Response.json({ error: "No file was provided." }, { status: 400 });
   if (file.size <= 0 || file.size > 50 * 1024 * 1024) {
-    return Response.json({ error: "File 50MB se choti honi chahiye" }, { status: 413 });
+    return Response.json({ error: "File must be 50 MB or smaller." }, { status: 413 });
   }
 
   const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/functions/v1/pixora-media`, {
