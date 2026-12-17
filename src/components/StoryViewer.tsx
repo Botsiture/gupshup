@@ -101,6 +101,25 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
     setGroups((gs) => gs.map((x, i) => (i !== gi ? x : { ...x, stories: x.stories.map((y) => (y.id === s.id ? { ...y, seen: true } : y)), allSeen: x.stories.every((y) => y.id === s.id || y.seen) })));
   }, [s, g, gi]);
 
+  const hasStorySubOverlay = overlay !== null || confirmDelete !== null;
+  useEffect(() => {
+    if (!hasStorySubOverlay) return;
+    const marker = "__pixoraStorySubOverlay";
+    const current = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+    window.history.pushState({ ...current, [marker]: true }, "", window.location.href);
+    let popped = false;
+    const onPop = () => {
+      popped = true;
+      setOverlay(null);
+      setConfirmDelete(null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      if (!popped && window.history.state?.[marker]) window.history.back();
+    };
+  }, [hasStorySubOverlay]);
+
   // Treat the story viewer as one navigation-history entry.
   // Android/browser Back closes this viewer first, then the previous page remains in history.
   useEffect(() => {
