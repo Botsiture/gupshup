@@ -39,7 +39,7 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
   const paused = useRef(false);
   const seenSet = useRef(new Set<number>());
   const nextRef = useRef<() => void>(() => {});
-  paused.current = hold.current || overlay !== null || typing;
+  paused.current = hold.current || overlay !== null || typing || confirmDelete !== null;
 
   const next = () => {
     if (!g) return onClose();
