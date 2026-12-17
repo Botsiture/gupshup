@@ -108,11 +108,11 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const isProfileRoute =
     /^\/[^/]+\/?$/.test(pathname) &&
     !["/explore", "/messages", "/activity", "/settings"].includes(pathname);
-  const hideTop = pathname === "/clips" || isProfileRoute;
+  const hideTop = pathname === "/clips" || pathname === "/activity" || isProfileRoute;
 
   const NAV = [
     { k: "feed", href: "/", label: "Feed", icon: "home" },
-    { k: "explore", href: "/explore", label: "Explore", icon: "explore" },
+    { k: "explore", href: "/explore", label: "Explore", icon: "search" },
     { k: "clips", href: "/clips", label: "Clips", icon: "clips" },
     { k: "chats", href: "/messages", label: "Messages", icon: "chat", badge: counts.messages },
     { k: "activity", href: "/activity", label: "Activity", icon: "bell", badge: counts.notifications, hideM: true },
@@ -128,7 +128,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     [!!me.website, "Add a website or link"],
   ] as const;
   const pct = Math.round((checks.filter((c) => c[0]).length / checks.length) * 100);
-  const hint = checks.find((c) => !c[0])?.[1] ?? "Your profile is complete! 🎉";
+  const hint = checks.find((c) => !c[0])?.[1] ?? "Your profile is complete!";
 
   return (
     <AppCtx.Provider value={app}>
@@ -137,7 +137,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         <i />
         <i />
       </div>
-      <div className={"app" + (pathname === "/clips" ? " clips-mode no-top" : "") + (isProfileRoute ? " profile-mode no-top" : "")}>
+      <div className={"app" + (pathname === "/clips" ? " clips-mode no-top" : "") + (pathname === "/activity" ? " activity-mode no-top" : "") + (isProfileRoute ? " profile-mode no-top" : "")}>
         <aside className="side glass">
           <Link href="/" className="brand">
             <img className="logo-mark" src="/pixora-mark.svg" alt="" />
