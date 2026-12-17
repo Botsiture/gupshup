@@ -19,11 +19,13 @@ export function Liquid({
   const box = useRef<HTMLElement>(null);
   const pill = useRef<HTMLElement>(null);
   const shown = useRef(false);
+  const activeRef = useRef(activeKey);
+  activeRef.current = activeKey;
   const Tag = as as ElementType;
 
   const find = () =>
-    activeKey && box.current
-      ? box.current.querySelector<HTMLElement>(`[data-k="${activeKey.replace(/"/g, '\\"')}"]`)
+    activeRef.current && box.current
+      ? box.current.querySelector<HTMLElement>(`[data-k="${activeRef.current.replace(/"/g, '\\"')}"]`)
       : null;
 
   const sync = (animate: boolean) => {
@@ -39,8 +41,8 @@ export function Liquid({
     const parentRect = parent.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
     const next: Position = {
-      left: targetRect.left - parentRect.left,
-      top: targetRect.top - parentRect.top,
+      left: targetRect.left - parentRect.left - parent.clientLeft,
+      top: targetRect.top - parentRect.top - parent.clientTop,
       width: targetRect.width,
       height: targetRect.height,
     };
@@ -77,8 +79,6 @@ export function Liquid({
     if (!parent) return;
     const observer = new ResizeObserver(() => sync(false));
     observer.observe(parent);
-    const target = find();
-    if (target) observer.observe(target);
     window.addEventListener("resize", onResize);
     function onResize() { sync(false); }
     return () => {
@@ -86,7 +86,7 @@ export function Liquid({
       window.removeEventListener("resize", onResize);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey]);
+  }, []);
 
   return (
     <Tag ref={box} className={className} aria-label={label}>
