@@ -35,12 +35,12 @@ function NewChat({ onPick, onClose }: { onPick: (id: number) => void; onClose: (
     }
   };
   return (
-    <Modal onClose={onClose} title="New message ✉️" width={440}>
+    <Modal onClose={onClose} title="New message" width={440}>
       <div style={{ padding: "10px 16px 0" }}>
         <input className="inp" autoFocus placeholder="Who would you like to message?" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="mb" style={{ minHeight: 200, maxHeight: "50dvh" }}>
-        {!items ? <Spinner /> : items.length === 0 ? <p className="sub" style={{ textAlign: "center", padding: 24 }}>No people found 🤷</p> : items.map((u) => (
+        {!items ? <Spinner /> : items.length === 0 ? <p className="sub" style={{ textAlign: "center", padding: 24 }}>No people found</p> : items.map((u) => (
           <div key={u.id} className="li" onClick={() => pick(u)}>
             <Avatar u={u} size={40} />
             <p><b>{u.username}<VB show={u.verified} /></b><small>{u.name}</small></p>
@@ -76,7 +76,7 @@ function Bubble({ m, mine, tight, onReact, onDelete }: { m: MessageDTO; mine: bo
           ))}
         {m.kind === "story" && (
           <div>
-            <small style={{ opacity: 0.7, display: "block", marginBottom: 4 }}>💌 Replied to story</small>
+            <small style={{ opacity: 0.7, display: "block", marginBottom: 4 }}><Icon n="reply" /> Replied to story</small>
             {m.mediaUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={m.mediaUrl} alt="" style={{ width: 64, height: 100, objectFit: "cover", borderRadius: 10, display: "block", marginBottom: 6 }} />
@@ -203,7 +203,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
         {!msgs ? (
           <Spinner />
         ) : msgs.length === 0 ? (
-          <Empty em="👋" title="Hello bolo!" sub={other ? `${other.name} Send the first message to` : ""} />
+          <Empty icon="message" title="Hello bolo!" sub={other ? `${other.name} Send the first message to` : ""} />
         ) : (
           msgs.map((m, i) => {
             const mine = m.senderId === me.id;
@@ -229,7 +229,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
         <input ref={file} type="file" hidden accept="image/*,video/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f); e.target.value = ""; }} />
         <input className="inp" placeholder="Write a message…" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setEmoji(false)} maxLength={2000} aria-label="Message" />
         <button className="ib lime" aria-label={text.trim() ? "Send" : "Send a heart"} disabled={sending && !!text.trim()}>
-          {text.trim() ? <Icon n="send" /> : "❤️"}
+          {text.trim() ? <Icon n="send" /> : <Icon n="heart" />}
         </button>
       </form>
     </>
@@ -279,7 +279,7 @@ function MessagesInner() {
           {!chats ? (
             <Spinner />
           ) : list.length === 0 ? (
-            <Empty em="💬" title="No conversations yet" sub="Start a conversation with someone.">
+            <Empty icon="message" title="No conversations yet" sub="Start a conversation with someone.">
               <button className="btn lime" style={{ marginTop: 12 }} onClick={() => setNewChat(true)}>Send a message</button>
             </Empty>
           ) : (
@@ -311,7 +311,7 @@ function MessagesInner() {
           <Thread key={active} chatId={active} onBack={() => setActive(null)} onChanged={loadChats} />
         ) : (
           <div style={{ flex: 1, display: "grid", placeItems: "center" }}>
-            <Empty em="💌" title="Your conversations will appear here" sub="Start a conversation with someone you follow." />
+            <Empty icon="mail" title="Your conversations will appear here" sub="Start a conversation with someone you follow." />
           </div>
         )}
       </section>
