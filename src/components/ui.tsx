@@ -113,6 +113,38 @@ export function Modal({ children, onClose, width = 520, title }: { children: Rea
   );
 }
 
+export function ConfirmDialog({
+  title,
+  message,
+  confirmLabel = "Confirm",
+  danger = false,
+  busy = false,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  danger?: boolean;
+  busy?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal onClose={busy ? () => {} : onClose} title={title} width={420}>
+      <div className="mb">
+        <p style={{ color: "var(--tx)", fontSize: 14, lineHeight: 1.55, marginBottom: 18 }}>{message}</p>
+        <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+          <button className="btn" disabled={busy} onClick={onClose}>Cancel</button>
+          <button className={"btn" + (danger ? " red" : " lime")} disabled={busy} onClick={onConfirm}>
+            {busy ? "Please wait…" : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export function Menu({ items, onClose }: { items: { label: string; red?: boolean; run: () => void }[]; onClose: () => void }) {
   return (
     <Modal onClose={onClose} width={380}>
@@ -218,7 +250,6 @@ export function FollowBtn({ username, rel, onChange, big }: { username: string; 
   useEffect(() => setR(rel), [rel]);
   const click = async () => {
     if (busy) return;
-    if (r === "accepted" && !confirm(`@${username} ko unfollow karna hai?`)) return;
     const prev = r;
     const on = r === "none";
     setBusy(true);
