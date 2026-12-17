@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { and, eq, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { blocks, follows, reports, users } from "@/db/schema";
+import { blocks, closeFriends, follows, reports, users } from "@/db/schema";
 import { checkPw, endSession, hashPw, startSession } from "./auth";
 import { HttpError, counts, listPosts, meInfo, notify, q, q1, relOf, userRow, visible } from "./q";
 import { route } from "./registry";
@@ -70,6 +70,7 @@ route("PATCH", "/me", async (c) => {
   if (typeof b.bio === "string") patch.bio = b.bio.slice(0, 200);
   if (typeof b.website === "string") patch.website = b.website.trim().slice(0, 100);
   if (b.avatarUrl === null || (typeof b.avatarUrl === "string" && b.avatarUrl.startsWith("/api/media/"))) patch.avatarUrl = b.avatarUrl;
+  if (b.bannerUrl === null || (typeof b.bannerUrl === "string" && b.bannerUrl.startsWith("/api/media/"))) patch.bannerUrl = b.bannerUrl;
   if (typeof b.hideLikes === "boolean") patch.hideLikes = b.hideLikes;
   if (typeof b.isPrivate === "boolean") {
     patch.isPrivate = b.isPrivate;
@@ -104,13 +105,14 @@ route("DELETE", "/me", async (c) => {
 route("GET", "/users/:username", async (c) => {
   const v = c.me.id;
   const u = await q1(sql`
-    select u.id,u.username,u.name,u.bio,u.website,u.avatar_url as "avatarUrl",u.is_private as "isPrivate",u.is_verified as verified,
+    select u.id,u.username,u.name,u.bio,u.website,u.avatar_url as "avatarUrl",u.banner_url as "bannerUrl",u.is_private as "isPrivate",u.is_verified as verified,
       (select count(*) from posts p where p.user_id=u.id)::int as "postCount",
       (select count(*) from follows f where f.following_id=u.id and f.status='accepted')::int as followers,
       (select count(*) from follows f where f.follower_id=u.id and f.status='accepted')::int as following,
       ${relOf(v, sql`u.id`)} as rel,
       exists(select 1 from follows f where f.follower_id=u.id and f.following_id=${v} and f.status='accepted') as "followsMe",
       exists(select 1 from blocks b where b.blocker_id=${v} and b.blocked_id=u.id) as blocked,
+      exists(select 1 from close_friends cf where cf.user_id=${v} and cf.friend_id=u.id) as "isCloseFriend",
       exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now()) as "hasStory",
       exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now() and not exists(select 1 from story_views sv where sv.story_id=s.id and sv.user_id=${v})) as "storyUnseen"
     from users u where u.username=${c.params.username.toLowerCase()}
@@ -131,6 +133,7 @@ route("GET", "/users/:username/posts", async (c) => {
   if (!u) throw new HttpError(404, "Account not found.");
   if (u.isPrivate && u.id !== v && u.rel !== "accepted") return { items: [], next: null, locked: true };
   const kind = c.query.get("kind") || "all";
+  if (kind === "tagged" && u.id !== v) return { items: [], next: null };
   const off = Number(c.query.get("cursor") || 0);
   const where =
     kind === "reel"
@@ -197,6 +200,20 @@ route("POST", "/requests/:userId", async (c) => {
     await db.delete(follows).where(and(eq(follows.followerId, other), eq(follows.followingId, c.me.id), eq(follows.status, "pending")));
   }
   return { ok: true };
+});
+
+route("POST", "/users/:username/close-friends", async (c) => {
+  const me = c.me.id;
+  const target = await q1<{ id: number }>(sql`select id from users where username=${c.params.username.toLowerCase()}`);
+  if (!target || target.id === me) throw new HttpError(404, "Account not found.");
+  const follow = await q1<{ status: string }>(sql`select status from follows where follower_id=${me} and following_id=${target.id}`);
+  if (follow?.status !== "accepted") throw new HttpError(403, "Follow this account before adding it to Close Friends.");
+  if (c.body.on === false) {
+    await db.delete(closeFriends).where(and(eq(closeFriends.userId, me), eq(closeFriends.friendId, target.id)));
+  } else {
+    await db.insert(closeFriends).values({ userId: me, friendId: target.id }).onConflictDoNothing();
+  }
+  return { isCloseFriend: c.body.on !== false };
 });
 
 route("POST", "/users/:username/block", async (c) => {
