@@ -18,6 +18,7 @@ function preview(c: ChatDTO, me: number) {
 
 function NewChat({ onPick, onClose }: { onPick: (id: number) => void; onClose: () => void }) {
   const [items, setItems] = useState<UserLite[] | null>(null);
+  const [q, setQ] = useState("");
   useEffect(() => {
     const t = setTimeout(() => {
       (q.trim() ? api<{ users: UserLite[] }>("/search?q=" + encodeURIComponent(q.trim())).then((d) => d.users) : api<{ items: UserLite[] }>("/share/targets").then((d) => d.items))
