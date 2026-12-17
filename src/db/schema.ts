@@ -113,6 +113,16 @@ export const follows = pgTable(
   (t) => [primaryKey({ columns: [t.followerId, t.followingId] }), index("follows_following_idx").on(t.followingId)],
 );
 
+export const closeFriends = pgTable(
+  "close_friends",
+  {
+    userId: uid("user_id"),
+    friendId: uid("friend_id"),
+    createdAt: ts("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.friendId] }), index("close_friends_friend_idx").on(t.friendId, t.userId)],
+);
+
 export const blocks = pgTable(
   "blocks",
   { blockerId: uid("blocker_id"), blockedId: uid("blocked_id"), createdAt: ts("created_at") },
