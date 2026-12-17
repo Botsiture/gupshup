@@ -12,7 +12,7 @@ const isBig = (t: string) => t.length <= 8 && t.length > 0 && !/[A-Za-z0-9\u0900
 
 function preview(c: ChatDTO, me: number) {
   const mine = c.lastSender === me;
-  const b = c.kind === "image" ? "📷 Photo" : c.kind === "video" ? "🎥 Video" : c.kind === "post" ? "📎 Post share kiya" : c.kind === "story" ? "💌 Replied to story" : c.body || "New chat — say hello 👋";
+  const b = c.kind === "image" ? "📷 Photo" : c.kind === "video" ? "🎥 Video" : c.kind === "post" ? "📎 Shared a post" : c.kind === "story" ? "💌 Replied to story" : c.body || "New chat — say hello 👋";
   return (mine ? "You: " : "") + b;
 }
 
@@ -37,10 +37,10 @@ function NewChat({ onPick, onClose }: { onPick: (id: number) => void; onClose: (
   return (
     <Modal onClose={onClose} title="New message ✉️" width={440}>
       <div style={{ padding: "10px 16px 0" }}>
-        <input className="inp" autoFocus placeholder="Kisko message karna hai?" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="inp" autoFocus placeholder="Who would you like to message?" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="mb" style={{ minHeight: 200, maxHeight: "50dvh" }}>
-        {!items ? <Spinner /> : items.length === 0 ? <p className="sub" style={{ textAlign: "center", padding: 24 }}>Koi nahi mila 🤷</p> : items.map((u) => (
+        {!items ? <Spinner /> : items.length === 0 ? <p className="sub" style={{ textAlign: "center", padding: 24 }}>No people found 🤷</p> : items.map((u) => (
           <div key={u.id} className="li" onClick={() => pick(u)}>
             <Avatar u={u} size={40} />
             <p><b>{u.username}<VB show={u.verified} /></b><small>{u.name}</small></p>
@@ -62,7 +62,7 @@ function Bubble({ m, mine, tight, onReact, onDelete }: { m: MessageDTO; mine: bo
       >
         {m.kind === "image" && m.mediaUrl && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={m.mediaUrl} alt="Bheji gayi photo" loading="lazy" />
+          <img src={m.mediaUrl} alt="Sent photo" loading="lazy" />
         )}
         {m.kind === "video" && m.mediaUrl && <video src={m.mediaUrl} controls playsInline preload="metadata" />}
         {m.kind === "post" &&
@@ -72,7 +72,7 @@ function Bubble({ m, mine, tight, onReact, onDelete }: { m: MessageDTO; mine: bo
               <div><b>@{m.post.username}</b> {m.post.caption}</div>
             </Link>
           ) : (
-            <i style={{ opacity: 0.7 }}>Ye post ab available nahi</i>
+            <i style={{ opacity: 0.7 }}>This post is no longer available</i>
           ))}
         {m.kind === "story" && (
           <div>
@@ -187,7 +187,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
   return (
     <>
       <div className="thr-h">
-        <button className="ib back" onClick={onBack} aria-label="Wapas"><Icon n="back" /></button>
+        <button className="ib back" onClick={onBack} aria-label="Back"><Icon n="back" /></button>
         {other && (
           <>
             <Link href={`/${other.username}`}><Avatar u={other} size={42} ring={other.hasStory ? "new" : undefined} /></Link>
@@ -274,7 +274,7 @@ function MessagesInner() {
           <h1 style={{ fontSize: 20 }}>Pixora</h1>
           <button className="ib lime" onClick={() => setNewChat(true)} aria-label="New message"><Icon n="edit" /></button>
         </div>
-        <input className="inp" style={{ marginBottom: 8, padding: "9px 13px" }} placeholder="Chats me dhundo…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="inp" style={{ marginBottom: 8, padding: "9px 13px" }} placeholder="Search chats…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="cl-s">
           {!chats ? (
             <Spinner />
@@ -311,7 +311,7 @@ function MessagesInner() {
           <Thread key={active} chatId={active} onBack={() => setActive(null)} onChanged={loadChats} />
         ) : (
           <div style={{ flex: 1, display: "grid", placeItems: "center" }}>
-            <Empty em="💌" title="Apni chats yahawill appear here" sub="Kisi dost ko pakdo aur gupshup shuru karo" />
+            <Empty em="💌" title="Your conversations will appear here" sub="Start a conversation with someone you follow." />
           </div>
         )}
       </section>
