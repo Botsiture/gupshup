@@ -27,7 +27,7 @@ function CommentRow({ c, reply, canDelete, onReply, onLike, onDelete }: { c: Com
           {canDelete && <button onClick={onDelete}>Delete</button>}
         </small>
       </div>
-      <button className={"lk" + (c.liked ? " on" : "")} onClick={onLike} aria-label="Comment like karo">
+      <button className={"lk" + (c.liked ? " on" : "")} onClick={onLike} aria-label="Like comment">
         <Icon n="heart" />
         {c.likeCount > 0 ? c.likeCount : ""}
       </button>
@@ -106,7 +106,7 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
             <Icon n="more" />
           </button>
           {onClose && (
-            <button className="xbtn" aria-label="Band karo" onClick={onClose}>
+            <button className="xbtn" aria-label="Close" onClick={onClose}>
               <Icon n="close" />
             </button>
           )}
@@ -130,7 +130,7 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
           ) : p.commentsOff ? (
             <p className="sub" style={{ textAlign: "center", padding: 20 }}>Is post pe comments band hain</p>
           ) : tops.length === 0 ? (
-            <p className="sub" style={{ textAlign: "center", padding: "30px 0" }}>Abhi koi comment nahi — pehle tum bolo 💬</p>
+            <p className="sub" style={{ textAlign: "center", padding: "30px 0" }}>No comments yet — start the conversation 💬</p>
           ) : (
             tops.map((c) => {
               const ks = kids(c.id);
@@ -167,11 +167,11 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
           </div>
           <div style={{ padding: "0 12px 8px", fontSize: 13.5 }}>
             <LikesLine p={p} mine={mine} />
-            <div className="sub" style={{ fontSize: 11.5, marginTop: 2 }}>{timeAgo(p.createdAt)} pehle</div>
+            <div className="sub" style={{ fontSize: 11.5, marginTop: 2 }}>{timeAgo(p.createdAt)} ago</div>
           </div>
           {!p.commentsOff && (
             <form className="cmtbox" style={{ padding: "0 8px" }} onSubmit={send}>
-              <input ref={input} className="inp" placeholder={replyTo ? `@${replyTo.username} ko reply…` : "Comment likho…"} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
+              <input ref={input} className="inp" placeholder={replyTo ? `@${replyTo.username} ko reply…` : "Write a comment…"} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
               {replyTo && (
                 <button type="button" className="xbtn" aria-label="Reply cancel" onClick={() => { setReplyTo(null); setText(""); }}>
                   <Icon n="close" />
@@ -200,7 +200,7 @@ export function PostDetail({ id, onClose }: { id: number; onClose?: () => void }
     return (
       <div className="empty">
         <span className="em">🔒</span>
-        <b>Post nahi mila</b>
+        <b>Post not found</b>
         <p>{err}</p>
       </div>
     );
