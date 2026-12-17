@@ -227,16 +227,12 @@ export default function ProfilePage() {
   return (
     <div className="profile-shell">
       <div className="profile-card lite rise">
-        <div className="profile-topbar">
+        <div className="profile-topbar" aria-label="Profile actions">
           {isMe ? (
             <button className="ib lime" aria-label="Create post" onClick={() => app.openCreate("post")}><Icon n="plus" /></button>
           ) : (
             <button className="ib" aria-label="Back" onClick={() => router.back()}><Icon n="back" /></button>
           )}
-          <div className="profile-handle">
-            <h1>{u.username}<VB show={u.verified} /></h1>
-            {u.isPrivate && <Icon n="lock" size={13} />}
-          </div>
           <button className="ib" aria-label="Profile menu" onClick={() => setMenu(true)}><Icon n="menu" /></button>
         </div>
 
@@ -245,7 +241,7 @@ export default function ProfilePage() {
         </div>
 
         <div className="profile-identity">
-          <button className="profile-avatar" onClick={openStory} aria-label="View story" disabled={!u.hasStory}>
+          <button className={"profile-avatar" + (u.hasStory && data.canView ? (u.storyUnseen ? " has-unseen-story" : " has-seen-story") : "")} onClick={openStory} aria-label="View story" disabled={!u.hasStory}>
             <Avatar u={u} size={104} ring={u.hasStory && data.canView ? (u.storyUnseen ? "new" : "seen") : undefined} />
           </button>
           <div className="profile-name">
@@ -271,8 +267,8 @@ export default function ProfilePage() {
         <div className="profile-actions">
           {isMe ? (
             <>
-              <button className="btn lime" onClick={() => router.push("/settings")}>Edit profile</button>
-              <button className="btn" onClick={copy}>Share profile</button>
+              <button className="btn profile-secondary" onClick={() => router.push("/settings")}>Edit profile</button>
+              <button className="btn profile-secondary" onClick={copy}>Share profile</button>
             </>
           ) : (
             <>
@@ -300,15 +296,20 @@ export default function ProfilePage() {
             <div className="profile-highlights-track">
               {data.highlights.map((h) => (
                 <button key={h.id} className="profile-highlight" onClick={() => openHL(h)} aria-label={h.title}>
-                  <span className="profile-highlight-cover" style={{ background: h.coverUrl ? `center/cover no-repeat url("${h.coverUrl}")` : h.bg || GRADIENTS[0] }}>
-                    <span className="profile-highlight-ring" />
+                  <span className="profile-highlight-cover">
+                    <span
+                      className="profile-highlight-image"
+                      style={h.coverUrl
+                        ? { backgroundImage: `url("${h.coverUrl}")` }
+                        : { background: h.bg || GRADIENTS[0] }}
+                    />
                   </span>
                   <span className="profile-highlight-title">{h.title}</span>
                 </button>
               ))}
               {isMe && (
                 <button className="profile-highlight" onClick={() => setMaker(true)} aria-label="Create highlight">
-                  <span className="profile-highlight-cover profile-highlight-new"><Icon n="plus" size={25} /></span>
+                  <span className="profile-highlight-cover profile-highlight-new"><span className="profile-highlight-image"><Icon n="plus" size={23} /></span></span>
                   <span className="profile-highlight-title">New</span>
                 </button>
               )}
