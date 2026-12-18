@@ -1,6 +1,7 @@
 import "@/server/h_core";
 import "@/server/h_posts";
 import "@/server/h_social";
+import "@/server/h_live";
 import { dispatch } from "@/server/registry";
 
 export const dynamic = "force-dynamic";
