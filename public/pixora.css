@@ -917,3 +917,25 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
   .profile-highlight-cover{width:min(64px,100%)}
 }
 
+
+
+/* ---------- Mobile viewport fit: chat composer and Clips viewport ---------- */
+@media(max-width:760px){
+  .app.messages-mode #view{display:flex;flex-direction:column;min-height:0}
+  .app.messages-mode .chat{flex:1 1 auto;height:auto;min-height:0;grid-template-columns:minmax(0,1fr)}
+  .app.messages-mode .chat .thr{height:100%;min-height:0}
+  .app.messages-mode .chat .thr .msgs{flex:1 1 auto;min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .app.messages-mode .chat .thr .composer{flex:none;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  .app.clips-mode #view{display:block;padding:0;overflow:hidden}
+  .app.clips-mode .clips{height:calc(100% - 96px - env(safe-area-inset-bottom));min-height:0}
+  .app.clips-mode .clip{height:100%;min-height:0;padding:0}
+  .app.clips-mode .cv{height:100%;width:100%;aspect-ratio:auto;border-radius:0;box-shadow:none}
+  .app.clips-mode .cv video{width:100%;height:100%;object-fit:cover}
+  .app.clips-mode .cv .info{bottom:16px}
+  .app.clips-mode .rail2{bottom:16px}
+  .app.clips-mode .prog{bottom:0}
+}
+.mrow{width:100%;min-width:0}
+.mrow.me{flex-direction:row;justify-content:flex-end}
+.mrow.me .mact{order:-1}
+.mb2{display:block;flex:0 1 auto;min-width:0}
