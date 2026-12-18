@@ -51,6 +51,7 @@ function NotesTray() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
     const timer = window.setInterval(() => {
       if (!document.hidden) void load();
@@ -132,12 +133,20 @@ function NewChat({ onPick, onClose }: { onPick: (id: number) => void; onClose: (
   const [items, setItems] = useState<UserLite[] | null>(null);
   const [q, setQ] = useState("");
   useEffect(() => {
+    let alive = true;
     const t = setTimeout(() => {
       (q.trim() ? api<{ users: UserLite[] }>("/search?q=" + encodeURIComponent(q.trim())).then((d) => d.users) : api<{ items: UserLite[] }>("/share/targets").then((d) => d.items))
-        .then(setItems)
-        .catch(() => setItems([]));
+        .then((list) => {
+          if (alive) setItems(list);
+        })
+        .catch(() => {
+          if (alive) setItems([]);
+        });
     }, 180);
-    return () => clearTimeout(t);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
   }, [q]);
   const pick = async (u: UserLite) => {
     const c = await api<{ id: number }>("/chats", { body: { userId: u.id } }).catch(() => null);
@@ -221,6 +230,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const file = useRef<HTMLInputElement>(null);
@@ -292,9 +302,13 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
       }
 
       setTyping(d.typing);
+      setLoadError("");
       return d.messages.length;
     } catch (e) {
-      if (forceFull) toast((e as Error).message);
+      if (forceFull) {
+        toast((e as Error).message);
+        setLoadError((e as Error).message || "Couldn't load messages.");
+      }
       return 0;
     } finally {
       polling.current = false;
@@ -306,7 +320,9 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
     initialized.current = !!cached;
     latestMessageId.current = cached?.messages.reduce((max, message) => Math.max(max, message.id), 0) ?? 0;
     if (!cached) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setMsgs(null);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setOther(null);
     }
     stick.current = true;
@@ -445,7 +461,13 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
       </div>
       <div className="msgs" ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90; }}>
         {!msgs ? (
-          <Spinner />
+          loadError ? (
+            <Empty icon="alert" title="Couldn't load messages" sub={loadError}>
+              <button type="button" className="btn lime" style={{ marginTop: 12 }} onClick={() => { setLoadError(""); void load(true).then(onChanged); }}>Try again</button>
+            </Empty>
+          ) : (
+            <Spinner />
+          )
         ) : msgs.length === 0 ? (
           <Empty icon="message" title="Hello bolo!" sub={other ? `${other.name} Send the first message to` : ""} />
         ) : (
@@ -519,11 +541,40 @@ function MessagesInner() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  const loadChats = useCallback(() => api<{ items: ChatDTO[] }>("/chats").then((d) => setChats(d.items)).catch(() => setChats([])), []);
+  const loadChats = useCallback(
+    () =>
+      api<{ items: ChatDTO[] }>("/chats")
+        .then((d) =>
+          setChats((prev) => {
+            // Keep the list stable between polls when nothing changed so the
+            // whole chat pane does not re-render every few seconds.
+            if (prev && prev.length === d.items.length) {
+              let same = true;
+              for (let i = 0; i < prev.length; i++) {
+                const a = prev[i];
+                const b = d.items[i];
+                if (
+                  a.id !== b.id || a.name !== b.name || a.username !== b.username || a.avatarUrl !== b.avatarUrl ||
+                  a.verified !== b.verified || a.body !== b.body || a.kind !== b.kind || a.lastSender !== b.lastSender ||
+                  a.lastAt !== b.lastAt || a.unread !== b.unread || a.hasStory !== b.hasStory
+                ) {
+                  same = false;
+                  break;
+                }
+              }
+              if (same) return prev;
+            }
+            return d.items;
+          }),
+        )
+        .catch(() => setChats((prev) => prev ?? [])),
+    [],
+  );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadChats();
-    const iv = setInterval(() => !document.hidden && loadChats(), 5000);
+    const iv = setInterval(() => !document.hidden && loadChats(), 6000);
     return () => clearInterval(iv);
   }, [loadChats]);
 

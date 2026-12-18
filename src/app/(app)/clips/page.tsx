@@ -20,6 +20,7 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
   const [mediaError, setMediaError] = useState(false);
   const last = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const inView = useRef(false);
   const [rel, setRel] = useState(post.rel);
 
   useEffect(() => {
@@ -27,9 +28,9 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
     const el = wrap.current;
     const root = el?.closest(".clips");
     if (!v || !el || !root) return;
-    let inView = false;
+    inView.current = false;
     const playIfVisible = () => {
-      if (inView && !document.hidden && v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      if (inView.current && !document.hidden && v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
         v.play().catch(() => {});
       }
     };
@@ -38,20 +39,20 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
       if (entry.isIntersecting) {
         v.preload = "auto";
         if (v.readyState === HTMLMediaElement.HAVE_NOTHING) v.load();
-      } else if (!inView) {
+      } else if (!inView.current) {
         v.preload = "none";
       }
     }, { root, rootMargin: "100% 0px", threshold: 0 });
     const playObserver = new IntersectionObserver(
       ([entry]) => {
-        inView = entry.isIntersecting && entry.intersectionRatio >= 0.65;
-        if (inView) {
+        inView.current = entry.isIntersecting && entry.intersectionRatio >= 0.65;
+        if (inView.current) {
           v.preload = "auto";
           if (v.readyState === HTMLMediaElement.HAVE_NOTHING) v.load();
           playIfVisible();
         } else {
           v.pause();
-          v.currentTime = 0;
+          if (v.readyState > 0) v.currentTime = 0;
         }
       },
       { root, threshold: [0, 0.65, 1] },
@@ -86,6 +87,9 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
   useEffect(() => {
     const volumeUp = (event: KeyboardEvent) => {
       if (event.key !== "AudioVolumeUp" && event.key !== "VolumeUp" && event.keyCode !== 175) return;
+      // Only the clip currently on screen reacts; otherwise every mounted
+      // clip toggles the shared mute state on the same key press.
+      if (!inView.current) return;
       const video = vid.current;
       if (!video || (!muted && !video.muted)) return;
       video.muted = false;

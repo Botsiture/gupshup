@@ -165,10 +165,12 @@ export default function CallPanel({ chatId, meId, other }: { chatId: number; meI
     pendingIce.current = [];
   };
 
+  const ended = !!call && (call.status === "ended" || call.status === "rejected" || call.status === "missed");
+
   useEffect(() => {
     let alive = true;
     const poll = async () => {
-      if (!alive || pollBusy.current) return;
+      if (!alive || pollBusy.current || ended || document.hidden) return;
       pollBusy.current = true;
       try {
         if (!call) {
@@ -218,9 +220,19 @@ export default function CallPanel({ chatId, meId, other }: { chatId: number; meI
       }
     };
     void poll();
-    const timer = window.setInterval(poll, 1200);
-    return () => { alive = false; window.clearInterval(timer); };
-  }, [call, chatId, meId, role, flushIce, stopMedia]);
+    // Idle threads only need a light check for incoming calls; an active call
+    // keeps the faster signalling poll.
+    const timer = window.setInterval(poll, call ? 1200 : 3000);
+    const onVisible = () => {
+      if (!document.hidden) void poll();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [call, ended, chatId, meId, role, flushIce, stopMedia]);
 
   useEffect(() => {
     if (call?.mode === "video" && localVideo.current && localRef.current) localVideo.current.srcObject = localRef.current;
@@ -252,7 +264,6 @@ export default function CallPanel({ chatId, meId, other }: { chatId: number; meI
   };
 
   if (!other) return null;
-  const ended = call?.status === "ended" || call?.status === "rejected" || call?.status === "missed";
   return (
     <>
       <div className="call-launchers">

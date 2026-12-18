@@ -207,7 +207,10 @@ export function PostDetail({ id, onClose }: { id: number; onClose?: () => void }
   const [post, setPost] = useState<PostDTO | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPost(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setErr("");
     api<{ post: PostDTO }>(`/posts/${id}`)
       .then((d) => setPost(d.post))
       .catch((e) => setErr(e.message));

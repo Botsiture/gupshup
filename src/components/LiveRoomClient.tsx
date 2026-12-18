@@ -41,10 +41,12 @@ export default function LiveRoomClient({ roomId }: { roomId: number }) {
   useEffect(() => {
     if (!room || room.status !== "live") return;
     let alive = true;
+    let localPc: RTCPeerConnection | null = null;
     const join = async () => {
       setStatus("joining");
       try {
         const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+        localPc = pc;
         pcRef.current = pc;
         pc.addTransceiver("video", { direction: "recvonly" });
         pc.addTransceiver("audio", { direction: "recvonly" });
@@ -67,7 +69,13 @@ export default function LiveRoomClient({ roomId }: { roomId: number }) {
       }
     };
     void join();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+      localPc?.close();
+      if (pcRef.current === localPc) pcRef.current = null;
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    };
   }, [room, send]);
 
   useEffect(() => {

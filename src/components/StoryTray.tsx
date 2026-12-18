@@ -30,6 +30,7 @@ export default function StoryTray() {
       </div>
     );
 
+  const visibleGroups = groups.filter((g) => g.stories.length > 0);
   return (
     <div className="tray lite rise" style={{ padding: 14, borderRadius: 20, marginBottom: 14 }} aria-label="Stories">
       {groups.map((g, i) => {
@@ -38,7 +39,14 @@ export default function StoryTray() {
           <button
             key={g.user.id}
             className="sti"
-            onClick={() => (g.isMe && !has ? app.openCreate("vibe") : app.openStories(groups.filter((x) => x.stories.length), groups.filter((x) => x.stories.length).indexOf(g)))}
+            onClick={() => {
+              if (g.isMe && !has) {
+                app.openCreate("vibe");
+                return;
+              }
+              const index = visibleGroups.findIndex((x) => x.user.id === g.user.id);
+              if (index >= 0) app.openStories(visibleGroups, index);
+            }}
             aria-label={g.isMe ? "Your story" : `${g.user.username}'s story`}
           >
             <span style={{ position: "relative", display: "inline-grid" }}>

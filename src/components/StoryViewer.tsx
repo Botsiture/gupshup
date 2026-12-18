@@ -11,7 +11,9 @@ const IMAGE_STORY_DURATION = 5000;
 export default function StoryViewer({ groups: initial, start, highlightId, storyId, onClose }: { groups: StoryGroup[]; start: number; highlightId?: number; storyId?: number; onClose: () => void }) {
   const app = useApp();
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
   const [groups, setGroups] = useState(initial);
   const [gi, setGi] = useState(start);
   const [si, setSi] = useState(() => {
@@ -33,13 +35,15 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
 
   const bars = useRef<(HTMLElement | null)[]>([]);
   const vid = useRef<HTMLVideoElement>(null);
-  const hold = useRef(false);
+  const [holding, setHolding] = useState(false);
   const holdAt = useRef(0);
   const ready = useRef(false);
   const paused = useRef(false);
   const seenSet = useRef(new Set<number>());
   const nextRef = useRef<() => void>(() => {});
-  paused.current = hold.current || overlay !== null || typing || confirmDelete !== null;
+  useEffect(() => {
+    paused.current = holding || overlay !== null || typing || confirmDelete !== null;
+  }, [holding, overlay, typing, confirmDelete]);
 
   const next = () => {
     if (!g) return onClose();
@@ -59,8 +63,10 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
     } else setSi(0);
   };
   const prevRef = useRef<() => void>(() => {});
-  nextRef.current = next;
-  prevRef.current = prev;
+  useEffect(() => {
+    nextRef.current = next;
+    prevRef.current = prev;
+  });
 
   // progress loop
   useEffect(() => {
@@ -78,8 +84,11 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
         const v = vid.current;
         if (v && v.duration && bar) {
           bar.style.width = (v.currentTime / v.duration) * 100 + "%";
-          if (paused.current) v.pause();
-          else if (v.paused && ready.current) v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+          if (paused.current) {
+            if (!v.paused) v.pause();
+          } else if (v.paused && !v.ended && ready.current) {
+            v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+          }
         }
       } else if (ready.current && !paused.current) {
         el += dt;
@@ -105,15 +114,22 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
   }, [s, g, gi]);
 
   const hasStorySubOverlay = overlay !== null || confirmDelete !== null;
+  const pendingHistoryBack = useRef(0);
   const subOverlayRef = useRef(hasStorySubOverlay);
-  subOverlayRef.current = hasStorySubOverlay;
+  useEffect(() => {
+    subOverlayRef.current = hasStorySubOverlay;
+  }, [hasStorySubOverlay]);
 
   // Treat the story viewer as one navigation-history entry.
   // Android/browser Back closes this viewer first, then the previous page remains in history.
   useEffect(() => {
     const marker = "__pixoraStoryViewer";
+    if (pendingHistoryBack.current) {
+      window.clearTimeout(pendingHistoryBack.current);
+      pendingHistoryBack.current = 0;
+    }
     const current = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
-    window.history.pushState({ ...current, [marker]: true }, "", window.location.href);
+    if (!current[marker]) window.history.pushState({ ...current, [marker]: true }, "", window.location.href);
     let popped = false;
     const onPop = () => {
       if (subOverlayRef.current) {
@@ -148,28 +164,38 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
       window.removeEventListener("keydown", keydown);
       document.body.style.overflow = oldOverflow;
       window.dispatchEvent(new Event("gs:stories"));
-      if (!popped && window.history.state?.[marker]) window.history.back();
+      if (!popped && window.history.state?.[marker]) {
+        // Defer the pop so React StrictMode's immediate effect re-run can reclaim it.
+        pendingHistoryBack.current = window.setTimeout(() => {
+          pendingHistoryBack.current = 0;
+          if (window.history.state?.[marker]) window.history.back();
+        }, 0);
+      }
     };
     // The callback refs keep this history entry stable while stories advance.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!g || !s) {
-    setTimeout(onClose, 0);
-    return null;
-  }
+  const empty = !g || !s;
+  useEffect(() => {
+    if (!empty) return;
+    const timer = window.setTimeout(() => onCloseRef.current(), 0);
+    return () => window.clearTimeout(timer);
+  }, [empty]);
+
+  if (!g || !s) return null;
 
   const press = (dir: 1 | -1) => ({
     onPointerDown: () => {
       holdAt.current = Date.now();
-      hold.current = true;
+      setHolding(true);
     },
     onPointerUp: () => {
-      hold.current = false;
+      setHolding(false);
       if (Date.now() - holdAt.current < 260) (dir > 0 ? next : prev)();
     },
-    onPointerLeave: () => (hold.current = false),
-    onPointerCancel: () => (hold.current = false),
+    onPointerLeave: () => setHolding(false),
+    onPointerCancel: () => setHolding(false),
   });
 
   const like = async () => {
@@ -283,12 +309,29 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
       <div className="sv-card" key={gi + "-" + g.user.id} style={s.type === "text" ? { background: s.bg || GRADIENTS[0] } : undefined}>
         {s.type === "image" && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={s.id} className="md" src={s.url} alt="" draggable={false} onContextMenu={(e) => e.preventDefault()} onLoad={() => (ready.current = true)} onError={() => (ready.current = true)} />
+          <img
+            key={s.id}
+            className="md"
+            src={s.url}
+            alt=""
+            draggable={false}
+            ref={(el) => {
+              // A cached image may already be complete before onLoad can fire.
+              if (el?.complete && el.naturalWidth > 0) ready.current = true;
+            }}
+            onContextMenu={(e) => e.preventDefault()}
+            onLoad={() => (ready.current = true)}
+            onError={() => (ready.current = true)}
+          />
         )}
         {s.type === "video" && (
           <video
             key={s.id}
-            ref={vid}
+            ref={(el) => {
+              vid.current = el;
+              // A cached video can become ready before React's handler runs.
+              if (el && el.readyState >= 2) ready.current = true;
+            }}
             className="md"
             src={s.url}
             playsInline

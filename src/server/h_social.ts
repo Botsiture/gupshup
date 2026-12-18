@@ -459,6 +459,31 @@ route("POST", "/messages/:id/react", async (c) => {
 
 
 /* ---------------- WebRTC voice/video calls ---------------- */
+// Ringing calls expire after 60s. Pruning is only cleanup: reads already ignore
+// expired ringing rows, so we can do it occasionally instead of on every poll.
+let callsPrunedAt = 0;
+let callsPruneRunning = false;
+async function pruneStaleCalls(column: "conversation_id" | "callee_id", id: number) {
+  if (callsPruneRunning || Date.now() - callsPrunedAt < 12000) return;
+  callsPruneRunning = true;
+  try {
+    if (column === "callee_id") {
+      await db.execute(sql`
+        update call_sessions set status='missed', ended_at=now()
+        where callee_id=${id} and status='ringing' and created_at < now() - interval '60 seconds'
+      `);
+    } else {
+      await db.execute(sql`
+        update call_sessions set status='missed', ended_at=now()
+        where conversation_id=${id} and status='ringing' and created_at < now() - interval '60 seconds'
+      `);
+    }
+    callsPrunedAt = Date.now();
+  } finally {
+    callsPruneRunning = false;
+  }
+}
+
 route("POST", "/chats/:id/calls", async (c) => {
   const chatId = Number(c.params.id);
   const chat = await member(chatId, c.me.id);
@@ -485,14 +510,12 @@ route("POST", "/chats/:id/calls", async (c) => {
 route("GET", "/chats/:id/calls/active", async (c) => {
   const chatId = Number(c.params.id);
   await member(chatId, c.me.id);
-  await db.execute(sql`
-    update call_sessions set status='missed', ended_at=now()
-    where conversation_id=${chatId} and status='ringing' and created_at < now() - interval '60 seconds'
-  `);
+  await pruneStaleCalls("conversation_id", chatId);
   const call = await q1(sql`
     select id, caller_id as "callerId", callee_id as "calleeId", mode, status
     from call_sessions
     where conversation_id=${chatId} and status in ('ringing','active')
+      and (status='active' or created_at > now() - interval '60 seconds')
     order by id desc limit 1
   `);
   return { call: call ?? null };
@@ -500,10 +523,7 @@ route("GET", "/chats/:id/calls/active", async (c) => {
 
 
 route("GET", "/calls/incoming", async (c) => {
-  await db.execute(sql`
-    update call_sessions set status='missed', ended_at=now()
-    where callee_id=${c.me.id} and status='ringing' and created_at < now() - interval '60 seconds'
-  `);
+  await pruneStaleCalls("callee_id", c.me.id);
   const items = await q(sql`
     select cs.id, cs.mode, cs.status, cs.conversation_id as "conversationId",
       u.id as "userId", u.username, u.name, u.avatar_url as "avatarUrl"

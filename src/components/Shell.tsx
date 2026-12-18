@@ -109,7 +109,13 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   };
 
   const refreshCounts = useCallback(() => {
-    api<Counts>("/counts").then(setCounts).catch(() => {});
+    api<Counts>("/counts")
+      .then((next) =>
+        setCounts((prev) =>
+          prev.notifications === next.notifications && prev.messages === next.messages ? prev : next,
+        ),
+      )
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -142,6 +148,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   }, [refreshCounts]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPending(null);
     setPostId(null);
     setUsers(null);
@@ -149,10 +156,15 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     setChatSearch("");
   }, [pathname]);
 
+  const overlayOpen = postId !== null || users !== null || create !== null || stories !== null || sharing !== null;
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("gs:overlay", { detail: overlayOpen }));
+  }, [overlayOpen]);
+
   useEffect(() => {
     if (pathname !== "/clips") return;
     const videos = Array.from(document.querySelectorAll<HTMLVideoElement>(".clips video"));
-    if (postId !== null || users !== null) {
+    if (overlayOpen) {
       videos.forEach((video) => video.pause());
       return;
     }
@@ -161,7 +173,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       const visible = rect.bottom > 0 && rect.top < window.innerHeight;
       if (visible && !document.hidden) video.play().catch(() => {});
     });
-  }, [postId, users, pathname]);
+  }, [overlayOpen, pathname]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {

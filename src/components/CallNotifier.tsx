@@ -40,7 +40,7 @@ export default function CallNotifier() {
       }
     };
     void poll();
-    const timer = window.setInterval(poll, 1800);
+    const timer = window.setInterval(poll, 2500);
     const onVisible = () => { if (!document.hidden) void poll(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => {

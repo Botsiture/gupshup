@@ -62,17 +62,26 @@ function Row({ n, i, onDone }: { n: NotifDTO; i: number; onDone: (id: number) =>
 export default function ActivityPage() {
   const [items, setItems] = useState<NotifDTO[] | null>(null);
   useEffect(() => {
+    let alive = true;
+    let readTimer = 0;
     api<{ items: NotifDTO[] }>("/notifications")
       .then((d) => {
+        if (!alive) return;
         setItems(d.items);
         if (d.items.some((x) => !x.read))
-          setTimeout(() => {
+          readTimer = window.setTimeout(() => {
             api("/notifications/read", { body: {} })
               .then(() => window.dispatchEvent(new Event("gs:counts")))
               .catch(() => {});
           }, 1800);
       })
-      .catch(() => setItems([]));
+      .catch(() => {
+        if (alive) setItems([]);
+      });
+    return () => {
+      alive = false;
+      window.clearTimeout(readTimer);
+    };
   }, []);
   const rm = (id: number) => setItems((l) => (l ?? []).filter((x) => x.id !== id));
   const fresh = (items ?? []).filter((x) => !x.read);
@@ -82,7 +91,7 @@ export default function ActivityPage() {
       <div className="head rise">
         <div>
           <h1>Activity</h1>
-          <p className="sub">See what's happening in your community</p>
+          <p className="sub">See what&apos;s happening in your community</p>
         </div>
       </div>
       {!items ? (

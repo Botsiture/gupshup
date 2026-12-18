@@ -69,13 +69,22 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
   useEffect(() => () => objectUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!tagQuery.trim()) { setTagResults([]); return; }
+    let alive = true;
     const timer = window.setTimeout(() => {
       api<{ users: UserLite[] }>("/search?q=" + encodeURIComponent(tagQuery.trim()))
-        .then((result) => setTagResults(result.users.slice(0, 6)))
-        .catch(() => setTagResults([]));
+        .then((result) => {
+          if (alive) setTagResults(result.users.slice(0, 6));
+        })
+        .catch(() => {
+          if (alive) setTagResults([]);
+        });
     }, 220);
-    return () => window.clearTimeout(timer);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
   }, [tagQuery]);
 
   const clearDraft = () => {
