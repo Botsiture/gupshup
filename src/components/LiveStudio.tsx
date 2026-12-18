@@ -170,7 +170,7 @@ export default function LiveStudio({ onClose }: { onClose: () => void }) {
         <div className="live-controls">
           <input className="inp" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} placeholder="Add a title for your live…" />
           {error && <p className="err">{error}</p>}
-          <button className="btn live-start" type="button" onClick={() => void startLive()}><Icon n="radio" /> Go live</button>
+          <button className="btn live-start" type="button" onClick={() => void startLive()}><Icon n="clips" /> Go live</button>
           <small className="sub">Beta: direct WebRTC connections support up to 4 viewers. Some mobile networks may need a TURN relay.</small>
         </div>
       ) : (

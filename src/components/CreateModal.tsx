@@ -51,6 +51,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [overlayText, setOverlayText] = useState("");
   const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [cropMode, setCropMode] = useState<"cover" | "contain">("cover");
   const [textMode, setTextMode] = useState(false);
   const [bg, setBg] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -94,6 +95,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
     setPollOptions(["", ""]);
     setOverlayText("");
     setAudioFile(null);
+    setCropMode("cover");
     setTextMode(false);
     setTagged([]);
     setSelected(0);
@@ -295,7 +297,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
                   <textarea value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="What's on your mind?" maxLength={280} />
                 </div>
               ) : current ? (
-                <div className="creator-media-preview" style={{ aspectRatio: previewAspect, maxHeight: tab === "post" ? "min(58dvh,520px)" : "min(68dvh,620px)" }}>
+                <div className="creator-media-preview" style={{ aspectRatio: previewAspect, maxHeight: tab === "post" ? "min(58dvh,520px)" : "min(68dvh,620px)", ["--creator-fit" as string]: cropMode }}>
                   {current.type === "video"
                     ? <video src={current.url} controls playsInline style={{ filter: mediaFilter }} />
                     : <img src={current.url} alt="Selected media preview" style={{ filter: mediaFilter }} />}
@@ -323,6 +325,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
             />
             <div className="creator-tools">
               {tab !== "vibe" && <span className="creator-ratio"><Icon n="crop" size={14} /> {tab === "post" ? "1:1 square" : "9:16 vertical"}</span>}
+              {tab === "post" && <button type="button" className={"creator-fit-button" + (cropMode === "contain" ? " on" : "")} onClick={() => setCropMode(cropMode === "cover" ? "contain" : "cover")}><Icon n="crop" /> {cropMode === "cover" ? "Crop" : "Fit"}</button>}
               {Object.entries(FILTERS).map(([key, value]) => <button key={key} type="button" className={filter === key ? "on" : ""} onClick={() => setFilter(key)}><span style={{ backgroundImage: current ? "url(" + current.url + ")" : undefined, filter: value.css }} />{value.label}</button>)}
             </div>
             <div className="creator-edit-bottom">
