@@ -79,9 +79,11 @@ export const colorOf = (s: string) => PAL[[...s].reduce((a, c) => a + c.charCode
 export function Avatar({ u, size = 40, ring }: { u: { avatarUrl: string | null; username: string; name?: string }; size?: number; ring?: "new" | "seen" | null }) {
   const [loaded, setLoaded] = useState(false);
   const [bad, setBad] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     setLoaded(false);
     setBad(false);
+    setRetry(0);
   }, [u.avatarUrl]);
 
   const inner = size - (ring ? 10 : 0);
@@ -97,12 +99,17 @@ export function Avatar({ u, size = 40, ring }: { u: { avatarUrl: string | null; 
         // eslint-disable-next-line @next/next/no-img-element
         <img
           className="av-img"
-          src={u.avatarUrl!}
+          src={retry ? `${u.avatarUrl}${u.avatarUrl!.includes("?") ? "&" : "?"}pixora_retry=${retry}` : u.avatarUrl!}
           alt=""
           decoding="async"
+          loading="lazy"
           style={{ opacity: loaded ? 1 : 0 }}
           onLoad={() => setLoaded(true)}
-          onError={() => setBad(true)}
+          onError={() => {
+            setLoaded(false);
+            if (retry < 1) setRetry(1);
+            else setBad(true);
+          }}
         />
       )}
     </span>
