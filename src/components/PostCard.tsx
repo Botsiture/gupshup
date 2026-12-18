@@ -105,18 +105,22 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
   const [edit, setEdit] = useState(false);
   const [confirmAction, setConfirmAction] = useState<"delete" | "block" | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+  const likeBusy = useRef(false);
   useEffect(() => setP(initial), [initial]);
   const mine = p.userId === app.me.id;
 
   const like = async (on: boolean) => {
-    if (p.liked === on) return;
-    setP((x) => ({ ...x, liked: on, likeCount: x.likeCount + (on ? 1 : -1) }));
+    if (likeBusy.current || p.liked === on) return;
+    likeBusy.current = true;
+    setP((x) => ({ ...x, liked: on, likeCount: Math.max(0, x.likeCount + (on ? 1 : -1)) }));
     try {
-      const d = await api<{ likeCount: number }>(`/posts/${p.id}/like`, { body: { on } });
-      setP((x) => ({ ...x, likeCount: d.likeCount }));
+      const d = await api<{ liked: boolean; likeCount: number }>(`/posts/${p.id}/like`, { body: { on } });
+      setP((x) => ({ ...x, liked: d.liked, likeCount: d.likeCount }));
     } catch (e) {
-      setP((x) => ({ ...x, liked: !on, likeCount: x.likeCount + (on ? -1 : 1) }));
+      setP((x) => ({ ...x, liked: !on, likeCount: Math.max(0, x.likeCount + (on ? -1 : 1)) }));
       app.toast((e as Error).message);
+    } finally {
+      likeBusy.current = false;
     }
   };
   const save = async () => {
