@@ -355,7 +355,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
         mediaUrl: raw.mediaUrl ?? (typeof b.mediaUrl === "string" ? b.mediaUrl : null),
         postId: raw.postId ?? (typeof b.postId === "number" ? b.postId : null),
         readAt: raw.readAt ? new Date(raw.readAt).toISOString() : null,
-        createdAt: raw.createdAt ? new Date(raw.createdAt).toISOString() : new Date().toISOString(),
+        createdAt: raw.createdAt ? new Date(String(raw.createdAt)).toISOString() : new Date().toISOString(),
         reactions: raw.reactions ?? null,
         post: raw.post ?? null,
       };
