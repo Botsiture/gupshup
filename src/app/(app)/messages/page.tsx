@@ -57,10 +57,6 @@ function NotesTray() {
     return () => window.clearInterval(timer);
   }, [load]);
 
-  useEffect(() => {
-    setDraft(mine?.text ?? "");
-  }, [mine?.text]);
-
   const save = async () => {
     const text = draft.trim();
     if (!text) {
@@ -93,7 +89,7 @@ function NotesTray() {
       <section className="notes-tray" aria-label="Notes">
         <div className="notes-heading">Notes</div>
         <div className="notes-track">
-          <button type="button" className="note-item" onClick={() => setEditing(true)} aria-label="Create or edit your note">
+          <button type="button" className="note-item" onClick={() => { setDraft(mine?.text ?? ""); setEditing(true); }} aria-label="Create or edit your note">
             <span className="note-bubble">{mine?.text ?? "Add a note…"}</span>
             <Avatar u={me} size={52} />
             <small>Your note</small>
@@ -342,7 +338,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
         mediaUrl: raw.mediaUrl ?? null,
         postId: raw.postId ?? null,
         readAt: raw.readAt ? new Date(raw.readAt).toISOString() : null,
-        createdAt: raw.createdAt instanceof Date ? raw.createdAt.toISOString() : String(raw.createdAt),
+        createdAt: String(raw.createdAt),
         reactions: raw.reactions ?? null,
         post: raw.post ?? null,
       };
@@ -507,7 +503,7 @@ function MessagesInner() {
             aria-label="Search conversations"
             autoComplete="off"
           />
-          {chatSearch && <button type="button" className="chat-search-clear" aria-label="Clear chat search" onClick={() => setChatSearch("")}><Icon n="close" size={15} /></button>}
+          {chatSearch && <button type="button" className="chat-search-clear" aria-label="Clear chat search" onClick={() => setChatSearch("")}><Icon n="x" size={15} /></button>}
         </div>
         <div className="cl-s">
           {!chats ? (
