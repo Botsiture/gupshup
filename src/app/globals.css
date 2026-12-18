@@ -98,7 +98,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 /* ---------- avatars & rings ---------- */
-.av{width:var(--s,40px);height:var(--s,40px);border-radius:50%;object-fit:cover;flex:none;display:grid;place-items:center;font-weight:700;font-size:calc(var(--s,40px)*.34);color:#111;background:var(--c,#a99bff);overflow:hidden;user-select:none}
+.av{position:relative;isolation:isolate;width:var(--s,40px);height:var(--s,40px);border-radius:50%;object-fit:cover;flex:none;display:grid;place-items:center;font-weight:700;font-size:calc(var(--s,40px)*.34);color:#111;background:var(--c,#a99bff);overflow:hidden;user-select:none}
 .avr{display:inline-grid;flex:none;padding:2.5px;border-radius:50%;background:rgba(255,255,255,.18);transition:transform .35s var(--ease)}
 .avr.new{background:conic-gradient(from 200deg,var(--lime),#4fd8ff,#a99bff,#ff6bbb,var(--lime))}
 .avr>.av{border:2.5px solid #0c1015;box-sizing:content-box}
@@ -921,4 +921,4 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
 
 /* ---------- Avatar photo layer: letters show instantly, photo fades in ---------- */
 .av .av-initials{position:relative;line-height:1;pointer-events:none}
-.av .av-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;transition:opacity .28s ease;will-change:opacity}
+.av .av-img{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;border-radius:50%;transition:opacity .22s ease;will-change:opacity;pointer-events:none}
