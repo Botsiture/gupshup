@@ -42,6 +42,7 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
   const [replyTo, setReplyTo] = useState<CommentDTO | null>(null);
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
+  const commentLikeBusy = useRef(new Set<number>());
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
 
@@ -69,13 +70,28 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
   };
 
   const likeC = async (c: CommentDTO) => {
+    if (commentLikeBusy.current.has(c.id)) return;
+    commentLikeBusy.current.add(c.id);
     const on = !c.liked;
-    setComments((l) => l!.map((x) => (x.id === c.id ? { ...x, liked: on, likeCount: x.likeCount + (on ? 1 : -1) } : x)));
-    api(`/comments/${c.id}/like`, { body: { on } }).catch(() => {});
+    setComments((l) => (l ?? []).map((x) => (x.id === c.id ? { ...x, liked: on, likeCount: Math.max(0, x.likeCount + (on ? 1 : -1)) } : x)));
+    try {
+      await api(`/comments/${c.id}/like`, { body: { on } });
+    } catch (error) {
+      setComments((l) => (l ?? []).map((x) => (x.id === c.id ? { ...x, liked: c.liked, likeCount: c.likeCount } : x)));
+      app.toast((error as Error).message);
+    } finally {
+      commentLikeBusy.current.delete(c.id);
+    }
   };
   const delC = async (c: CommentDTO) => {
-    setComments((l) => l!.filter((x) => x.id !== c.id && x.parentId !== c.id));
-    api(`/comments/${c.id}`, { method: "DELETE" }).catch(() => {});
+    const previous = comments ?? [];
+    setComments(previous.filter((x) => x.id !== c.id && x.parentId !== c.id));
+    try {
+      await api(`/comments/${c.id}`, { method: "DELETE" });
+    } catch (error) {
+      setComments(previous);
+      app.toast((error as Error).message);
+    }
   };
   const reply = (c: CommentDTO) => {
     setReplyTo(c);
