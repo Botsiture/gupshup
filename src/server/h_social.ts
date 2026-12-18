@@ -288,25 +288,64 @@ route("POST", "/chats", async (c) => {
 route("GET", "/chats/:id/messages", async (c) => {
   const v = c.me.id;
   const chatId = Number(c.params.id);
-  const m = await member(chatId, v);
-  await db.execute(sql`update messages set read_at=now() where conversation_id=${chatId} and sender_id<>${v} and read_at is null`);
-  const rows = await q(sql`
-    select * from (
-      select m.id, m.sender_id as "senderId", m.kind, m.body, m.media_url as "mediaUrl", m.post_id as "postId", m.read_at as "readAt", m.created_at as "createdAt",
-        (select json_agg(json_build_object('emoji',r.emoji,'userId',r.user_id)) from message_reactions r where r.message_id=m.id) as reactions,
-        (select json_build_object('id',p.id,'username',pu.username,'url',pm.url,'type',pm.type,'caption',left(p.caption,80))
-           from posts p join users pu on pu.id=p.user_id left join post_media pm on pm.post_id=p.id and pm.position=0 where p.id=m.post_id) as post
-      from messages m where m.conversation_id=${chatId} order by m.id desc limit 120
-    ) t order by id asc`);
-  const other = await q1(sql`select ${userRow(v)}, exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now()) as "hasStory" from users u where u.id=${m.other}`);
-  return { messages: rows, other, typing: (typing.get(chatId) ?? 0) > Date.now() };
-});
+  const chat = await member(chatId, v);
+  const hasAfter = c.query.has("after");
+  const rawAfter = Number(c.query.get("after") || 0);
+  const afterId = Number.isSafeInteger(rawAfter) && rawAfter >= 0 ? rawAfter : 0;
 
-const BOT = {
-  text: ["Haha, well said!", "Oh wow, tell me more. What's happening?", "Great idea. Let's do it.", "Okay, okay. What happened next?", "Absolutely. Done.", "That was hilarious", "Shall we catch up over coffee?", "Seriously? I was just thinking the same thing"],
-  image: ["What a great photo!", "This belongs on a wallpaper"],
-  post: ["Love this post. Thanks for sharing!", "Haha, this one could go viral"],
-};
+  // Mark only newly delivered incoming messages as read during incremental polls.
+  await db.execute(sql`
+    update messages set read_at=now()
+    where conversation_id=${chatId}
+      and sender_id<>${v}
+      and read_at is null
+      ${hasAfter ? sql`and id>${afterId}` : sql` `}
+  `);
+
+  const columns = sql`
+    m.id, m.sender_id as "senderId", m.kind, m.body, m.media_url as "mediaUrl",
+    m.post_id as "postId", m.read_at as "readAt", m.created_at as "createdAt",
+    (select json_agg(json_build_object('emoji',r.emoji,'userId',r.user_id))
+      from message_reactions r where r.message_id=m.id) as reactions,
+    (select json_build_object('id',p.id,'username',pu.username,'url',pm.url,'type',pm.type,'caption',left(p.caption,80))
+      from posts p join users pu on pu.id=p.user_id
+      left join post_media pm on pm.post_id=p.id and pm.position=0
+      where p.id=m.post_id) as post
+  `;
+
+  const rows = hasAfter
+    ? await q(sql`
+        select ${columns}
+        from messages m
+        where m.conversation_id=${chatId} and m.id>${afterId}
+        order by m.id asc
+        limit 60
+      `)
+    : await q(sql`
+        select * from (
+          select ${columns}
+          from messages m
+          where m.conversation_id=${chatId}
+          order by m.id desc
+          limit 80
+        ) recent
+        order by id asc
+      `);
+
+  const other = hasAfter
+    ? undefined
+    : await q1(sql`
+        select ${userRow(v)},
+          exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now()) as "hasStory"
+        from users u where u.id=${chat.other}
+      `);
+
+  return {
+    messages: rows,
+    ...(other ? { other } : {}),
+    typing: (typing.get(chatId) ?? 0) > Date.now(),
+  };
+});
 
 route("POST", "/chats/:id/messages", async (c) => {
   const v = c.me.id;
