@@ -194,7 +194,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const isProfileRoute =
     /^\/[^/]+\/?$/.test(pathname) &&
     !["/explore", "/messages", "/activity", "/settings"].includes(pathname);
-  const hideTop = pathname === "/clips" || pathname === "/activity" || isProfileRoute;
+  const hideTop = pathname === "/clips" || pathname === "/activity" || pathname === "/messages" || isProfileRoute;
 
   const NAV = [
     { k: "feed", href: "/", label: "Feed", icon: "home" },
