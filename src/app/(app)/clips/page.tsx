@@ -23,33 +23,52 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
   useEffect(() => {
     const v = vid.current;
     const el = wrap.current;
-    if (!v || !el) return;
+    const root = el?.closest(".clips");
+    if (!v || !el || !root) return;
     let inView = false;
     const playIfVisible = () => {
-      if (inView && !document.hidden) v.play().catch(() => {});
+      if (inView && !document.hidden && v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        v.play().catch(() => {});
+      }
     };
-    const io = new IntersectionObserver(
-      ([e]) => {
-        inView = e.isIntersecting && e.intersectionRatio >= 0.65;
+    // Buffer the adjacent clip before it reaches the snap position.
+    const preloadObserver = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        v.preload = "auto";
+        if (v.readyState === HTMLMediaElement.HAVE_NOTHING) v.load();
+      } else if (!inView) {
+        v.preload = "none";
+      }
+    }, { root, rootMargin: "100% 0px", threshold: 0 });
+    const playObserver = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry.isIntersecting && entry.intersectionRatio >= 0.65;
         if (inView) {
           v.preload = "auto";
+          if (v.readyState === HTMLMediaElement.HAVE_NOTHING) v.load();
           playIfVisible();
         } else {
           v.pause();
           v.currentTime = 0;
-          v.preload = "none";
         }
       },
-      { root: el.closest(".clips"), threshold: [0, 0.65, 1] },
+      { root, threshold: [0, 0.65, 1] },
     );
+    const onReady = () => playIfVisible();
     const onVisibility = () => {
       if (document.hidden) v.pause();
       else playIfVisible();
     };
-    io.observe(el);
+    preloadObserver.observe(el);
+    playObserver.observe(el);
+    v.addEventListener("canplay", onReady);
+    v.addEventListener("loadeddata", onReady);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      io.disconnect();
+      preloadObserver.disconnect();
+      playObserver.disconnect();
+      v.removeEventListener("canplay", onReady);
+      v.removeEventListener("loadeddata", onReady);
       document.removeEventListener("visibilitychange", onVisibility);
       v.pause();
     };
