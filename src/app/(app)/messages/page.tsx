@@ -212,7 +212,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
   useEffect(() => {
     const el = box.current;
     if (el && stick.current) el.scrollTo({ top: el.scrollHeight, behavior: "auto" });
-  }, [msgs?.length, typing]);
+  }, [msgs?.length, msgs?.[msgs.length - 1]?.id, msgs?.[msgs.length - 1]?.createdAt, typing]);
 
   const post = async (b: Record<string, unknown>): Promise<boolean> => {
     setSending(true);
