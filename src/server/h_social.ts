@@ -247,6 +247,53 @@ route("DELETE", "/highlights/:id", async (c) => {
   return { ok: true };
 });
 
+/* ---------------- Notes (24-hour follower notes) ---------------- */
+route("GET", "/notes", async (c) => {
+  const v = c.me.id;
+  const items = await q(sql`
+    select n.id, n.user_id as "userId", u.username, u.name,
+      u.avatar_url as "avatarUrl", u.is_verified as verified,
+      n.text, n.created_at as "createdAt", n.expires_at as "expiresAt",
+      (n.user_id=${v}) as "isMe"
+    from notes n
+    join users u on u.id=n.user_id
+    where n.expires_at>now()
+      and (
+        n.user_id=${v}
+        or exists (
+          select 1 from follows f
+          where f.follower_id=${v} and f.following_id=n.user_id and f.status='accepted'
+        )
+      )
+      and not exists (
+        select 1 from blocks b
+        where (b.blocker_id=${v} and b.blocked_id=n.user_id)
+           or (b.blocker_id=n.user_id and b.blocked_id=${v})
+      )
+    order by (n.user_id=${v}) desc, n.created_at desc
+    limit 32
+  `);
+  return { items };
+});
+
+route("POST", "/notes", async (c) => {
+  const text = String(c.body.text ?? "").trim();
+  if (!text || text.length > 60) throw new HttpError(400, "A note must contain 1–60 characters.");
+  const note = await q1(sql`
+    insert into notes (user_id, text, created_at, expires_at)
+    values (${c.me.id}, ${text}, now(), now() + interval '24 hours')
+    on conflict (user_id) do update
+      set text=excluded.text, created_at=now(), expires_at=now() + interval '24 hours'
+    returning id, user_id as "userId", text, created_at as "createdAt", expires_at as "expiresAt"
+  `);
+  return { note };
+});
+
+route("DELETE", "/notes", async (c) => {
+  await db.execute(sql`delete from notes where user_id=${c.me.id}`);
+  return { ok: true };
+});
+
 /* ---------------- chats (gupshup) ---------------- */
 const typing: Map<number, number> = ((globalThis as any).__gsTyping ??= new Map());
 
@@ -408,6 +455,113 @@ route("POST", "/messages/:id/react", async (c) => {
   else
     await db.execute(sql`insert into message_reactions (message_id, user_id, emoji) values (${id}, ${c.me.id}, ${reaction}) on conflict (message_id, user_id) do update set emoji=excluded.emoji`);
   return { ok: true };
+});
+
+
+/* ---------------- WebRTC voice/video calls ---------------- */
+route("POST", "/chats/:id/calls", async (c) => {
+  const chatId = Number(c.params.id);
+  const chat = await member(chatId, c.me.id);
+  await db.execute(sql`
+    update call_sessions set status='missed', ended_at=now()
+    where conversation_id=${chatId} and status='ringing' and created_at < now() - interval '60 seconds'
+  `);
+  const active = await q1(sql`
+    select id from call_sessions
+    where conversation_id=${chatId} and status in ('ringing','active')
+      and created_at > now() - interval '10 minutes'
+    order by id desc limit 1
+  `);
+  if (active) throw new HttpError(409, "A call is already in progress.");
+  const mode = c.body.mode === "video" ? "video" : "audio";
+  const call = await q1(sql`
+    insert into call_sessions (conversation_id, caller_id, callee_id, mode, status)
+    values (${chatId}, ${c.me.id}, ${chat.other}, ${mode}, 'ringing')
+    returning id, caller_id as "callerId", callee_id as "calleeId", mode, status
+  `);
+  return { call };
+});
+
+route("GET", "/chats/:id/calls/active", async (c) => {
+  const chatId = Number(c.params.id);
+  await member(chatId, c.me.id);
+  await db.execute(sql`
+    update call_sessions set status='missed', ended_at=now()
+    where conversation_id=${chatId} and status='ringing' and created_at < now() - interval '60 seconds'
+  `);
+  const call = await q1(sql`
+    select id, caller_id as "callerId", callee_id as "calleeId", mode, status
+    from call_sessions
+    where conversation_id=${chatId} and status in ('ringing','active')
+    order by id desc limit 1
+  `);
+  return { call: call ?? null };
+});
+
+
+route("GET", "/calls/incoming", async (c) => {
+  await db.execute(sql`
+    update call_sessions set status='missed', ended_at=now()
+    where callee_id=${c.me.id} and status='ringing' and created_at < now() - interval '60 seconds'
+  `);
+  const items = await q(sql`
+    select cs.id, cs.mode, cs.status, cs.conversation_id as "conversationId",
+      u.id as "userId", u.username, u.name, u.avatar_url as "avatarUrl"
+    from call_sessions cs
+    join users u on u.id=cs.caller_id
+    where cs.callee_id=${c.me.id} and cs.status='ringing'
+      and cs.created_at > now() - interval '60 seconds'
+    order by cs.id desc limit 5
+  `);
+  return { items };
+});
+
+route("GET", "/calls/:id/signals", async (c) => {
+  const callId = Number(c.params.id);
+  const call = await q1(sql`select id, caller_id as "callerId", callee_id as "calleeId", status from call_sessions where id=${callId}`);
+  if (!call || (call.callerId !== c.me.id && call.calleeId !== c.me.id)) throw new HttpError(404, "Call not found");
+  const rawAfter = Number(c.query.get("after") || 0);
+  const after = Number.isSafeInteger(rawAfter) && rawAfter >= 0 ? rawAfter : 0;
+  const signals = await q(sql`
+    select id, sender_id as "senderId", kind, payload
+    from call_signals where call_id=${callId} and id > ${after}
+    order by id asc limit 100
+  `);
+  return { status: call.status, signals };
+});
+
+route("POST", "/calls/:id/signals", async (c) => {
+  const callId = Number(c.params.id);
+  const call = await q1(sql`select id, caller_id as "callerId", callee_id as "calleeId", status from call_sessions where id=${callId}`);
+  if (!call || (call.callerId !== c.me.id && call.calleeId !== c.me.id)) throw new HttpError(404, "Call not found");
+  if (!["ringing","active"].includes(call.status)) throw new HttpError(409, "This call has ended.");
+  const kind = ["offer","answer","ice"].includes(c.body.kind) ? c.body.kind : "";
+  if (!kind) throw new HttpError(400, "Invalid call signal.");
+  const payload = JSON.stringify(c.body.payload ?? {});
+  if (payload.length > 50000) throw new HttpError(413, "Call signal is too large.");
+  await db.execute(sql`
+    insert into call_signals (call_id, sender_id, kind, payload)
+    values (${callId}, ${c.me.id}, ${kind}, ${payload}::jsonb)
+  `);
+  return { ok: true };
+});
+
+route("PATCH", "/calls/:id/status", async (c) => {
+  const callId = Number(c.params.id);
+  const call = await q1(sql`select id, caller_id as "callerId", callee_id as "calleeId", status from call_sessions where id=${callId}`);
+  if (!call || (call.callerId !== c.me.id && call.calleeId !== c.me.id)) throw new HttpError(404, "Call not found");
+  const next = ["active","rejected","ended"].includes(c.body.status) ? c.body.status : "";
+  if (!next) throw new HttpError(400, "Invalid call status.");
+  if ((next === "active" || next === "rejected") && call.calleeId !== c.me.id) throw new HttpError(403, "Only the receiver can answer or decline.");
+  if (call.status === "ended" || call.status === "rejected" || call.status === "missed") return { status: call.status };
+  await db.execute(sql`
+    update call_sessions
+    set status=${next},
+        answered_at=case when ${next}='active' then now() else answered_at end,
+        ended_at=case when ${next} in ('rejected','ended') then now() else ended_at end
+    where id=${callId}
+  `);
+  return { status: next };
 });
 
 export { conversations };

@@ -238,6 +238,18 @@ export const messageReactions = pgTable(
   (t) => [primaryKey({ columns: [t.messageId, t.userId] })],
 );
 
+export const notes = pgTable(
+  "notes",
+  {
+    id: serial("id").primaryKey(),
+    userId: uid("user_id"),
+    text: text("text").notNull(),
+    createdAt: ts("created_at"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex("notes_user_idx").on(t.userId), index("notes_expiry_idx").on(t.expiresAt)],
+);
+
 export const notifications = pgTable(
   "notifications",
   {

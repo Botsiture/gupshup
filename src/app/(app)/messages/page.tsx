@@ -6,6 +6,7 @@ import { api, compressImage, timeAgo, uploadFile } from "@/lib/client";
 import type { ChatDTO, MessageDTO, UserLite } from "@/lib/types";
 import { useApp } from "@/components/app";
 import { Avatar, Empty, Icon, Modal, Spinner, VB } from "@/components/ui";
+import CallPanel from "@/components/CallPanel";
 
 const isBig = (t: string) => t.length <= 8 && t.length > 0 && !/[A-Za-z0-9\u0900-\u097F]/.test(t);
 
@@ -17,6 +18,115 @@ function preview(c: ChatDTO, me: number) {
 
 const threadCache = new Map<number, { messages: MessageDTO[]; other: UserLite & { hasStory?: boolean } }>();
 let chatListCache: ChatDTO[] | null = null;
+
+type NoteDTO = {
+  id: number;
+  userId: number;
+  username: string;
+  name: string;
+  avatarUrl: string | null;
+  verified: boolean;
+  text: string;
+  createdAt: string;
+  expiresAt: string;
+  isMe: boolean;
+};
+
+function NotesTray() {
+  const { me, toast } = useApp();
+  const [notes, setNotes] = useState<NoteDTO[] | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [viewing, setViewing] = useState<NoteDTO | null>(null);
+  const mine = notes?.find((note) => note.isMe) ?? null;
+  const others = (notes ?? []).filter((note) => !note.isMe);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await api<{ items: NoteDTO[] }>("/notes");
+      setNotes(data.items);
+    } catch {
+      setNotes((current) => current ?? []);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  const save = async () => {
+    const text = draft.trim();
+    if (!text) {
+      toast("Write a note first.");
+      return;
+    }
+    try {
+      await api("/notes", { body: { text } });
+      await load();
+      setEditing(false);
+      toast("Note shared for 24 hours.");
+    } catch (error) {
+      toast((error as Error).message);
+    }
+  };
+
+  const remove = async () => {
+    try {
+      await api("/notes", { method: "DELETE" });
+      await load();
+      setEditing(false);
+      toast("Note deleted.");
+    } catch (error) {
+      toast((error as Error).message);
+    }
+  };
+
+  return (
+    <>
+      <section className="notes-tray" aria-label="Notes">
+        <div className="notes-heading">Notes</div>
+        <div className="notes-track">
+          <button type="button" className="note-item" onClick={() => { setDraft(mine?.text ?? ""); setEditing(true); }} aria-label="Create or edit your note">
+            <span className="note-bubble">{mine?.text ?? "Add a note…"}</span>
+            <Avatar u={me} size={52} />
+            <small>Your note</small>
+          </button>
+          {others.map((note) => (
+            <button type="button" className="note-item" key={note.id} onClick={() => setViewing(note)}>
+              <span className="note-bubble">{note.text}</span>
+              <Avatar u={note} size={52} />
+              <small>@{note.username}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+      {editing && (
+        <Modal onClose={() => setEditing(false)} title="Share a note" width={420}>
+          <div style={{ padding: "8px 16px 16px", display: "grid", gap: 10 }}>
+            <textarea className="inp" rows={3} maxLength={60} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Share a thought…" />
+            <small className="sub">{draft.length}/60 · Visible to people you follow for 24 hours</small>
+            <button className="btn lime" onClick={save}>Share note</button>
+            {mine && <button className="btn" onClick={remove}>Delete current note</button>}
+          </div>
+        </Modal>
+      )}
+      {viewing && (
+        <Modal onClose={() => setViewing(null)} title={"@" + viewing.username} width={360}>
+          <div style={{ padding: 20, display: "grid", justifyItems: "center", gap: 12, textAlign: "center" }}>
+            <Avatar u={viewing} size={64} />
+            <b>{viewing.name}</b>
+            <p>{viewing.text}</p>
+            <small className="sub">Notes disappear after 24 hours.</small>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
 
 function NewChat({ onPick, onClose }: { onPick: (id: number) => void; onClose: () => void }) {
   const [items, setItems] = useState<UserLite[] | null>(null);
@@ -134,8 +244,24 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
 
       if (!incremental) {
         initialized.current = true;
-        latestMessageId.current = d.messages.reduce((max, message) => Math.max(max, message.id), 0);
-        setMsgs(d.messages);
+        const serverMaxId = d.messages.reduce((max, message) => Math.max(max, message.id), 0);
+        latestMessageId.current = Math.max(latestMessageId.current, serverMaxId);
+        setMsgs((current) => {
+          // A full history request can finish after a new send has already been
+          // confirmed. Keep those newer local rows instead of replacing them
+          // with the older snapshot returned by the in-flight request.
+          const merged = [...d.messages];
+          for (const local of current ?? []) {
+            if (
+              (local.id < 0 || local.id > serverMaxId) &&
+              !merged.some((message) => message.id === local.id)
+            ) {
+              merged.push(local);
+            }
+          }
+          merged.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id - b.id);
+          return merged;
+        });
         if (d.other) setOther(d.other);
       } else if (d.messages.length) {
         latestMessageId.current = d.messages.reduce((max, message) => Math.max(max, message.id), after);
@@ -153,7 +279,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
             if (pendingIndex >= 0) merged.splice(pendingIndex, 1);
             if (!merged.some((message) => message.id === incoming.id)) merged.push(incoming);
           }
-          merged.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id);
+          merged.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id - b.id);
           return merged;
         });
       }
@@ -214,13 +340,34 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
     if (el && stick.current) el.scrollTo({ top: el.scrollHeight, behavior: "auto" });
   }, [msgs?.length, msgs ? msgs[msgs.length - 1]?.id : null, msgs ? msgs[msgs.length - 1]?.createdAt : null, typing]);
 
-  const post = async (b: Record<string, unknown>): Promise<boolean> => {
+  const post = async (b: Record<string, unknown>, optimisticId?: number): Promise<boolean> => {
     setSending(true);
     stick.current = true;
     try {
-      await api(`/chats/${chatId}/messages`, { body: b });
-      await load();
+      const result = await api<{ message: Partial<MessageDTO> & { id: number; senderId: number; kind: string; createdAt: string | Date } }>(`/chats/${chatId}/messages`, { body: b });
+      const raw = result.message;
+      if (!raw?.id) throw new Error("The server did not confirm the sent message.");
+      const saved: MessageDTO = {
+        id: Number(raw.id),
+        senderId: Number(raw.senderId),
+        kind: raw.kind as MessageDTO["kind"],
+        body: String(raw.body ?? b.body ?? ""),
+        mediaUrl: raw.mediaUrl ?? (typeof b.mediaUrl === "string" ? b.mediaUrl : null),
+        postId: raw.postId ?? (typeof b.postId === "number" ? b.postId : null),
+        readAt: raw.readAt ? new Date(raw.readAt).toISOString() : null,
+        createdAt: raw.createdAt ? new Date(String(raw.createdAt)).toISOString() : new Date().toISOString(),
+        reactions: raw.reactions ?? null,
+        post: raw.post ?? null,
+      };
+      latestMessageId.current = Math.max(latestMessageId.current, saved.id);
+      setMsgs((current) => {
+        const merged = (current ?? []).filter((message) => message.id !== saved.id && message.id !== optimisticId);
+        merged.push(saved);
+        merged.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id);
+        return merged;
+      });
       onChanged();
+      void load();
       return true;
     } catch (e) {
       toast((e as Error).message);
@@ -234,9 +381,14 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
     const t = text.trim();
     if (!t) return;
     setText("");
-    const optimisticId = -Date.now();
-    setMsgs((l) => [...(l ?? []), { id: optimisticId, senderId: me.id, kind: "text", body: t, mediaUrl: null, postId: null, readAt: null, createdAt: new Date().toISOString(), reactions: null, post: null }]);
-    const sent = await post({ kind: "text", body: t });
+    const optimisticId = -(Date.now() * 100 + Math.floor(Math.random() * 100));
+    const optimistic: MessageDTO = { id: optimisticId, senderId: me.id, kind: "text", body: t, mediaUrl: null, postId: null, readAt: null, createdAt: new Date().toISOString(), reactions: null, post: null };
+    setMsgs((current) => {
+      const next = [...(current ?? []).filter((message) => message.id !== optimisticId), optimistic];
+      next.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id - b.id);
+      return next;
+    });
+    const sent = await post({ kind: "text", body: t }, optimisticId);
     if (!sent) {
       setMsgs((l) => (l ?? []).filter((m) => m.id !== optimisticId));
       setText(t);
@@ -287,6 +439,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
               <small className="sub" style={{ display: "block" }}>{typing ? "typing…" : "@" + other.username}</small>
             </div>
             <Link href={`/${other.username}`} className="btn sm">Profile</Link>
+            <CallPanel chatId={chatId} meId={me.id} other={other} />
           </>
         )}
       </div>
@@ -322,7 +475,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
 }
 
 function MessagesInner() {
-  const { me, chatSearch } = useApp();
+  const { me, chatSearch, setChatSearch } = useApp();
   const router = useRouter();
   const sp = useSearchParams();
   const [chats, setChats] = useState<ChatDTO[] | null>(null);
@@ -362,6 +515,19 @@ function MessagesInner() {
           <h1 style={{ fontSize: 20 }}>Pixora</h1>
           <button className="ib lime" onClick={() => setNewChat(true)} aria-label="New message"><Icon n="edit" /></button>
         </div>
+        <NotesTray />
+        <div className="search chat-search chat-list-search" role="search">
+          <Icon n="search" />
+          <input
+            type="search"
+            value={chatSearch}
+            onChange={(event) => setChatSearch(event.target.value)}
+            placeholder="Search chats…"
+            aria-label="Search conversations"
+            autoComplete="off"
+          />
+          {chatSearch && <button type="button" className="chat-search-clear" aria-label="Clear chat search" onClick={() => setChatSearch("")}><Icon n="x" size={15} /></button>}
+        </div>
         <div className="cl-s">
           {!chats ? (
             <Spinner />
@@ -370,10 +536,11 @@ function MessagesInner() {
               <button className="btn lime" style={{ marginTop: 12 }} onClick={() => setNewChat(true)}>Send a message</button>
             </Empty>
           ) : (
-            list.map((c) => (
+            list.map((c, i) => (
               <div
                 key={c.id}
-                className={"li" + (active === c.id ? " on" : "")}
+                className={"li chat-person" + (active === c.id ? " on" : "")}
+                style={{ ["--i" as string]: Math.min(i, 10) }}
                 onClick={() => {
                   setActive(c.id);
                   setChats((l) => (l ?? []).map((x) => (x.id === c.id ? { ...x, unread: 0 } : x)));
