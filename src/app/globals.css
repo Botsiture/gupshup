@@ -951,3 +951,202 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
 
 .mb2-text{display:block;min-height:1em;white-space:pre-wrap;overflow-wrap:anywhere}
 .mrow.me .mb2-text{color:#111}
+
+
+/* ---------- Pixora mobile chat, Notes, original media ratios and Clips fit ---------- */
+.pm.natural {
+  height: auto;
+  min-height: 1px;
+  aspect-ratio: auto;
+}
+.pm.natural .car {
+  height: auto;
+  align-items: flex-start;
+}
+.pm.natural .car > * {
+  height: auto;
+  max-height: min(78dvh, 840px);
+  object-fit: contain;
+  align-self: flex-start;
+}
+
+.notes-tray {
+  flex: none;
+  padding: 2px 4px 10px;
+  border-bottom: 1px solid var(--ln);
+}
+.notes-heading {
+  margin: 0 2px 8px;
+  color: var(--mu);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.notes-track {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 2px 2px 5px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.notes-track::-webkit-scrollbar { display: none; }
+.note-item {
+  position: relative;
+  display: grid;
+  flex: 0 0 64px;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+}
+.note-item .note-bubble {
+  position: absolute;
+  z-index: 2;
+  top: -3px;
+  left: 50%;
+  width: 64px;
+  max-height: 44px;
+  overflow: hidden;
+  transform: translateX(-50%);
+  padding: 5px 6px;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 12px;
+  background: rgba(30,34,44,.96);
+  color: var(--tx);
+  font-size: 9.5px;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-shadow: 0 4px 14px rgba(0,0,0,.18);
+}
+.note-item small {
+  display: block;
+  max-width: 64px;
+  overflow: hidden;
+  color: var(--mu);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-list-search { flex: none; margin: 4px 0 8px; }
+.chat-person {
+  animation: rise .42s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 36ms);
+}
+
+@media(max-width:760px) {
+  .app.messages-mode main { gap: 8px; min-height: 0; }
+  .app.messages-mode #view {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  .app.messages-mode .page.full { height: 100%; min-height: 0; }
+  .app.messages-mode .chat { width: 100%; height: 100%; min-height: 0; }
+  .app.messages-mode .chat .cl {
+    min-height: 0;
+    overflow: hidden;
+    padding-bottom: 12px;
+  }
+  .app.messages-mode .chat .cl-s { min-height: 0; }
+
+  /* Like Instagram, opening a thread becomes a focused full-screen view. */
+  .app.messages-mode:has(.chat.open) {
+    padding: 0;
+    gap: 0;
+  }
+  .app.messages-mode:has(.chat.open) .side { display: none !important; }
+  .app.messages-mode:has(.chat.open) main { gap: 0; min-height: 0; }
+  .app.messages-mode:has(.chat.open) #view {
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .app.messages-mode:has(.chat.open) #view > .page.full {
+    height: 100%;
+    min-height: 0;
+  }
+  .app.messages-mode:has(.chat.open) .chat {
+    height: 100%;
+    min-height: 0;
+  }
+  .app.messages-mode:has(.chat.open) .chat .thr {
+    display: flex;
+    height: 100%;
+    min-height: 0;
+    border-radius: 0;
+  }
+  .app.messages-mode:has(.chat.open) .chat .thr-h {
+    flex: none;
+    min-height: 62px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 10px;
+  }
+  .app.messages-mode:has(.chat.open) .chat .thr .msgs {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .app.messages-mode:has(.chat.open) .chat .thr .composer {
+    flex: none;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  /* The tab bar floats over the full-height Clips viewport; it no longer
+     subtracts a second 96px and leaves a dead strip above the navigation. */
+  .app.clips-mode main { gap: 0; min-height: 0; }
+  .app.clips-mode #view {
+    display: block;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .app.clips-mode #view > .page.full { height: 100%; min-height: 0; }
+  .app.clips-mode .clips {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+  .app.clips-mode .clip {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+  }
+  .app.clips-mode .cv {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    aspect-ratio: auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .app.clips-mode .cv video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .app.clips-mode .cv .info {
+    left: 16px;
+    right: 76px;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  .app.clips-mode .rail2 {
+    right: 12px;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    gap: 12px;
+  }
+  .app.clips-mode .prog {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
+
+@media(prefers-reduced-motion:reduce) {
+  .chat-person { animation: none !important; }
+}
