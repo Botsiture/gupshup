@@ -86,7 +86,7 @@ function Bubble({ m, mine, tight, onReact, onDelete }: { m: MessageDTO; mine: bo
             {m.body}
           </div>
         )}
-        {m.kind === "text" && m.body}
+        {m.kind === "text" && <span className="mb2-text">{String(m.body ?? "")}</span>}
         {liked && <span className="rx"><Icon n="heart" fill size={11} /></span>}
       </div>
       <div className="mact">
