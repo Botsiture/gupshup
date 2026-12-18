@@ -30,6 +30,7 @@ export default function SettingsPage() {
   const file = useRef<HTMLInputElement>(null);
   const bannerFile = useRef<HTMLInputElement>(null);
   const [bannerBusy, setBannerBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   useEffect(() => {
     setAccent(document.documentElement.dataset.accent || "lime");
@@ -59,12 +60,18 @@ export default function SettingsPage() {
     }
   };
   const photo = async (file: File) => {
+    if (photoBusy) return;
+    setPhotoBusy(true);
     try {
       const up = await uploadFile(await compressImage(file, 600));
-      apply(await api("/me", { method: "PATCH", body: { avatarUrl: up.url } }));
+      const result = await api<{ me: MeDTO }>("/me", { method: "PATCH", body: { avatarUrl: up.url } });
+      apply(result);
+      window.dispatchEvent(new Event("gs:profile"));
       toast("Profile photo updated");
     } catch (e) {
       toast((e as Error).message);
+    } finally {
+      setPhotoBusy(false);
     }
   };
   const banner = async (image: File) => {
@@ -133,7 +140,7 @@ export default function SettingsPage() {
           <div>
             <b>{me.name}<VB show={me.verified} /></b>
             <div className="row" style={{ marginTop: 8 }}>
-              <button className="btn sm lime" onClick={() => file.current?.click()}><Icon n="camera" size={13} style={{ verticalAlign: -2, marginRight: 5 }} />Change photo</button>
+              <button className="btn sm lime" disabled={photoBusy} onClick={() => file.current?.click()}><Icon n="camera" size={13} style={{ verticalAlign: -2, marginRight: 5 }} />{photoBusy ? "Uploading…" : "Change photo"}</button>
               {me.avatarUrl && <button className="btn sm" onClick={async () => { apply(await api("/me", { method: "PATCH", body: { avatarUrl: null } })); toast("Profile photo removed"); }}>Remove</button>}
             </div>
             <input ref={file} type="file" hidden accept="image/*" onChange={(e) => { const x = e.target.files?.[0]; if (x) photo(x); e.target.value = ""; }} />
