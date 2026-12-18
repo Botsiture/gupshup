@@ -48,7 +48,7 @@ export const GRADIENTS = [
   "linear-gradient(135deg,#222a35,#05070a)",
 ];
 
-export function uploadFile(file: Blob, onProgress?: (p: number) => void): Promise<{ url: string; type: "image" | "video" }> {
+export function uploadFile(file: Blob, onProgress?: (p: number) => void): Promise<{ url: string; type: "image" | "video" | "audio" }> {
   return new Promise((resolve, reject) => {
     const fd = new FormData();
     fd.append("file", file, (file as File).name || "upload.jpg");

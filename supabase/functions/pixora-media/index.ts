@@ -25,6 +25,14 @@ const allowedTypes: Record<string, string> = {
   "video/mp4": "mp4",
   "video/webm": "webm",
   "video/quicktime": "mov",
+  "audio/mpeg": "mp3",
+  "audio/mp4": "m4a",
+  "audio/aac": "aac",
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/ogg": "ogg",
+  "audio/webm": "webm",
+  "audio/x-m4a": "m4a",
 };
 
 const json = (body: unknown, status = 200) =>
@@ -151,7 +159,7 @@ Deno.serve(async (req: Request) => {
         console.error("Storage upload failed", stored.status, detail.slice(0, 250));
         return json({ error: "Upload failed" }, 502);
       }
-      return json({ file: name, type: file.type.startsWith("video/") ? "video" : "image" });
+      return json({ file: name, type: file.type.startsWith("video/") ? "video" : file.type.startsWith("audio/") ? "audio" : "image" });
     }
 
     if (req.method === "GET") {
