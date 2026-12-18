@@ -125,7 +125,12 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
       const incremental = initialized.current && !forceFull;
       const after = latestMessageId.current;
       const endpoint = `/chats/${chatId}/messages${incremental ? `?after=${after}` : ""}`;
-      const d = await api<{ messages: MessageDTO[]; other?: UserLite & { hasStory?: boolean }; typing: boolean }>(endpoint);
+      const d = await api<{
+        messages: MessageDTO[];
+        other?: UserLite & { hasStory?: boolean };
+        readReceipts?: { id: number; readAt: string }[];
+        typing: boolean;
+      }>(endpoint);
 
       if (!incremental) {
         initialized.current = true;
@@ -151,6 +156,13 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
           merged.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id);
           return merged;
         });
+      }
+
+      if (incremental && d.readReceipts?.length) {
+        const receipts = new Map(d.readReceipts.map((receipt) => [receipt.id, receipt.readAt]));
+        setMsgs((current) => (current ?? []).map((message) =>
+          receipts.has(message.id) ? { ...message, readAt: receipts.get(message.id)! } : message,
+        ));
       }
 
       setTyping(d.typing);
