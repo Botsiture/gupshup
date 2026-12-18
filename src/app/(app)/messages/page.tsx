@@ -254,7 +254,6 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
   };
   const react = async (m: MessageDTO, emoji: string | null) => {
     const current = m.reactions ?? [];
-    const existing = current.some((reaction) => reaction.userId === me.id);
     const next = emoji ? [{ emoji, userId: me.id }] : [];
     setMsgs((items) => (items ?? []).map((item) =>
       item.id === m.id
