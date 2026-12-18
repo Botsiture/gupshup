@@ -247,6 +247,53 @@ route("DELETE", "/highlights/:id", async (c) => {
   return { ok: true };
 });
 
+/* ---------------- Notes (24-hour follower notes) ---------------- */
+route("GET", "/notes", async (c) => {
+  const v = c.me.id;
+  const items = await q(sql`
+    select n.id, n.user_id as "userId", u.username, u.name,
+      u.avatar_url as "avatarUrl", u.is_verified as verified,
+      n.text, n.created_at as "createdAt", n.expires_at as "expiresAt",
+      (n.user_id=${v}) as "isMe"
+    from notes n
+    join users u on u.id=n.user_id
+    where n.expires_at>now()
+      and (
+        n.user_id=${v}
+        or exists (
+          select 1 from follows f
+          where f.follower_id=${v} and f.following_id=n.user_id and f.status='accepted'
+        )
+      )
+      and not exists (
+        select 1 from blocks b
+        where (b.blocker_id=${v} and b.blocked_id=n.user_id)
+           or (b.blocker_id=n.user_id and b.blocked_id=${v})
+      )
+    order by (n.user_id=${v}) desc, n.created_at desc
+    limit 32
+  `);
+  return { items };
+});
+
+route("POST", "/notes", async (c) => {
+  const text = String(c.body.text ?? "").trim();
+  if (!text || text.length > 60) throw new HttpError(400, "A note must contain 1–60 characters.");
+  const note = await q1(sql`
+    insert into notes (user_id, text, created_at, expires_at)
+    values (${c.me.id}, ${text}, now(), now() + interval '24 hours')
+    on conflict (user_id) do update
+      set text=excluded.text, created_at=now(), expires_at=now() + interval '24 hours'
+    returning id, user_id as "userId", text, created_at as "createdAt", expires_at as "expiresAt"
+  `);
+  return { note };
+});
+
+route("DELETE", "/notes", async (c) => {
+  await db.execute(sql`delete from notes where user_id=${c.me.id}`);
+  return { ok: true };
+});
+
 /* ---------------- chats (gupshup) ---------------- */
 const typing: Map<number, number> = ((globalThis as any).__gsTyping ??= new Map());
 
