@@ -170,23 +170,6 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
             <div className="sub" style={{ fontSize: 11.5, marginTop: 2 }}>{timeAgo(p.createdAt)} ago</div>
           </div>
           {!p.commentsOff && (
-            <div className="comment-quick-reactions" aria-label="Quick reactions">
-              {["❤️", "🙌", "🔥", "👏", "😢", "😍", "😮", "😂"].map((emoji) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  aria-label={`Add ${emoji} reaction`}
-                  onClick={() => {
-                    setText((current) => current + emoji);
-                    input.current?.focus();
-                  }}
-                >
-                  {emoji}
-                </button>
-              ))}
-            </div>
-          )}
-          {!p.commentsOff && (
             <form className="cmtbox" style={{ padding: "0 8px" }} onSubmit={send}>
               <input ref={input} className="inp" placeholder={replyTo ? `Reply to @${replyTo.username}…` : "Write a comment…"} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
               {replyTo && (

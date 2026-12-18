@@ -7,7 +7,6 @@ import type { ChatDTO, MessageDTO, UserLite } from "@/lib/types";
 import { useApp } from "@/components/app";
 import { Avatar, Empty, Icon, Modal, Spinner, VB } from "@/components/ui";
 
-const EMO = ["😂", "😍", "🔥", "👍", "🥹", "😭", "🙌", "✨", "😎", "🤝", "💯", "🎉", "☕", "🍜", "😅", "❤️"];
 const isBig = (t: string) => t.length <= 8 && t.length > 0 && !/[A-Za-z0-9\u0900-\u097F]/.test(t);
 
 function preview(c: ChatDTO, me: number) {
@@ -52,23 +51,23 @@ function NewChat({ onPick, onClose }: { onPick: (id: number) => void; onClose: (
 }
 
 function Bubble({ m, mine, tight, onReact, onDelete }: { m: MessageDTO; mine: boolean; tight: boolean; onReact: (e: string | null) => void; onDelete: () => void }) {
-  const rx = m.reactions && m.reactions.length ? [...new Set(m.reactions.map((r) => r.emoji))].join("") : null;
+  const liked = !!(m.reactions && m.reactions.length);
   const media = m.kind === "image" || m.kind === "video" || m.kind === "post";
   return (
-    <div className={"mrow" + (mine ? " me" : "")} style={{ marginBottom: rx ? 14 : 0, marginTop: tight ? 0 : 6 }}>
+    <div className={"mrow" + (mine ? " me" : "")} style={{ marginBottom: liked ? 14 : 0, marginTop: tight ? 0 : 6 }}>
       <div
         className={"mb2" + (media ? " media" : "") + (m.kind === "text" && isBig(m.body) ? " big" : "") + (tight ? " tight" : "")}
-        onDoubleClick={() => onReact(rx?.includes("❤️") ? null : "❤️")}
+        onDoubleClick={() => onReact(liked ? null : "heart")}
       >
         {m.kind === "image" && m.mediaUrl && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={m.mediaUrl} alt="Sent photo" loading="lazy" />
+          <img src={m.mediaUrl} alt="Sent photo" loading="lazy" decoding="async" />
         )}
         {m.kind === "video" && m.mediaUrl && <video src={m.mediaUrl} controls playsInline preload="metadata" />}
         {m.kind === "post" &&
           (m.post ? (
             <Link href={`/p/${m.post.id}`} className="shp">
-              {m.post.url && (m.post.type === "video" ? <video src={m.post.url + "#t=0.5"} muted preload="metadata" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={m.post.url} alt="" loading="lazy" />)}
+              {m.post.url && (m.post.type === "video" ? <video src={m.post.url + "#t=0.5"} muted preload="metadata" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={m.post.url} alt="" loading="lazy" decoding="async" />)}
               <div><b>@{m.post.username}</b> {m.post.caption}</div>
             </Link>
           ) : (
@@ -76,21 +75,21 @@ function Bubble({ m, mine, tight, onReact, onDelete }: { m: MessageDTO; mine: bo
           ))}
         {m.kind === "story" && (
           <div>
-            <small style={{ opacity: 0.7, display: "block", marginBottom: 4 }}><Icon n="reply" /> Replied to story</small>
+            <small style={{ opacity: 0.7, display: "block", marginBottom: 4 }}><Icon n="reply" size={12} /> Replied to story</small>
             {m.mediaUrl && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={m.mediaUrl} alt="" style={{ width: 64, height: 100, objectFit: "cover", borderRadius: 10, display: "block", marginBottom: 6 }} />
+              <img src={m.mediaUrl} alt="" decoding="async" style={{ width: 64, height: 100, objectFit: "cover", borderRadius: 10, display: "block", marginBottom: 6 }} />
             )}
             {m.body}
           </div>
         )}
         {m.kind === "text" && m.body}
-        {rx && <span className="rx">{rx}</span>}
+        {liked && <span className="rx"><Icon n="heart" fill size={11} /></span>}
       </div>
       <div className="mact">
-        {["❤️", "😂", "🔥"].map((e) => (
-          <button key={e} aria-label={`React ${e}`} onClick={() => onReact(e)}>{e}</button>
-        ))}
+        <button aria-label="Like message" onClick={() => onReact(liked ? null : "heart")}>
+          <Icon n="heart" size={13} />
+        </button>
         {mine && (
           <button aria-label="Unsend message" onClick={onDelete}>
             <Icon n="trash" size={13} />
@@ -107,7 +106,6 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
   const [other, setOther] = useState<(UserLite & { hasStory?: boolean }) | null>(null);
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
-  const [emoji, setEmoji] = useState(false);
   const [sending, setSending] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -159,8 +157,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
   const sendText = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const t = text.trim();
-    setEmoji(false);
-    if (!t) return post({ kind: "text", body: "❤️" });
+    if (!t) return;
     setText("");
     const optimisticId = -Date.now();
     setMsgs((l) => [...(l ?? []), { id: optimisticId, senderId: me.id, kind: "text", body: t, mediaUrl: null, postId: null, readAt: null, createdAt: new Date().toISOString(), reactions: null, post: null }]);
@@ -219,7 +216,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
             return (
               <div key={m.id}>
                 <Bubble m={m} mine={mine} tight={tight} onReact={(e) => react(m, e)} onDelete={() => del(m)} />
-                {lastMine?.id === m.id && <div className="seen">{m.readAt ? `Seen · ${timeAgo(m.readAt)}` : "Sent ✓"}</div>}
+                {lastMine?.id === m.id && <div className="seen">{m.readAt ? `Seen · ${timeAgo(m.readAt)}` : "Sent"}</div>}
               </div>
             );
           })
@@ -227,17 +224,11 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
         {typing && <div className="typing" aria-label="typing"><i /><i /><i /></div>}
       </div>
       <form className="composer" onSubmit={sendText}>
-        {emoji && (
-          <div className="emo">
-            {EMO.map((e) => <button type="button" key={e} onClick={() => setText((t) => t + e)}>{e}</button>)}
-          </div>
-        )}
-        <button type="button" className="ib" aria-label="Emoji" onClick={() => setEmoji((v) => !v)}><Icon n="smile" /></button>
         <button type="button" className="ib" aria-label="Send photo" onClick={() => file.current?.click()}><Icon n="image" /></button>
         <input ref={file} type="file" hidden accept="image/*,video/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f); e.target.value = ""; }} />
-        <input className="inp" placeholder="Write a message…" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setEmoji(false)} maxLength={2000} aria-label="Message" />
-        <button className="ib lime" aria-label={text.trim() ? "Send" : "Send a heart"} disabled={sending && !!text.trim()}>
-          {text.trim() ? <Icon n="send" /> : <Icon n="heart" />}
+        <input className="inp" placeholder="Write a message…" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} aria-label="Message" />
+        <button className="ib lime" aria-label="Send" disabled={!text.trim() || sending}>
+          <Icon n="send" />
         </button>
       </form>
     </>

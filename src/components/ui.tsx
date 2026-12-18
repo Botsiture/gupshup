@@ -77,24 +77,42 @@ const PAL = ["#ffb48a", "#5fe3c0", "#a99bff", "#e9d35a", "#6bb7ff", "#f4a6c8", "
 export const colorOf = (s: string) => PAL[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % PAL.length];
 
 export function Avatar({ u, size = 40, ring }: { u: { avatarUrl: string | null; username: string; name?: string }; size?: number; ring?: "new" | "seen" | null }) {
+  const [loaded, setLoaded] = useState(false);
   const [bad, setBad] = useState(false);
-  useEffect(() => setBad(false), [u.avatarUrl]);
+  useEffect(() => {
+    setLoaded(false);
+    setBad(false);
+  }, [u.avatarUrl]);
+
   const inner = size - (ring ? 10 : 0);
   const st = { "--s": inner + "px", "--c": colorOf(u.username) } as CSSProperties;
-  const el =
-    u.avatarUrl && !bad ? (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img className="av" src={u.avatarUrl} alt="" loading="lazy" decoding="async" style={st} onError={() => setBad(true)} />
-    ) : (
-      <span className="av" style={st}>
-        {(u.name || u.username).trim().slice(0, 2).toUpperCase()}
-      </span>
-    );
+  const showImg = !!u.avatarUrl && !bad;
+
+  // The initials sit under the photo, so a colored circle with letters shows
+  // at once and the photo fades in over it as soon as it has decoded.
+  const el = (
+    <span className="av" style={st}>
+      <span className="av-initials">{(u.name || u.username).trim().slice(0, 2).toUpperCase()}</span>
+      {showImg && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          className="av-img"
+          src={u.avatarUrl!}
+          alt=""
+          decoding="async"
+          fetchPriority="high"
+          style={{ opacity: loaded ? 1 : 0 }}
+          onLoad={() => setLoaded(true)}
+          onError={() => setBad(true)}
+        />
+      )}
+    </span>
+  );
   if (!ring) return el;
   return <span className={"avr" + (ring === "new" ? " new" : "")}>{el}</span>;
 }
 
-export const VB = ({ show }: { show?: boolean }) => (show ? <i className="vb" title="Verified">✓</i> : null);
+export const VB = ({ show }: { show?: boolean }) => (show ? <i className="vb" title="Verified"><Icon n="check" size={9} /></i> : null);
 
 /* ---------- modal ---------- */
 export function Modal({ children, onClose, width = 520, title, className }: { children: ReactNode; onClose: () => void; width?: number; title?: ReactNode; className?: string }) {
@@ -267,7 +285,7 @@ export function FollowBtn({ username, rel, onChange, big }: { username: string; 
       const d = await api<{ rel: Rel }>(`/users/${encodeURIComponent(username)}/follow`, { body: { on } });
       setR(d.rel);
       onChange?.(d.rel);
-      if (d.rel === "pending") toast("Follow request sent ✋");
+      if (d.rel === "pending") toast("Follow request sent");
     } catch (e) {
       setR(prev);
       toast((e as Error).message);

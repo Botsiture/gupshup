@@ -7,7 +7,6 @@ import { Icon, Modal } from "./ui";
 
 type Tab = "post" | "vibe" | "clip";
 type F = { file: File; url: string; type: "image" | "video" };
-const EMOJI = ["😂", "😍", "🔥", "✨", "🙌", "☕", "🥹", "😎"];
 
 export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: () => void }) {
   const app = useApp();
@@ -193,7 +192,7 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
                   {files.map((f, i) => (
                     <button key={f.url + i} aria-label={`Media ${i + 1}`} onClick={() => document.querySelector<HTMLElement>(".pv .car")?.scrollTo({ left: i * (document.querySelector(".pv .car") as HTMLElement).clientWidth, behavior: "smooth" })}>
                       {f.type === "video" ? <video src={f.url} muted /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={f.url} alt="" />}
-                      <span className="rm" role="button" aria-label="Remove" onClick={(e) => { e.stopPropagation(); setFiles(files.filter((_, j) => j !== i)); }}>✕</span>
+                      <span className="rm" role="button" aria-label="Remove" onClick={(e) => { e.stopPropagation(); setFiles(files.filter((_, j) => j !== i)); }}><Icon n="close" size={12} /></span>
                     </button>
                   ))}
                   {files.length < 10 && (
@@ -234,13 +233,8 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
               )}
               {tab !== "vibe" && (
                 <>
-                  <div className="row" style={{ flexWrap: "wrap", gap: 4 }}>
-                    {EMOJI.map((e) => (
-                      <button key={e} className="act" style={{ fontSize: 18, padding: "3px 7px" }} onClick={() => setCaption((c) => c + e)} aria-label={`Emoji ${e}`}>
-                        {e}
-                      </button>
-                    ))}
-                    <span className="sub" style={{ marginLeft: "auto" }}>{caption.length}/2200</span>
+                  <div className="row" style={{ justifyContent: "flex-end" }}>
+                    <span className="sub">{caption.length}/2200</span>
                   </div>
                   <label className="f" style={{ margin: 0 }}>
                     <span><Icon n="pin" size={13} style={{ verticalAlign: -2 }} /> Location</span>
