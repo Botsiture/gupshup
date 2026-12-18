@@ -98,10 +98,11 @@ async function canReadMedia(viewerId: number, file: string) {
   if (file.startsWith(`${viewerId}-`)) return true;
   const path = `/api/media/${file}`;
 
-  const [avatars, banners, postMedia, stories, highlights, messages] = await Promise.all([
+  const [avatars, banners, postMedia, postAudio, stories, highlights, messages] = await Promise.all([
     rows("users", { select: "id", avatar_url: `eq.${path}`, limit: "1" }),
     rows("users", { select: "id", banner_url: `eq.${path}`, limit: "10" }),
     rows("post_media", { select: "post_id,posts!inner(user_id)", url: `eq.${path}` }),
+    rows("posts", { select: "user_id", "metadata->>audioUrl": `eq.${path}`, limit: "20" }),
     rows("stories", { select: "user_id", url: `eq.${path}`, expires_at: `gt.${new Date().toISOString()}` }),
     rows("highlights", { select: "user_id", cover_url: `eq.${path}` }),
     rows("messages", { select: "conversation_id,conversations!inner(user_a,user_b)", media_url: `eq.${path}` }),
@@ -117,6 +118,9 @@ async function canReadMedia(viewerId: number, file: string) {
   for (const item of postMedia) {
     const ownerId = Number(item.posts?.user_id);
     if (ownerId && await canViewOwner(viewerId, ownerId)) return true;
+  }
+  for (const item of postAudio) {
+    if (await canViewOwner(viewerId, Number(item.user_id))) return true;
   }
   for (const item of stories) {
     if (await canViewOwner(viewerId, Number(item.user_id))) return true;
