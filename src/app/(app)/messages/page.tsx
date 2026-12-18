@@ -15,6 +15,9 @@ function preview(c: ChatDTO, me: number) {
   return (mine ? "You: " : "") + b;
 }
 
+const threadCache = new Map<number, { messages: MessageDTO[]; other: UserLite & { hasStory?: boolean } }>();
+let chatListCache: ChatDTO[] | null = null;
+
 function NewChat({ onPick, onClose }: { onPick: (id: number) => void; onClose: () => void }) {
   const [items, setItems] = useState<UserLite[] | null>(null);
   const [q, setQ] = useState("");
@@ -102,41 +105,101 @@ function Bubble({ m, mine, tight, onReact, onDelete }: { m: MessageDTO; mine: bo
 
 function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => void; onChanged: () => void }) {
   const { me, toast } = useApp();
-  const [msgs, setMsgs] = useState<MessageDTO[] | null>(null);
-  const [other, setOther] = useState<(UserLite & { hasStory?: boolean }) | null>(null);
+  const cachedThread = threadCache.get(chatId);
+  const [msgs, setMsgs] = useState<MessageDTO[] | null>(() => cachedThread?.messages ?? null);
+  const [other, setOther] = useState<(UserLite & { hasStory?: boolean }) | null>(() => cachedThread?.other ?? null);
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const file = useRef<HTMLInputElement>(null);
+  const initialized = useRef(!!cachedThread);
+  const latestMessageId = useRef(cachedThread?.messages.reduce((max, message) => Math.max(max, message.id), 0) ?? 0);
+  const polling = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceFull = false): Promise<number> => {
+    if (polling.current) return 0;
+    polling.current = true;
     try {
-      const d = await api<{ messages: MessageDTO[]; other: UserLite; typing: boolean }>(`/chats/${chatId}/messages`);
-      setMsgs(d.messages);
-      setOther(d.other);
+      const incremental = initialized.current && !forceFull;
+      const after = latestMessageId.current;
+      const endpoint = `/chats/${chatId}/messages${incremental ? `?after=${after}` : ""}`;
+      const d = await api<{ messages: MessageDTO[]; other?: UserLite & { hasStory?: boolean }; typing: boolean }>(endpoint);
+
+      if (!incremental) {
+        initialized.current = true;
+        latestMessageId.current = d.messages.reduce((max, message) => Math.max(max, message.id), 0);
+        setMsgs(d.messages);
+        if (d.other) setOther(d.other);
+      } else if (d.messages.length) {
+        latestMessageId.current = d.messages.reduce((max, message) => Math.max(max, message.id), after);
+        setMsgs((current) => {
+          const merged = [...(current ?? [])];
+          for (const incoming of d.messages) {
+            // Replace a matching optimistic row rather than showing the sent message twice.
+            const pendingIndex = merged.findIndex((message) =>
+              message.id < 0 &&
+              message.senderId === incoming.senderId &&
+              message.kind === incoming.kind &&
+              message.body === incoming.body &&
+              message.postId === incoming.postId,
+            );
+            if (pendingIndex >= 0) merged.splice(pendingIndex, 1);
+            if (!merged.some((message) => message.id === incoming.id)) merged.push(incoming);
+          }
+          merged.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id);
+          return merged;
+        });
+      }
+
       setTyping(d.typing);
+      return d.messages.length;
     } catch (e) {
-      toast((e as Error).message);
+      if (forceFull) toast((e as Error).message);
+      return 0;
+    } finally {
+      polling.current = false;
     }
   }, [chatId, toast]);
 
   useEffect(() => {
-    setMsgs(null);
-    setOther(null);
+    const cached = threadCache.get(chatId);
+    initialized.current = !!cached;
+    latestMessageId.current = cached?.messages.reduce((max, message) => Math.max(max, message.id), 0) ?? 0;
+    if (!cached) {
+      setMsgs(null);
+      setOther(null);
+    }
     stick.current = true;
-    load().then(onChanged);
-    const iv = setInterval(() => {
-      if (!document.hidden) load().then(() => window.dispatchEvent(new Event("gs:counts")));
-    }, 2500);
-    return () => clearInterval(iv);
+    load(true).then(onChanged);
+
+    const poll = () => {
+      if (document.hidden) return;
+      load().then((received) => {
+        if (received > 0) {
+          onChanged();
+          window.dispatchEvent(new Event("gs:counts"));
+        }
+      });
+    };
+    const iv = setInterval(poll, 4500);
+    const onVisible = () => { if (!document.hidden) poll(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId]);
 
   useEffect(() => {
+    if (msgs && other) threadCache.set(chatId, { messages: msgs, other });
+  }, [chatId, msgs, other]);
+
+  useEffect(() => {
     const el = box.current;
-    if (el && stick.current) el.scrollTo({ top: el.scrollHeight, behavior: msgs && msgs.length > 1 ? "smooth" : "auto" });
+    if (el && stick.current) el.scrollTo({ top: el.scrollHeight, behavior: "auto" });
   }, [msgs?.length, typing]);
 
   const post = async (b: Record<string, unknown>): Promise<boolean> => {
@@ -178,8 +241,20 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
     }
   };
   const react = async (m: MessageDTO, emoji: string | null) => {
-    await api(`/messages/${m.id}/react`, { body: { emoji } }).catch(() => {});
-    load();
+    const current = m.reactions ?? [];
+    const existing = current.some((reaction) => reaction.userId === me.id);
+    const next = emoji ? [{ emoji, userId: me.id }] : [];
+    setMsgs((items) => (items ?? []).map((item) =>
+      item.id === m.id
+        ? { ...item, reactions: [...current.filter((reaction) => reaction.userId !== me.id), ...next] }
+        : item,
+    ));
+    try {
+      await api(`/messages/${m.id}/react`, { body: { emoji } });
+    } catch (e) {
+      setMsgs((items) => (items ?? []).map((item) => item.id === m.id ? { ...item, reactions: current } : item));
+      toast((e as Error).message);
+    }
   };
   const del = async (m: MessageDTO) => {
     setMsgs((l) => (l ?? []).filter((x) => x.id !== m.id));
