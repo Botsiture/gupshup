@@ -305,12 +305,31 @@ export function AutoVideo({ src, filter, className, threshold = 0.6 }: { src: st
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
+    let inView = false;
+    const playIfVisible = () => {
+      if (inView && !document.hidden) v.play().catch(() => {});
+    };
     const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) v.play().catch(() => {});
-      else v.pause();
-    }, { threshold });
+      inView = e.isIntersecting && e.intersectionRatio >= threshold;
+      if (inView) {
+        v.preload = "auto";
+        playIfVisible();
+      } else {
+        v.pause();
+        v.preload = "none";
+      }
+    }, { threshold: [0, threshold, 1] });
+    const onVisibility = () => {
+      if (document.hidden) v.pause();
+      else playIfVisible();
+    };
     io.observe(v);
-    return () => io.disconnect();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      v.pause();
+    };
   }, [threshold]);
   useEffect(() => {
     if (ref.current) ref.current.muted = muted;
@@ -323,7 +342,7 @@ export function AutoVideo({ src, filter, className, threshold = 0.6 }: { src: st
       muted={muted}
       loop
       playsInline
-      preload="metadata"
+      preload="none"
       style={filter && filter !== "none" ? { filter: FILTERS[filter]?.css } : undefined}
     />
   );
