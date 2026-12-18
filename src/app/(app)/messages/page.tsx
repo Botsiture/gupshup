@@ -243,8 +243,24 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
 
       if (!incremental) {
         initialized.current = true;
-        latestMessageId.current = d.messages.reduce((max, message) => Math.max(max, message.id), 0);
-        setMsgs(d.messages);
+        const serverMaxId = d.messages.reduce((max, message) => Math.max(max, message.id), 0);
+        latestMessageId.current = Math.max(latestMessageId.current, serverMaxId);
+        setMsgs((current) => {
+          // A full history request can finish after a new send has already been
+          // confirmed. Keep those newer local rows instead of replacing them
+          // with the older snapshot returned by the in-flight request.
+          const merged = [...d.messages];
+          for (const local of current ?? []) {
+            if (
+              (local.id < 0 || local.id > serverMaxId) &&
+              !merged.some((message) => message.id === local.id)
+            ) {
+              merged.push(local);
+            }
+          }
+          merged.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id);
+          return merged;
+        });
         if (d.other) setOther(d.other);
       } else if (d.messages.length) {
         latestMessageId.current = d.messages.reduce((max, message) => Math.max(max, message.id), after);
