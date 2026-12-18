@@ -2,7 +2,7 @@
 import { and, eq, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { commentLikes, comments, likes, postMedia, posts, saves } from "@/db/schema";
+import { commentLikes, comments, likes, postMedia, posts, saves, postPollVotes } from "@/db/schema";
 import { HttpError, canViewPost, listPosts, mentionNotify, notify, q, q1 } from "./q";
 import { route } from "./registry";
 
@@ -57,6 +57,29 @@ route("POST", "/posts", async (c) => {
   if (!media.length || !media.every((m) => mediaOk(m.url))) throw new HttpError(400, "Add at least one photo or video.");
   if (kind === "reel" && media[0].type !== "video") throw new HttpError(400, "A video is required for a clip.");
   const caption = String(b.caption || "").slice(0, 2200);
+  const rawMetadata = b.metadata && typeof b.metadata === "object" && !Array.isArray(b.metadata) ? b.metadata as Record<string, unknown> : {};
+  const rawLink = typeof rawMetadata.externalLink === "string" ? rawMetadata.externalLink.trim().slice(0, 500) : "";
+  let externalLink = "";
+  try {
+    const parsed = new URL(rawLink);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") externalLink = parsed.toString();
+  } catch {}
+  const pollQuestion = typeof rawMetadata.pollQuestion === "string" ? rawMetadata.pollQuestion.trim().slice(0, 120) : "";
+  const pollOptions = Array.isArray(rawMetadata.pollOptions)
+    ? rawMetadata.pollOptions.map((option: unknown) => String(option).trim().slice(0, 60)).filter(Boolean).slice(0, 4)
+    : [];
+  const metadata = {
+    audience: rawMetadata.audience === "followers" ? "followers" : "everyone",
+    externalLink,
+    aiLabel: rawMetadata.aiLabel === true,
+    hideShareCount: rawMetadata.hideShareCount === true,
+    prompt: typeof rawMetadata.prompt === "string" ? rawMetadata.prompt.trim().slice(0, 160) : "",
+    overlayText: typeof rawMetadata.overlayText === "string" ? rawMetadata.overlayText.slice(0, 140) : "",
+    taggedUsernames: Array.isArray(rawMetadata.taggedUsernames) ? rawMetadata.taggedUsernames.map((x: unknown) => String(x).toLowerCase()).filter((x: string) => /^[a-z0-9_.]{3,24}$/.test(x)).slice(0, 10) : [],
+    pollQuestion: pollOptions.length >= 2 ? pollQuestion : "",
+    pollOptions: pollOptions.length >= 2 ? pollOptions : [],
+    audioLabel: typeof rawMetadata.audioLabel === "string" ? rawMetadata.audioLabel.slice(0, 80) : "",
+  };
   const [p] = await db
     .insert(posts)
     .values({
@@ -67,11 +90,33 @@ route("POST", "/posts", async (c) => {
       filter: FILTERS.includes(b.filter) ? b.filter : "none",
       commentsOff: !!b.commentsOff,
       hideLikes: !!b.hideLikes,
+      metadata,
     })
     .returning({ id: posts.id });
   await db.insert(postMedia).values(media.map((m, i) => ({ postId: p.id, url: m.url, type: m.type === "video" ? "video" : "image", position: i })));
   await mentionNotify(caption, c.me.id, p.id);
   return { id: p.id };
+});
+
+route("POST", "/posts/:id/poll-vote", async (c) => {
+  const id = Number(c.params.id);
+  if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post not found");
+  const post = await q1<{ options: string[] }>(sql`
+    select metadata->'pollOptions' as options from posts where id=${id}
+  `);
+  const options = Array.isArray(post?.options) ? post.options : [];
+  const choice = Number(c.body.optionIndex);
+  if (options.length < 2 || options.length > 4 || !Number.isInteger(choice) || choice < 0 || choice >= options.length) {
+    throw new HttpError(400, "This poll is not available.");
+  }
+  await db.insert(postPollVotes).values({ postId: id, userId: c.me.id, optionIndex: choice })
+    .onConflictDoUpdate({ target: [postPollVotes.postId, postPollVotes.userId], set: { optionIndex: choice, createdAt: new Date() } });
+  const counts = await q<{ optionIndex: number; n: number }>(sql`
+    select option_index as "optionIndex", count(*)::int as n
+    from post_poll_votes where post_id=${id} group by option_index
+  `);
+  const totals = Array.from({ length: options.length }, (_, index) => counts.find((row) => row.optionIndex === index)?.n ?? 0);
+  return { myVote: choice, counts: totals };
 });
 
 route("GET", "/posts/:id", async (c) => {
