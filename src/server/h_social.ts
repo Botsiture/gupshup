@@ -347,6 +347,12 @@ route("GET", "/chats/:id/messages", async (c) => {
   };
 });
 
+const BOT = {
+  text: ["Haha, well said!", "Oh wow, tell me more. What's happening?", "Great idea. Let's do it.", "Okay, okay. What happened next?", "Absolutely. Done.", "That was hilarious", "Shall we catch up over coffee?", "Seriously? I was just thinking the same thing"],
+  image: ["What a great photo!", "This belongs on a wallpaper"],
+  post: ["Love this post. Thanks for sharing!", "Haha, this one could go viral"],
+};
+
 route("POST", "/chats/:id/messages", async (c) => {
   const v = c.me.id;
   const chatId = Number(c.params.id);
