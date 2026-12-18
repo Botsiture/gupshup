@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, type ElementType, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type ElementType, type ReactNode } from "react";
 
 type Position = { left: number; top: number; width: number; height: number };
 
@@ -19,19 +19,14 @@ export function Liquid({
   const box = useRef<HTMLElement>(null);
   const pill = useRef<HTMLElement>(null);
   const shown = useRef(false);
-  const activeRef = useRef(activeKey);
-  activeRef.current = activeKey;
+  const keyRef = useRef(activeKey);
   const Tag = as as ElementType;
 
-  const find = () =>
-    activeRef.current && box.current
-      ? box.current.querySelector<HTMLElement>(`[data-k="${activeRef.current.replace(/"/g, '\\"')}"]`)
-      : null;
-
-  const sync = (animate: boolean) => {
+  const sync = useCallback((animate: boolean, key: string | null) => {
     const parent = box.current;
     const indicator = pill.current;
-    const target = find();
+    const target =
+      key && parent ? parent.querySelector<HTMLElement>(`[data-k="${key.replace(/"/g, '\\"')}"]`) : null;
     if (!parent || !indicator || !target) {
       indicator?.classList.remove("on", "mv");
       shown.current = false;
@@ -67,26 +62,30 @@ export function Liquid({
     }
     indicator.classList.add("on");
     shown.current = true;
-  };
+  }, []);
 
   useLayoutEffect(() => {
-    sync(shown.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey]);
+    keyRef.current = activeKey;
+    sync(shown.current, activeKey);
+  }, [activeKey, sync]);
 
   useEffect(() => {
     const parent = box.current;
     if (!parent) return;
-    const observer = new ResizeObserver(() => sync(false));
-    observer.observe(parent);
-    window.addEventListener("resize", onResize);
-    function onResize() { sync(false); }
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", onResize);
+    let raf = 0;
+    const reSync = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => sync(false, keyRef.current));
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const observer = new ResizeObserver(reSync);
+    observer.observe(parent);
+    window.addEventListener("resize", reSync);
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      window.removeEventListener("resize", reSync);
+    };
+  }, [sync]);
 
   return (
     <Tag ref={box} className={className} aria-label={label}>

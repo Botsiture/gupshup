@@ -87,3 +87,16 @@ export async function compressImage(file: File, max = 1440, quality = 0.86): Pro
 }
 
 export const emit = (name: string) => window.dispatchEvent(new CustomEvent(name));
+
+let trendingCache: { at: number; value: Promise<{ tags: { tag: string; n: number }[] }> } | null = null;
+/** Shared short-lived trending tags request (feed rail, explore and search use it). */
+export function getTrending() {
+  const now = Date.now();
+  if (!trendingCache || now - trendingCache.at > 60_000) {
+    trendingCache = { at: now, value: api<{ tags: { tag: string; n: number }[] }>("/trending") };
+    trendingCache.value.catch(() => {
+      trendingCache = null;
+    });
+  }
+  return trendingCache.value;
+}

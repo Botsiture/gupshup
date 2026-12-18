@@ -11,90 +11,107 @@ function saveInfiniteCache(path: string, entry: InfiniteCacheEntry) {
   while (infiniteCache.size > 20) infiniteCache.delete(infiniteCache.keys().next().value!);
 }
 
+type ListState<T> = { path: string | null; items: T[]; next: number | null; meta: any; loading: boolean; error: string };
+function viewFor<T>(path: string | null): ListState<T> {
+  const cached = path ? infiniteCache.get(path) : undefined;
+  return {
+    path,
+    items: (cached?.items as T[] | undefined) ?? [],
+    next: cached?.next ?? null,
+    meta: cached?.meta ?? null,
+    loading: !!path && !cached,
+    error: "",
+  };
+}
+
 /** Cursor/offset paginated list with IntersectionObserver based infinite scroll. */
 export function useInfinite<T = any>(path: string | null, root = "#view") {
-  const [items, setItems] = useState<T[]>(() => (path ? (infiniteCache.get(path)?.items as T[] | undefined) : undefined) ?? []);
-  const [meta, setMeta] = useState<any>(() => path ? infiniteCache.get(path)?.meta ?? null : null);
-  const [next, setNext] = useState<number | null>(() => path ? infiniteCache.get(path)?.next ?? null : null);
-  const [loading, setLoading] = useState(!!path && !infiniteCache.has(path));
-  const [error, setError] = useState("");
+  const [state, setState] = useState<ListState<T>>(() => viewFor<T>(path));
+  const view = state.path === path ? state : viewFor<T>(path);
   const sentinel = useRef<HTMLDivElement>(null);
   const req = useRef(0);
   const busy = useRef(false);
-
-  const url = (cursor?: number | null) => path! + (cursor != null ? (path!.includes("?") ? "&" : "?") + "cursor=" + cursor : "");
 
   const reload = useCallback(async () => {
     if (!path) return;
     const id = ++req.current;
     busy.current = true;
     try {
-      const d = await api(url());
+      const d = await api(path);
       if (id !== req.current) return;
-      const freshItems = d.items ?? [];
-      const freshNext = d.next ?? null;
-      setItems(freshItems);
-      setNext(freshNext);
-      setMeta(d);
+      const freshItems = (d.items ?? []) as T[];
+      const freshNext = (d.next ?? null) as number | null;
+      setState({ path, items: freshItems, next: freshNext, meta: d, loading: false, error: "" });
       saveInfiniteCache(path, { items: freshItems, next: freshNext, meta: d, updatedAt: Date.now() });
-      setError("");
     } catch (e: any) {
-      if (id === req.current) setError(e.message);
-    } finally {
       if (id === req.current) {
-        setLoading(false);
-        busy.current = false;
+        setState((prev) =>
+          prev.path === path
+            ? { ...prev, loading: false, error: e.message }
+            : { ...viewFor<T>(path), loading: false, error: e.message },
+        );
       }
+    } finally {
+      if (id === req.current) busy.current = false;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
 
   useEffect(() => {
-    const cached = path ? infiniteCache.get(path) : undefined;
-    setItems((cached?.items as T[] | undefined) ?? []);
-    setNext(cached?.next ?? null);
-    setMeta(cached?.meta ?? null);
-    setError("");
-    setLoading(!!path && !cached);
-    reload();
-  }, [path, reload]);
+    void reload();
+  }, [reload]);
+
+  const setItems = useCallback(
+    (updater: T[] | ((prev: T[]) => T[])) => {
+      setState((prev) => {
+        if (prev.path !== path) return prev;
+        const nextItems = typeof updater === "function" ? (updater as (prev: T[]) => T[])(prev.items) : updater;
+        const cached = infiniteCache.get(path!);
+        saveInfiniteCache(path!, { items: nextItems, next: prev.next, meta: cached?.meta ?? null, updatedAt: Date.now() });
+        return { ...prev, items: nextItems };
+      });
+    },
+    [path],
+  );
 
   const more = useCallback(async () => {
-    if (!path || next == null || busy.current) return;
+    if (!path || view.next == null || busy.current) return;
+    const cursor = view.next;
     busy.current = true;
     const id = req.current;
     try {
-      const d = await api(url(next));
+      const d = await api(path + (path.includes("?") ? "&" : "?") + "cursor=" + cursor);
       if (id !== req.current) return;
-      setItems((p) => {
-        const merged = [...p, ...(d.items ?? [])];
+      setState((prev) => {
+        if (prev.path !== path) return prev;
+        const merged = [...prev.items, ...((d.items ?? []) as T[])];
+        const next = (d.next ?? null) as number | null;
         const cached = infiniteCache.get(path);
-        saveInfiniteCache(path, { items: merged, next: d.next ?? null, meta: cached?.meta ?? null, updatedAt: Date.now() });
-        return merged;
+        saveInfiniteCache(path, { items: merged, next, meta: cached?.meta ?? null, updatedAt: Date.now() });
+        return { ...prev, items: merged, next };
       });
-      setNext(d.next ?? null);
     } catch {
       /* ignore */
     } finally {
       busy.current = false;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, next]);
+  }, [path, view.next]);
 
   useEffect(() => {
     const el = sentinel.current;
-    if (!el || next == null) return;
+    if (!el || view.next == null) return;
     const io = new IntersectionObserver((e) => e[0].isIntersecting && more(), { root: document.querySelector(root), rootMargin: "700px 0px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [next, more, root, items.length]);
+  }, [view.next, more, root, view.items.length]);
 
-  return { items, setItems, meta, loading, error, sentinel, reload, hasMore: next != null };
+  return { items: view.items, setItems, meta: view.meta, loading: view.loading, error: view.error, sentinel, reload, hasMore: view.next != null };
 }
 
 export function useEvent(name: string, fn: () => void) {
   const ref = useRef(fn);
-  ref.current = fn;
+  useEffect(() => {
+    ref.current = fn;
+  });
   useEffect(() => {
     const h = () => ref.current();
     window.addEventListener(name, h);

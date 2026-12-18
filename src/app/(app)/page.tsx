@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/client";
+import { getTrending } from "@/lib/client";
 import { useEvent, useInfinite } from "@/lib/hooks";
 import type { PostDTO } from "@/lib/types";
 import { useApp } from "@/components/app";
@@ -14,7 +14,15 @@ function Rail() {
   const { me } = useApp();
   const [tags, setTags] = useState<{ tag: string; n: number }[]>([]);
   useEffect(() => {
-    api<{ tags: { tag: string; n: number }[] }>("/trending").then((d) => setTags(d.tags)).catch(() => {});
+    let alive = true;
+    getTrending()
+      .then((d) => {
+        if (alive) setTags(d.tags);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, []);
   return (
     <aside className="rail">
@@ -74,7 +82,7 @@ export default function FeedPage() {
         {!loading && !hasMore && items.length > 0 && (
           <div className="empty" style={{ padding: 30 }}>
             <span className="em"><Icon n="sparkles" /></span>
-            <b>You're all caught up!</b>
+            <b>You&apos;re all caught up!</b>
             <p>Take a break or discover more in Explore.</p>
             <Link href="/explore" className="btn lime" style={{ display: "inline-block", marginTop: 12 }}>Explore</Link>
           </div>

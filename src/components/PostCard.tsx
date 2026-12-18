@@ -12,16 +12,23 @@ export function PostMedia({ post, onLike, fill }: { post: PostDTO; onLike: () =>
   const [idx, setIdx] = useState(0);
   const [burst, setBurst] = useState(0);
   const last = useRef(0);
+  const scrollRaf = useRef(0);
   const { muted, toggleMute } = useApp();
   const n = post.media.length;
   const css = FILTERS[post.filter]?.css;
   const st = css && css !== "none" ? { filter: css } : undefined;
 
+  useEffect(() => () => cancelAnimationFrame(scrollRaf.current), []);
   const onScroll = () => {
-    const el = car.current;
-    if (!el) return;
-    const i = Math.round(el.scrollLeft / el.clientWidth);
-    if (i !== idx) setIdx(i);
+    if (scrollRaf.current) return;
+    // Swipe fires scroll events far faster than the UI needs; sample once per frame.
+    scrollRaf.current = requestAnimationFrame(() => {
+      scrollRaf.current = 0;
+      const el = car.current;
+      if (!el || !el.clientWidth) return;
+      const i = Math.round(el.scrollLeft / el.clientWidth);
+      setIdx((prev) => (prev === i ? prev : i));
+    });
   };
   const go = (d: number) => car.current?.scrollTo({ left: (idx + d) * car.current.clientWidth, behavior: "smooth" });
   const tap = () => {
@@ -108,7 +115,11 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
   const [confirmAction, setConfirmAction] = useState<"delete" | "block" | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const likeBusy = useRef(false);
-  useEffect(() => setP(initial), [initial]);
+  useEffect(() => {
+    // Keep the local copy in sync when the feed refreshes the post prop.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setP(initial);
+  }, [initial]);
   const mine = p.userId === app.me.id;
 
   const like = async (on: boolean) => {
@@ -243,7 +254,10 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
   const [busy, setBusy] = useState(false);
   const [extra, setExtra] = useState(0);
   const [poll, setPoll] = useState<{ choice: number | null; counts: number[] }>({ choice: post.myPollVote ?? null, counts: post.pollCounts ?? [] });
-  useEffect(() => setPoll({ choice: post.myPollVote ?? null, counts: post.pollCounts ?? [] }), [post.id, post.myPollVote, post.pollCounts]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPoll({ choice: post.myPollVote ?? null, counts: post.pollCounts ?? [] });
+  }, [post.id, post.myPollVote, post.pollCounts]);
   const long = p.caption.length > 130 || p.caption.split("\n").length > 2;
 
   const send = async (e: React.FormEvent) => {

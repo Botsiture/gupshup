@@ -12,6 +12,7 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
   const isLikes = url.includes("/likes");
   const [items, setItems] = useState<(UserLite & { liked?: boolean })[] | null>(null);
   const [err, setErr] = useState("");
+  const [searchText, setSearchText] = useState("");
   const [query, setQuery] = useState("");
   const [next, setNext] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
@@ -20,12 +21,22 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
   const queryVersion = useRef(0);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(searchText.trim()), 180);
+    return () => window.clearTimeout(timer);
+  }, [searchText]);
+
+  useEffect(() => {
     let active = true;
     const version = ++queryVersion.current;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setItems(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setNext(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTotal(0);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setErr("");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoadingMore(false);
     loadingRef.current = false;
     const endpoint = isLikes ? `${url}?q=${encodeURIComponent(query.trim())}` : url;
@@ -77,8 +88,8 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
             <Icon n="search" />
             <input
               type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              value={searchText}
+              onChange={(event) => setSearchText(event.target.value)}
               placeholder="Search people…"
               aria-label="Search people who liked this"
               autoComplete="off"

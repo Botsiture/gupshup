@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/client";
+import { getTrending } from "@/lib/client";
 import { useInfinite } from "@/lib/hooks";
 import type { PostDTO } from "@/lib/types";
 import { PostGrid } from "@/components/Grid";
@@ -12,7 +12,15 @@ export default function ExplorePage() {
   const { items, loading, sentinel, hasMore } = useInfinite<PostDTO>("/explore");
   const [tags, setTags] = useState<{ tag: string; n: number }[]>([]);
   useEffect(() => {
-    api<{ tags: { tag: string; n: number }[] }>("/trending").then((d) => setTags(d.tags)).catch(() => {});
+    let alive = true;
+    getTrending()
+      .then((d) => {
+        if (alive) setTags(d.tags);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, []);
   return (
     <div style={{ maxWidth: 960, margin: "0 auto" }}>
