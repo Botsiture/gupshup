@@ -19,6 +19,9 @@ export default function LiveStudio({ onClose }: { onClose: () => void }) {
   const pendingIce = useRef(new Map<number, RTCIceCandidateInit[]>());
   const lastSignal = useRef(0);
   const polling = useRef(false);
+  const roomIdRef = useRef<number | null>(null);
+
+  useEffect(() => { roomIdRef.current = roomId; }, [roomId]);
 
   const signal = useCallback(async (id: number, recipientId: number, kind: LiveSignal["kind"], payload: unknown) => {
     await api("/live/" + id + "/signals", { body: { recipientId, kind, payload } });
@@ -139,6 +142,8 @@ export default function LiveStudio({ onClose }: { onClose: () => void }) {
   }, [roomId, status, signal, toast, endLive]);
 
   useEffect(() => () => {
+    const activeRoom = roomIdRef.current;
+    if (activeRoom) void api("/live/" + activeRoom, { method: "PATCH" }).catch(() => {});
     closePeers();
     streamRef.current?.getTracks().forEach((track) => track.stop());
   }, [closePeers]);
