@@ -24,19 +24,37 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
     const v = vid.current;
     const el = wrap.current;
     if (!v || !el) return;
+    let inView = false;
+    const playIfVisible = () => {
+      if (inView && !document.hidden) v.play().catch(() => {});
+    };
     const io = new IntersectionObserver(
       ([e]) => {
-        if (e.isIntersecting) v.play().catch(() => {});
-        else {
+        inView = e.isIntersecting && e.intersectionRatio >= 0.65;
+        if (inView) {
+          v.preload = "auto";
+          playIfVisible();
+        } else {
           v.pause();
           v.currentTime = 0;
+          v.preload = "none";
         }
       },
-      { root: el.closest(".clips"), threshold: 0.65 },
+      { root: el.closest(".clips"), threshold: [0, 0.65, 1] },
     );
+    const onVisibility = () => {
+      if (document.hidden) v.pause();
+      else playIfVisible();
+    };
     io.observe(el);
-    return () => io.disconnect();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      v.pause();
+    };
   }, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     if (vid.current) vid.current.muted = muted;
   }, [muted]);
@@ -70,7 +88,7 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
       if (muted) toggleMute();
       v.play().catch(() => setFlash("play"));
       setFlash(null);
-      last.current = now;
+      last.current = 0;
       return;
     }
 
@@ -103,7 +121,7 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
           loop
           playsInline
           muted={muted}
-          preload="metadata"
+          preload="none"
           draggable={false}
           onContextMenu={(e) => e.preventDefault()}
           onClick={tap}
