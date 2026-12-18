@@ -34,7 +34,7 @@ export function PostMedia({ post, onLike, fill }: { post: PostDTO; onLike: () =>
   };
 
   return (
-    <div className={"pm" + (fill ? "" : " natural")} style={fill ? { aspectRatio: "auto", height: "100%" } : undefined} onClick={tap}>
+    <div className={"pm" + (fill ? "" : " natural") + (post.kind === "reel" ? " reel" : " square")} style={fill ? { aspectRatio: "auto", height: "100%" } : undefined} onClick={tap}>
       <div className="car" ref={car} onScroll={onScroll}>
         {post.media.map((m, i) =>
           m.type === "video" ? (
@@ -45,6 +45,8 @@ export function PostMedia({ post, onLike, fill }: { post: PostDTO; onLike: () =>
           ),
         )}
       </div>
+      {post.metadata?.overlayText && <div className="pm-overlay-text">{post.metadata.overlayText}</div>}
+      {post.metadata?.audioUrl && <audio className="post-audio-player" controls preload="none" src={post.metadata.audioUrl} />}
       {n > 1 && <span className="cnt">{idx + 1}/{n}</span>}
       {n > 1 && (
         <div className="dots">
@@ -241,6 +243,7 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
   const [busy, setBusy] = useState(false);
   const [extra, setExtra] = useState(0);
   const [poll, setPoll] = useState<{ choice: number | null; counts: number[] }>({ choice: post.myPollVote ?? null, counts: post.pollCounts ?? [] });
+  useEffect(() => setPoll({ choice: post.myPollVote ?? null, counts: post.pollCounts ?? [] }), [post.id, post.myPollVote, post.pollCounts]);
   const long = p.caption.length > 130 || p.caption.split("\n").length > 2;
 
   const send = async (e: React.FormEvent) => {

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/client";
 import type { Counts, MeDTO, StoryGroup } from "@/lib/types";
@@ -16,6 +16,8 @@ import CallNotifier from "./CallNotifier";
 
 export default function Shell({ initialMe, initialCounts, children }: { initialMe: MeDTO; initialCounts: Counts; children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const navSwipeStart = useRef<{ x: number; y: number; target: EventTarget | null } | null>(null);
   const [me, setMe] = useState<MeDTO>(initialMe);
   const [counts, setCounts] = useState<Counts>(initialCounts);
   const [chatSearch, setChatSearch] = useState("");
@@ -79,6 +81,32 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+
+  const onNavTouchStart = (event: React.TouchEvent<HTMLElement>) => {
+    const touch = event.touches[0];
+    navSwipeStart.current = { x: touch.clientX, y: touch.clientY, target: event.target };
+  };
+  const onNavTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
+    const start = navSwipeStart.current;
+    navSwipeStart.current = null;
+    if (!start || window.innerWidth > 900 || document.querySelector(".chat.open")) return;
+    const target = start.target as Element | null;
+    if (target?.closest("input,textarea,select,button,a,[data-profile-tabs-swipe],[data-swipe-locked],.car,.tray,.clips,.notes-track,.thumbs,.creator-shell,.call-overlay,.live-studio")) return;
+    const end = event.changedTouches[0];
+    const dx = end.clientX - start.x;
+    const dy = end.clientY - start.y;
+    if (Math.abs(dx) < 68 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+    const routes = ["/", "/explore", "/clips", "/messages", "/" + me.username];
+    const current = pathname === "/" ? 0
+      : pathname.startsWith("/explore") || pathname.startsWith("/tag") ? 1
+      : pathname.startsWith("/clips") ? 2
+      : pathname.startsWith("/messages") ? 3
+      : /^\/[^/]+\/?$/.test(pathname) ? 4 : -1;
+    if (current < 0) return;
+    const next = Math.max(0, Math.min(routes.length - 1, current + (dx < 0 ? 1 : -1)));
+    if (next !== current) router.push(routes[next]);
+  };
 
   const refreshCounts = useCallback(() => {
     api<Counts>("/counts").then(setCounts).catch(() => {});
@@ -303,7 +331,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
               )}
             </header>
           )}
-          <section id="view" aria-live="polite">
+          <section id="view" aria-live="polite" onTouchStart={onNavTouchStart} onTouchEnd={onNavTouchEnd}>
             {pathname === "/" && (
               <header className="top glass home-top">
                 <button className="ib lime" aria-label="Create post" onClick={() => setCreate({ tab: "post" })}>

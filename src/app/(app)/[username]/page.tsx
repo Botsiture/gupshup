@@ -91,6 +91,7 @@ export default function ProfilePage() {
   const [data, setData] = useState<{ user: Profile; canView: boolean; isMe: boolean; highlights: HL[] } | null>(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("posts");
+  const profileTouchStart = useRef<{ x: number; y: number } | null>(null);
   const [menu, setMenu] = useState(false);
   const [maker, setMaker] = useState(false);
   const [confirmAction, setConfirmAction] = useState<"block" | null>(null);
@@ -261,6 +262,24 @@ export default function ProfilePage() {
     ...(isMe ? [["saved", "Saved", "bookmark"], ["tagged", "Tagged", "at"]] : []),
   ] as [string, string, string][];
 
+
+  const onProfileTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    profileTouchStart.current = { x: touch.clientX, y: touch.clientY };
+  };
+  const onProfileTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = profileTouchStart.current;
+    profileTouchStart.current = null;
+    if (!start) return;
+    const dx = event.changedTouches[0].clientX - start.x;
+    const dy = event.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    const available = tabs.map(([key]) => key);
+    const current = available.indexOf(tab);
+    if (current < 0) return;
+    setTab(available[(current + (dx < 0 ? 1 : available.length - 1)) % available.length]);
+  };
+
   return (
     <div className="profile-shell">
       <div className="profile-card lite rise">
@@ -356,7 +375,7 @@ export default function ProfilePage() {
       </div>
 
       {data.canView ? (
-        <>
+        <div className="profile-tab-swipe" data-profile-tabs-swipe onTouchStart={onProfileTouchStart} onTouchEnd={onProfileTouchEnd}>
           <div className="profile-tabs-wrap">
             <Liquid activeKey={tab} className="seg profile-tabs" label="Profile tabs">
               {tabs.map(([k, l, ic]) => (
@@ -383,7 +402,7 @@ export default function ProfilePage() {
             <PostGrid items={items} />
           )}
           {hasMore && <div ref={sentinel}><Spinner /></div>}
-        </>
+        </div>
       ) : (
         <div className="lite rise" style={{ marginTop: 14 }}>
           <Empty icon={u.blocked ? "block" : "lock"} title={u.blocked ? "You blocked this account" : "This account is private"} sub={u.blocked ? "Unblock this account to see its posts" : "Send a follow request. Posts will appear here after it is accepted."} />

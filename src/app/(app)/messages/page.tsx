@@ -482,6 +482,42 @@ function MessagesInner() {
   const [active, setActive] = useState<number | null>(null);
   const [newChat, setNewChat] = useState(false);
   const [q, setQ] = useState("");
+  const threadHistoryKey = useRef<string | null>(null);
+
+  const openThread = useCallback((id: number) => {
+    setActive(id);
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      const existing = threadHistoryKey.current;
+      if (existing) {
+        window.history.replaceState({ ...(window.history.state ?? {}), __pixoraThread: existing }, "", window.location.href);
+      } else {
+        const key = "pixora-thread-" + id + "-" + Date.now();
+        threadHistoryKey.current = key;
+        window.history.pushState({ ...(window.history.state ?? {}), __pixoraThread: key }, "", window.location.href);
+      }
+    }
+  }, []);
+
+  const closeThread = useCallback(() => {
+    const key = threadHistoryKey.current;
+    if (key && window.history.state?.__pixoraThread === key) {
+      window.history.back();
+    } else {
+      threadHistoryKey.current = null;
+      setActive(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => {
+      if (threadHistoryKey.current) {
+        threadHistoryKey.current = null;
+        setActive(null);
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   const loadChats = useCallback(() => api<{ items: ChatDTO[] }>("/chats").then((d) => setChats(d.items)).catch(() => setChats([])), []);
 
@@ -496,12 +532,13 @@ function MessagesInner() {
     if (!u) return;
     api<{ id: number }>("/chats", { body: { username: u } })
       .then((c) => {
-        setActive(c.id);
+        window.history.replaceState(window.history.state ?? {}, "", "/messages");
+        openThread(c.id);
         loadChats();
       })
       .catch(() => {})
       .finally(() => router.replace("/messages"));
-  }, [u, router, loadChats]);
+  }, [u, router, loadChats, openThread]);
 
   const query = chatSearch.trim().toLowerCase();
   const list = (chats ?? []).filter((c) =>
@@ -542,7 +579,7 @@ function MessagesInner() {
                 className={"li chat-person" + (active === c.id ? " on" : "")}
                 style={{ ["--i" as string]: Math.min(i, 10) }}
                 onClick={() => {
-                  setActive(c.id);
+                  openThread(c.id);
                   setChats((l) => (l ?? []).map((x) => (x.id === c.id ? { ...x, unread: 0 } : x)));
                 }}
               >
@@ -562,14 +599,14 @@ function MessagesInner() {
       </aside>
       <section className="thr lite rise" style={{ ["--i" as string]: 1 }}>
         {active ? (
-          <Thread key={active} chatId={active} onBack={() => setActive(null)} onChanged={loadChats} />
+          <Thread key={active} chatId={active} onBack={closeThread} onChanged={loadChats} />
         ) : (
           <div style={{ flex: 1, display: "grid", placeItems: "center" }}>
             <Empty icon="mail" title="Your conversations will appear here" sub="Start a conversation with someone you follow." />
           </div>
         )}
       </section>
-      {newChat && <NewChat onPick={(id) => { setActive(id); loadChats(); }} onClose={() => setNewChat(false)} />}
+      {newChat && <NewChat onPick={(id) => { openThread(id); loadChats(); }} onClose={() => setNewChat(false)} />}
     </div>
   );
 }
