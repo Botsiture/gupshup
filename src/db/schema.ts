@@ -8,6 +8,7 @@ import {
   primaryKey,
   index,
   uniqueIndex,
+  jsonb,
 } from "drizzle-orm/pg-core";
 
 const ts = (n: string) => timestamp(n, { withTimezone: true }).notNull().defaultNow();
@@ -49,6 +50,7 @@ export const posts = pgTable(
     filter: text("filter").notNull().default("none"),
     commentsOff: boolean("comments_off").notNull().default(false),
     hideLikes: boolean("hide_likes").notNull().default(false),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
     createdAt: ts("created_at"),
   },
   (t) => [index("posts_user_idx").on(t.userId, t.id), index("posts_kind_idx").on(t.kind, t.id)],
@@ -264,4 +266,43 @@ export const notifications = pgTable(
     createdAt: ts("created_at"),
   },
   (t) => [index("notif_user_idx").on(t.userId, t.id)],
+);
+
+
+export const postPollVotes = pgTable(
+  "post_poll_votes",
+  {
+    postId: integer("post_id").notNull().references(() => posts.id, { onDelete: "cascade" }),
+    userId: uid("user_id"),
+    optionIndex: integer("option_index").notNull(),
+    createdAt: ts("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.userId] }), index("post_poll_votes_post_option_idx").on(t.postId, t.optionIndex)],
+);
+
+export const liveRooms = pgTable(
+  "live_rooms",
+  {
+    id: serial("id").primaryKey(),
+    hostId: uid("host_id"),
+    title: text("title").notNull().default(""),
+    status: text("status").notNull().default("live"),
+    createdAt: ts("created_at"),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (t) => [index("live_rooms_status_created_idx").on(t.status, t.createdAt)],
+);
+
+export const liveSignals = pgTable(
+  "live_signals",
+  {
+    id: serial("id").primaryKey(),
+    roomId: integer("room_id").notNull().references(() => liveRooms.id, { onDelete: "cascade" }),
+    senderId: uid("sender_id"),
+    recipientId: uid("recipient_id"),
+    kind: text("kind").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    createdAt: ts("created_at"),
+  },
+  (t) => [index("live_signals_room_recipient_idx").on(t.roomId, t.recipientId, t.id)],
 );

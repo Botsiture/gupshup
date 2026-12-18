@@ -1,61 +1,182 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { api, compressImage, emit, FILTERS, GRADIENTS, uploadFile } from "@/lib/client";
+import type { UserLite } from "@/lib/types";
 import { useApp } from "./app";
-import { Liquid } from "./Liquid";
-import { Icon, Modal } from "./ui";
+import LiveStudio from "./LiveStudio";
+import { Avatar, Icon, Modal } from "./ui";
 
-type Tab = "post" | "vibe" | "clip";
+type Tab = "post" | "vibe" | "clip" | "live";
+type Step = "camera" | "edit" | "details";
 type F = { file: File; url: string; type: "image" | "video" };
 
-export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: () => void }) {
+async function videoIsPortrait(file: File): Promise<boolean> {
+  if (!file.type.startsWith("video/")) return false;
+  const url = URL.createObjectURL(file);
+  try {
+    return await new Promise<boolean>((resolve) => {
+      const video = document.createElement("video");
+      video.preload = "metadata";
+      video.onloadedmetadata = () => {
+        const portrait = video.videoHeight > 0 && video.videoWidth > 0 && video.videoHeight / video.videoWidth >= 1.4;
+        URL.revokeObjectURL(url);
+        resolve(portrait);
+      };
+      video.onerror = () => { URL.revokeObjectURL(url); resolve(false); };
+      video.src = url;
+    });
+  } catch {
+    URL.revokeObjectURL(url);
+    return false;
+  }
+}
+
+export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" | "vibe" | "clip"; onClose: () => void }) {
   const app = useApp();
-  const [tab, setTab] = useState<Tab>(t0);
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [step, setStep] = useState<Step>("camera");
   const [files, setFiles] = useState<F[]>([]);
   const [caption, setCaption] = useState("");
   const [location, setLocation] = useState("");
+  const [externalLink, setExternalLink] = useState("");
   const [filter, setFilter] = useState("none");
   const [commentsOff, setCommentsOff] = useState(false);
   const [hideLikes, setHideLikes] = useState(false);
+  const [hideShareCount, setHideShareCount] = useState(false);
+  const [aiLabel, setAiLabel] = useState(false);
+  const [shareToStory, setShareToStory] = useState(false);
+  const [audience, setAudience] = useState<"everyone" | "followers">("everyone");
+  const [prompt, setPrompt] = useState("");
+  const [pollQuestion, setPollQuestion] = useState("");
+  const [pollOptions, setPollOptions] = useState(["", ""]);
+  const [overlayText, setOverlayText] = useState("");
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [cropMode, setCropMode] = useState<"cover" | "contain">("cover");
   const [textMode, setTextMode] = useState(false);
   const [bg, setBg] = useState(0);
   const [busy, setBusy] = useState(false);
   const [prog, setProg] = useState(0);
   const [err, setErr] = useState("");
-  const [over, setOver] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const [tagQuery, setTagQuery] = useState("");
+  const [tagResults, setTagResults] = useState<UserLite[]>([]);
+  const [tagged, setTagged] = useState<UserLite[]>([]);
+  const [selected, setSelected] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const urls = useRef<string[]>([]);
+  const audioInput = useRef<HTMLInputElement>(null);
+  const objectUrls = useRef<string[]>([]);
 
-  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  useEffect(() => () => objectUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
-  const reset = () => {
+  useEffect(() => {
+    if (!tagQuery.trim()) { setTagResults([]); return; }
+    const timer = window.setTimeout(() => {
+      api<{ users: UserLite[] }>("/search?q=" + encodeURIComponent(tagQuery.trim()))
+        .then((result) => setTagResults(result.users.slice(0, 6)))
+        .catch(() => setTagResults([]));
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [tagQuery]);
+
+  const clearDraft = () => {
     setFiles([]);
-    setTextMode(false);
     setCaption("");
+    setLocation("");
+    setExternalLink("");
     setFilter("none");
+    setCommentsOff(false);
+    setHideLikes(false);
+    setHideShareCount(false);
+    setAiLabel(false);
+    setShareToStory(false);
+    setAudience("everyone");
+    setPrompt("");
+    setPollQuestion("");
+    setPollOptions(["", ""]);
+    setOverlayText("");
+    setAudioFile(null);
+    setCropMode("cover");
+    setTextMode(false);
+    setTagged([]);
+    setSelected(0);
+    setErr("");
+    setShowMore(false);
+    setStep("camera");
+  };
+
+  const changeTab = (next: Tab) => {
+    if (busy) return;
+    if (next === "live") {
+      setTab("live");
+      setStep("camera");
+      setFiles([]);
+      setErr("");
+      return;
+    }
+    setTab(next);
+    clearDraft();
+  };
+
+  const addFiles = async (list: FileList | File[]) => {
+    const valid = [...list].filter((file) => file.type.startsWith("image/") || file.type.startsWith("video/"));
+    if (!valid.length) { app.toast("Choose a photo or video from your gallery."); return; }
+    if (valid.some((file) => file.size > 50 * 1024 * 1024)) { app.toast("Each file must be 50 MB or smaller."); return; }
+
+    let chosenTab = tab;
+    let chosenFiles = valid;
+    if (tab === "post") {
+      const portraitVideo = valid.length === 1 && valid[0].type.startsWith("video/")
+        ? (await videoIsPortrait(valid[0]) ? valid[0] : null)
+        : null;
+      if (portraitVideo) {
+        chosenTab = "clip";
+        chosenFiles = [portraitVideo];
+        setTab("clip");
+        app.toast("Portrait video detected — switching to Clips.");
+      } else {
+        chosenFiles = valid.slice(0, 10);
+        if (valid.length > 10) app.toast("Posts support up to 10 media items. The first 10 were selected.");
+      }
+    } else if (tab === "clip") {
+      const video = valid.find((file) => file.type.startsWith("video/"));
+      if (!video) { app.toast("A Reel needs a video. Choose a video file."); return; }
+      chosenFiles = [video];
+    } else {
+      chosenFiles = valid.slice(0, 5);
+      if (valid.length > 5) app.toast("Stories support up to 5 items in one upload.");
+    }
+
+    const made = chosenFiles.map((file) => {
+      const url = URL.createObjectURL(file);
+      objectUrls.current.push(url);
+      return { file, url, type: file.type.startsWith("video/") ? "video" as const : "image" as const };
+    });
+    if (chosenTab === "post") {
+      setFiles((current) => [...current, ...made].slice(0, 10));
+    } else {
+      setFiles(made);
+    }
+    setStep("edit");
+    setSelected(0);
     setErr("");
   };
-  const changeTab = (t: Tab) => {
+
+  const removeFile = (index: number) => {
+    setFiles((current) => current.filter((_, i) => i !== index));
+    setSelected((current) => Math.max(0, Math.min(current, files.length - 2)));
+  };
+
+  const selectTag = (user: UserLite) => {
+    if (tagged.some((item) => item.id === user.id)) return;
+    setTagged((current) => [...current, user].slice(0, 10));
+    setCaption((current) => (current.trim() ? current.trimEnd() + " @" + user.username + " " : "@" + user.username + " "));
+    setTagQuery("");
+    setTagResults([]);
+  };
+
+  const upload = async () => {
     if (busy) return;
-    setTab(t);
-    reset();
-  };
-
-  const add = (list: FileList | File[]) => {
-    const arr = [...list].filter((f) => f.type.startsWith("image/") || f.type.startsWith("video/"));
-    if (!arr.length) return app.toast("Choose an image or video.");
-    if (arr.some((f) => f.size > 50 * 1024 * 1024)) return app.toast("Files must be 50 MB or smaller.");
-    const mk = (f: File): F => {
-      const url = URL.createObjectURL(f);
-      urls.current.push(url);
-      return { file: f, url, type: f.type.startsWith("video") ? "video" : "image" };
-    };
-    const made = (tab === "post" ? arr : arr.slice(0, 1)).map(mk);
-    if (tab === "clip" && made[0].type !== "video") return app.toast("Choose a video for your clip.");
-    setFiles(tab === "post" ? [...files, ...made].slice(0, 10) : made);
-  };
-
-  const submit = async () => {
+    if (tab === "live") return;
     setBusy(true);
     setErr("");
     setProg(0);
@@ -64,204 +185,213 @@ export default function CreateModal({ tab: t0, onClose }: { tab: Tab; onClose: (
         if (textMode) {
           await api("/stories", { body: { type: "text", text: caption, bg: GRADIENTS[bg] } });
         } else {
-          const f = files[0];
-          const up = await uploadFile(f.type === "image" ? await compressImage(f.file, 1280) : f.file, setProg);
-          await api("/stories", { body: { type: up.type, url: up.url, text: caption } });
+          for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            const blob = file.type === "image" ? await compressImage(file.file, 1280) : file.file;
+            const media = await uploadFile(blob, (part) => setProg((i + part) / files.length));
+            await api("/stories", { body: { type: media.type, url: media.url, text: caption } });
+          }
         }
         emit("gs:stories");
-        app.toast("Your story is live");
-      } else {
-        const media: { url: string; type: string }[] = [];
-        for (let i = 0; i < files.length; i++) {
-          const f = files[i];
-          const blob = f.type === "image" ? await compressImage(f.file) : f.file;
-          const up = await uploadFile(blob, (p) => setProg((i + p) / files.length));
-          media.push(up);
-        }
-        await api("/posts", { body: { kind: tab === "clip" ? "reel" : "post", caption, location, filter, commentsOff, hideLikes, media } });
-        emit("gs:posted");
-        app.toast(tab === "clip" ? "Clip uploaded" : "Your post is live");
+        app.toast("Your story is live.");
+        onClose();
+        return;
       }
+
+      const media: { url: string; type: string }[] = [];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const blob = file.type === "image" ? await compressImage(file.file, 1600) : file.file;
+        const result = await uploadFile(blob, (part) => setProg((i + part * 0.8) / (files.length + (audioFile ? 1 : 0.2))));
+        media.push({ url: result.url, type: result.type });
+      }
+      let audioUrl = "";
+      if (audioFile) {
+        const audio = await uploadFile(audioFile, (part) => setProg(Math.min(.98, .85 + part * .13)));
+        audioUrl = audio.url;
+      }
+
+      const metadata = {
+        audience,
+        externalLink,
+        aiLabel,
+        hideShareCount,
+        prompt,
+        pollQuestion,
+        pollOptions: pollOptions.map((value) => value.trim()).filter(Boolean),
+        overlayText,
+        taggedUsernames: tagged.map((user) => user.username),
+        audioUrl,
+        audioLabel: audioFile?.name ?? "",
+      };
+      await api("/posts", {
+        body: {
+          kind: tab === "clip" ? "reel" : "post",
+          caption,
+          location,
+          filter,
+          commentsOff,
+          hideLikes,
+          media,
+          metadata,
+        },
+      });
+      if (shareToStory && media[0]) {
+        await api("/stories", { body: { type: media[0].type, url: media[0].url, text: caption.slice(0, 280) } });
+        emit("gs:stories");
+      }
+      emit("gs:posted");
+      app.toast(tab === "clip" ? "Your Reel is live." : "Your post is live.");
       onClose();
-    } catch (e) {
-      setErr((e as Error).message);
+    } catch (error) {
+      setErr((error as Error).message || "Upload failed. Try again.");
       setBusy(false);
     }
   };
 
-  const ready = tab === "vibe" && textMode ? caption.trim().length > 0 : files.length > 0;
-  const firstImg = files.find((f) => f.type === "image");
-  const css = FILTERS[filter].css;
-  const mediaStyle = css !== "none" && tab !== "vibe" ? { filter: css } : undefined;
-  const picker = files.length === 0 && !(tab === "vibe" && textMode);
+  const ready = tab === "live" || (tab === "vibe" && textMode ? !!caption.trim() : files.length > 0);
+  const current = files[selected];
+  const mediaFilter = FILTERS[filter]?.css ?? "none";
+  const previewAspect = tab === "post" ? "1 / 1" : "9 / 16";
+
+  if (tab === "live") {
+    return <LiveStudio onClose={onClose} />;
+  }
 
   return (
-    <Modal onClose={() => !busy && onClose()} width={picker ? 520 : 880} title="Create something">
-      <div className="mb">
-        <Liquid activeKey={tab} className="seg full" label="Choose what to create">
-          {(
-            [
-              ["post", "Post", "image"],
-              ["vibe", "Story", "camera"],
-              ["clip", "Clip", "clips"],
-            ] as const
-          ).map(([k, l, ic]) => (
-            <button key={k} data-k={k} className={tab === k ? "on" : ""} onClick={() => changeTab(k)}>
-              <Icon n={ic} />
-              {l}
-            </button>
-          ))}
-        </Liquid>
+    <Modal onClose={() => !busy && onClose()} width={720} title="Create">
+      <div className={"creator-shell creator-" + step}>
+        <header className="creator-header">
+          <button className="ib" type="button" onClick={() => step === "camera" ? onClose() : setStep(step === "details" ? "edit" : "camera")} aria-label={step === "camera" ? "Close" : "Back"}>
+            <Icon n={step === "camera" ? "close" : "back"} />
+          </button>
+          <b>{step === "camera" ? "Create" : step === "edit" ? (tab === "vibe" ? "Edit story" : tab === "clip" ? "Edit Reel" : "Edit post") : tab === "vibe" ? "Add to story" : "New post"}</b>
+          {step === "edit" ? <button className="creator-next" type="button" disabled={!ready} onClick={() => setStep("details")}>Next <Icon n="chevron-down" /></button> : step === "details" ? <span className="creator-step-label">Share details</span> : <button className="creator-gallery" type="button" onClick={() => input.current?.click()}><Icon n="image" /> Gallery</button>}
+        </header>
 
-        {picker ? (
-          <div style={{ marginTop: 16 }}>
-            <div
-              className={"drop" + (over ? " over" : "")}
-              role="button"
-              tabIndex={0}
-              onClick={() => input.current?.click()}
-              onKeyDown={(e) => e.key === "Enter" && input.current?.click()}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setOver(true);
-              }}
-              onDragLeave={() => setOver(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setOver(false);
-                add(e.dataTransfer.files);
-              }}
-            >
-              <Icon n={tab === "clip" ? "clips" : "image"} />
-              <b style={{ color: "var(--tx)", fontSize: 15 }}>
-                {tab === "clip" ? "Drop a video here" : tab === "vibe" ? "Choose a photo or video" : "Drop photos or videos here"}
-              </b>
-              <span className="sub">Click or tap to choose from your gallery {tab === "post" ? "(up to 10)" : ""}</span>
-              <span className="btn lime" style={{ marginTop: 4 }}>Open gallery</span>
+        {step === "camera" && (
+          <div className="creator-camera">
+            <div className="creator-camera-preview">
+              {tab === "vibe" ? <div className="creator-story-placeholder"><Icon n="camera" size={46} /><b>Share a moment</b><small>Stories disappear after 24 hours.</small></div> :
+               tab === "clip" ? <div className="creator-story-placeholder"><Icon n="clips" size={46} /><b>Create a Reel</b><small>Select a vertical video from your gallery.</small></div> :
+               <div className="creator-story-placeholder"><Icon n="image" size={46} /><b>Create a post</b><small>Select up to 10 photos or videos. Posts use a uniform square frame.</small></div>}
             </div>
-            {tab === "vibe" && (
-              <button className="btn" style={{ width: "100%", marginTop: 10, padding: 11 }} onClick={() => setTextMode(true)}>
-                <Icon n="type" size={15} style={{ verticalAlign: -3, marginRight: 6 }} />
-                Create a text-only story
-              </button>
+            <button className="creator-open-gallery" type="button" onClick={() => input.current?.click()}><Icon n="image" /> Open gallery</button>
+            {tab === "vibe" && <button className="btn" type="button" onClick={() => { setTextMode(true); setStep("edit"); }}>Create text-only story</button>}
+            <input
+              ref={input}
+              type="file"
+              hidden
+              multiple={tab === "post" || tab === "vibe"}
+              accept={tab === "clip" ? "video/*" : "image/*,video/*"}
+              onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = ""; }}
+            />
+          </div>
+        )}
+
+        {step === "edit" && (
+          <div className="creator-edit">
+            <div className="creator-preview-wrap">
+              {tab === "vibe" && textMode ? (
+                <div className="creator-media-preview creator-portrait-preview" style={{ background: GRADIENTS[bg] }}>
+                  <textarea value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="What's on your mind?" maxLength={280} />
+                </div>
+              ) : current ? (
+                <div className="creator-media-preview" style={{ aspectRatio: previewAspect, maxHeight: tab === "post" ? "min(58dvh,520px)" : "min(68dvh,620px)", ["--creator-fit" as string]: cropMode }}>
+                  {current.type === "video"
+                    ? <video src={current.url} controls playsInline style={{ filter: mediaFilter }} />
+                    : <img src={current.url} alt="Selected media preview" style={{ filter: mediaFilter }} />}
+                  {overlayText && <span className="creator-overlay-text">{overlayText}</span>}
+                  {files.length > 1 && <small className="creator-count">{selected + 1}/{files.length}</small>}
+                </div>
+              ) : null}
+            </div>
+            {files.length > 1 && (
+              <div className="creator-thumbnails">
+                {files.map((file, index) => <button type="button" key={file.url} className={selected === index ? "on" : ""} onClick={() => setSelected(index)}>
+                  {file.type === "video" ? <video src={file.url} muted /> : <img src={file.url} alt="" />}
+                  <span>{index + 1}</span>
+                </button>)}
+                {files.length < (tab === "post" ? 10 : 5) && <button type="button" className="creator-add-media" onClick={() => input.current?.click()}><Icon n="plus" /></button>}
+              </div>
             )}
             <input
               ref={input}
               type="file"
               hidden
-              multiple={tab === "post"}
+              multiple={tab === "post" || tab === "vibe"}
               accept={tab === "clip" ? "video/*" : "image/*,video/*"}
-              onChange={(e) => {
-                if (e.target.files) add(e.target.files);
-                e.target.value = "";
-              }}
+              onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = ""; }}
             />
-          </div>
-        ) : (
-          <div className="cr" style={{ marginTop: 16 }}>
-            <div>
-              {tab === "vibe" && textMode ? (
-                <div className="pv v" style={{ background: GRADIENTS[bg], display: "grid", placeItems: "center", padding: 20 }}>
-                  <textarea
-                    className="inp"
-                    style={{ background: "none", border: 0, textAlign: "center", fontSize: 24, fontWeight: 700, textShadow: "0 2px 12px rgba(0,0,0,.3)", boxShadow: "none", outline: "none" }}
-                    rows={5}
-                    maxLength={280}
-                    placeholder="What's on your mind?"
-                    value={caption}
-                    onChange={(e) => setCaption(e.target.value)}
-                    autoFocus
-                  />
-                </div>
-              ) : (
-                <div className={"pv" + (tab !== "post" ? " v" : "")}>
-                  <div className="car">
-                    {files.map((f, i) =>
-                      f.type === "video" ? (
-                        <video key={f.url + i} src={f.url} muted loop autoPlay playsInline style={mediaStyle} />
-                      ) : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img key={f.url + i} src={f.url} alt="" style={mediaStyle} />
-                      ),
-                    )}
-                  </div>
-                </div>
-              )}
-              {tab === "post" && files.length > 0 && (
-                <div className="thumbs" style={{ marginTop: 10 }}>
-                  {files.map((f, i) => (
-                    <button key={f.url + i} aria-label={`Media ${i + 1}`} onClick={() => document.querySelector<HTMLElement>(".pv .car")?.scrollTo({ left: i * (document.querySelector(".pv .car") as HTMLElement).clientWidth, behavior: "smooth" })}>
-                      {f.type === "video" ? <video src={f.url} muted /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={f.url} alt="" />}
-                      <span className="rm" role="button" aria-label="Remove" onClick={(e) => { e.stopPropagation(); setFiles(files.filter((_, j) => j !== i)); }}><Icon n="close" size={12} /></span>
-                    </button>
-                  ))}
-                  {files.length < 10 && (
-                    <button onClick={() => input.current?.click()} aria-label="Add more" style={{ background: "rgba(255,255,255,.07)", display: "grid", placeItems: "center", fontSize: 22 }}>+</button>
-                  )}
-                  <input ref={input} type="file" hidden multiple accept="image/*,video/*" onChange={(e) => { if (e.target.files) add(e.target.files); e.target.value = ""; }} />
-                </div>
-              )}
-              {tab === "vibe" && textMode && (
-                <div className="gr" style={{ marginTop: 12, justifyContent: "center" }}>
-                  {GRADIENTS.map((g, i) => (
-                    <button key={i} aria-label={`Background ${i + 1}`} className={i === bg ? "on" : ""} style={{ ["--g" as string]: g }} onClick={() => setBg(i)} />
-                  ))}
-                </div>
-              )}
+            <div className="creator-tools">
+              {tab !== "vibe" && <span className="creator-ratio"><Icon n="crop" size={14} /> {tab === "post" ? "1:1 square" : "9:16 vertical"}</span>}
+              {tab === "post" && <button type="button" className={"creator-fit-button" + (cropMode === "contain" ? " on" : "")} onClick={() => setCropMode(cropMode === "cover" ? "contain" : "cover")}><Icon n="crop" /> {cropMode === "cover" ? "Crop" : "Fit"}</button>}
+              {Object.entries(FILTERS).map(([key, value]) => <button key={key} type="button" className={filter === key ? "on" : ""} onClick={() => setFilter(key)}><span style={{ backgroundImage: current ? "url(" + current.url + ")" : undefined, filter: value.css }} />{value.label}</button>)}
             </div>
-
-            <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
-              {tab === "post" && firstImg && (
-                <div>
-                  <p className="sub" style={{ marginBottom: 6 }}>Choose a filter</p>
-                  <div className="fl">
-                    {Object.entries(FILTERS).map(([k, v]) => (
-                      <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={firstImg.url} alt="" style={{ filter: v.css }} />
-                        {v.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {!(tab === "vibe" && textMode) && (
-                <label className="f" style={{ margin: 0 }}>
-                  {tab === "vibe" ? "Text for your story (optional)" : "Caption"}
-                  <textarea className="inp" rows={tab === "vibe" ? 2 : 4} maxLength={tab === "vibe" ? 280 : 2200} placeholder={tab === "vibe" ? "Write something…" : "Write a caption… #hashtags and @mentions supported"} value={caption} onChange={(e) => setCaption(e.target.value)} />
-                </label>
-              )}
-              {tab !== "vibe" && (
-                <>
-                  <div className="row" style={{ justifyContent: "flex-end" }}>
-                    <span className="sub">{caption.length}/2200</span>
-                  </div>
-                  <label className="f" style={{ margin: 0 }}>
-                    <span><Icon n="pin" size={13} style={{ verticalAlign: -2 }} /> Location</span>
-                    <input className="inp" placeholder="Where was this taken?" value={location} maxLength={80} onChange={(e) => setLocation(e.target.value)} />
-                  </label>
-                  {[
-                    ["Hide like count", hideLikes, setHideLikes],
-                    ["Turn off comments", commentsOff, setCommentsOff],
-                  ].map(([l, v, set]) => (
-                    <div className="opt" style={{ padding: "4px 2px" }} key={l as string}>
-                      <b style={{ fontWeight: 500 }}>{l as string}</b>
-                      <button type="button" className={"tg" + (v ? " on" : "")} role="switch" aria-checked={v as boolean} aria-label={l as string} onClick={() => (set as (b: boolean) => void)(!(v as boolean))} />
-                    </div>
-                  ))}
-                </>
-              )}
-              {err && <div className="err">{err}</div>}
-              {busy && <div className="upl"><i style={{ width: Math.max(6, prog * 100) + "%" }} /></div>}
-              <div className="row">
-                <button className="btn" disabled={busy} onClick={reset}>Back</button>
-                <button className="btn lime" style={{ flex: 1, padding: 11 }} disabled={!ready || busy} onClick={submit}>
-                  {busy ? `Uploading… ${Math.round(prog * 100)}%` : tab === "vibe" ? "Share story" : tab === "clip" ? "Share clip" : "Share post"}
-                </button>
-              </div>
+            <div className="creator-edit-bottom">
+              <label className="creator-overlay-input"><Icon n="type" size={16} /><input value={overlayText} onChange={(event) => setOverlayText(event.target.value)} maxLength={140} placeholder="Add text on media (optional)" /></label>
+              <button className="btn" type="button" onClick={() => audioInput.current?.click()}><Icon n="volume" /> {audioFile ? "Audio added" : "Add audio"}</button>
+              <input ref={audioInput} hidden type="file" accept="audio/*" onChange={(event) => setAudioFile(event.target.files?.[0] ?? null)} />
+              {audioFile && <button type="button" className="creator-remove-audio" onClick={() => setAudioFile(null)}>Remove audio · {audioFile.name}</button>}
+              {files.length > 0 && <button type="button" className="creator-add-more" onClick={() => input.current?.click()}><Icon n="plus" /> Add media</button>}
             </div>
           </div>
         )}
+
+        {step === "details" && (
+          <div className="creator-details">
+            <div className="creator-detail-preview">
+              {current && (current.type === "video" ? <video src={current.url} muted playsInline /> : <img src={current.url} alt="" />)}
+              <span>{tab === "vibe" ? "Story · 24 hours" : tab === "clip" ? "Reel · Clips" : "Post · 1:1 square"}</span>
+            </div>
+            <div className="creator-detail-fields">
+              <label className="creator-field"><b>{tab === "vibe" ? "Add a caption" : "Write a caption"}</b><textarea value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Write a caption… #hashtags and @mentions" maxLength={tab === "vibe" ? 280 : 2200} /></label>
+              <div className="creator-field-meta">{caption.length}/{tab === "vibe" ? 280 : 2200}</div>
+              {tab !== "vibe" && (
+                <>
+                  <label className="creator-field"><b><Icon n="pin" size={14} /> Add location</b><input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Where was this taken?" maxLength={80} /></label>
+                  <label className="creator-field"><b><Icon n="link" size={14} /> Add link</b><input value={externalLink} onChange={(event) => setExternalLink(event.target.value)} placeholder="https://example.com" maxLength={500} /></label>
+                  <div className="creator-field">
+                    <b><Icon n="at" size={14} /> Tag people</b>
+                    <input value={tagQuery} onChange={(event) => setTagQuery(event.target.value)} placeholder="Search usernames…" />
+                    {tagResults.length > 0 && <div className="creator-tag-results">{tagResults.map((user) => <button type="button" key={user.id} onClick={() => selectTag(user)}><Avatar u={user} size={30} /><span>@{user.username}</span><Icon n="plus" size={14} /></button>)}</div>}
+                    {tagged.length > 0 && <div className="creator-tagged">{tagged.map((user) => <button key={user.id} type="button" onClick={() => setTagged((items) => items.filter((item) => item.id !== user.id))}>@{user.username} ×</button>)}</div>}
+                  </div>
+                  <div className="creator-option-row"><span>Audience</span><select value={audience} onChange={(event) => setAudience(event.target.value as "everyone" | "followers")}><option value="everyone">Everyone</option><option value="followers">Followers</option></select></div>
+                  <label className="creator-field"><b>Poll (optional)</b><input value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} placeholder="Ask your followers a question…" maxLength={120} />
+                    {pollQuestion && pollOptions.map((option, index) => <input key={index} value={option} onChange={(event) => setPollOptions((items) => items.map((item, i) => i === index ? event.target.value : item))} placeholder={"Option " + (index + 1)} maxLength={60} />)}
+                    {pollQuestion && pollOptions.length < 4 && <button type="button" className="creator-text-button" onClick={() => setPollOptions((items) => [...items, ""])}>+ Add option</button>}
+                  </label>
+                  <label className="creator-field"><b>Prompt (optional)</b><input value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Add a prompt for your post…" maxLength={160} /></label>
+                  <label className="creator-switch"><span>AI-generated content label</span><button type="button" role="switch" aria-checked={aiLabel} className={aiLabel ? "on" : ""} onClick={() => setAiLabel(!aiLabel)} /></label>
+                  <label className="creator-switch"><span>Share this post to your story</span><button type="button" role="switch" aria-checked={shareToStory} className={shareToStory ? "on" : ""} onClick={() => setShareToStory(!shareToStory)} /></label>
+                  <button className="creator-more-toggle" type="button" onClick={() => setShowMore(!showMore)}>{showMore ? "Hide more options" : "More options"} <Icon n="chevron-down" /></button>
+                  {showMore && (
+                    <div className="creator-more-options">
+                      <label className="creator-switch"><span>Turn off commenting</span><button type="button" role="switch" aria-checked={commentsOff} className={commentsOff ? "on" : ""} onClick={() => setCommentsOff(!commentsOff)} /></label>
+                      <label className="creator-switch"><span>Hide like count on this post</span><button type="button" role="switch" aria-checked={hideLikes} className={hideLikes ? "on" : ""} onClick={() => setHideLikes(!hideLikes)} /></label>
+                      <label className="creator-switch"><span>Hide share count on this post</span><button type="button" role="switch" aria-checked={hideShareCount} className={hideShareCount ? "on" : ""} onClick={() => setHideShareCount(!hideShareCount)} /></label>
+                    </div>
+                  )}
+                </>
+              )}
+              {err && <p className="err">{err}</p>}
+              {busy && <div className="upl"><i style={{ width: Math.max(4, prog * 100) + "%" }} /></div>}
+              <button className="btn creator-share-button" type="button" disabled={!ready || busy || (tab === "vibe" && !textMode && files.length === 0)} onClick={() => void upload()}>
+                {busy ? "Uploading " + Math.round(prog * 100) + "%" : tab === "vibe" ? "Share story" : tab === "clip" ? "Share Reel" : "Share post"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <nav className="creator-modebar" aria-label="Create mode">
+          {([
+            ["post", "Post", "image"],
+            ["vibe", "Story", "camera"],
+            ["clip", "Reel", "clips"],
+            ["live", "Live", "clips"],
+          ] as const).map(([key, label, icon]) => <button key={key} type="button" className={tab === key ? "on" : ""} onClick={() => changeTab(key)}><Icon n={icon} /><span>{label}</span></button>)}
+        </nav>
       </div>
     </Modal>
   );

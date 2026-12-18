@@ -28,6 +28,21 @@ export type PostDTO = {
   filter: string;
   commentsOff: boolean;
   hideLikes: boolean;
+  metadata?: {
+    audience?: "everyone" | "followers";
+    externalLink?: string;
+    aiLabel?: boolean;
+    hideShareCount?: boolean;
+    prompt?: string;
+    pollQuestion?: string;
+    pollOptions?: string[];
+    overlayText?: string;
+    taggedUsernames?: string[];
+    audioLabel?: string;
+    audioUrl?: string;
+  };
+  pollCounts?: number[];
+  myPollVote?: number | null;
   createdAt: string;
   likeCount: number;
   commentCount: number;

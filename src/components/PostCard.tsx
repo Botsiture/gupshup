@@ -34,7 +34,7 @@ export function PostMedia({ post, onLike, fill }: { post: PostDTO; onLike: () =>
   };
 
   return (
-    <div className={"pm" + (fill ? "" : " natural")} style={fill ? { aspectRatio: "auto", height: "100%" } : undefined} onClick={tap}>
+    <div className={"pm" + (fill ? "" : " natural") + (post.kind === "reel" ? " reel" : " square")} style={fill ? { aspectRatio: "auto", height: "100%" } : undefined} onClick={tap}>
       <div className="car" ref={car} onScroll={onScroll}>
         {post.media.map((m, i) =>
           m.type === "video" ? (
@@ -45,6 +45,8 @@ export function PostMedia({ post, onLike, fill }: { post: PostDTO; onLike: () =>
           ),
         )}
       </div>
+      {post.metadata?.overlayText && <div className="pm-overlay-text">{post.metadata.overlayText}</div>}
+      {post.metadata?.audioUrl && <audio className="post-audio-player" controls preload="none" src={post.metadata.audioUrl} />}
       {n > 1 && <span className="cnt">{idx + 1}/{n}</span>}
       {n > 1 && (
         <div className="dots">
@@ -240,6 +242,8 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [extra, setExtra] = useState(0);
+  const [poll, setPoll] = useState<{ choice: number | null; counts: number[] }>({ choice: post.myPollVote ?? null, counts: post.pollCounts ?? [] });
+  useEffect(() => setPoll({ choice: post.myPollVote ?? null, counts: post.pollCounts ?? [] }), [post.id, post.myPollVote, post.pollCounts]);
   const long = p.caption.length > 130 || p.caption.split("\n").length > 2;
 
   const send = async (e: React.FormEvent) => {
@@ -311,6 +315,34 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
             <b>{p.username}</b> <Rich text={p.caption} />
           </p>
         )}
+        {p.metadata?.prompt && <div className="post-prompt"><small>Prompt</small><b>{p.metadata.prompt}</b></div>}
+        {p.metadata?.pollQuestion && (p.metadata.pollOptions?.length ?? 0) >= 2 && (
+          <div className="post-poll">
+            <b>{p.metadata.pollQuestion}</b>
+            {(p.metadata.pollOptions ?? []).map((option, index) => {
+              const total = poll.counts.reduce((sum, value) => sum + value, 0);
+              const count = poll.counts[index] ?? 0;
+              const percent = total ? Math.round(count / total * 100) : 0;
+              return (
+                <button key={index} type="button" className={"post-poll-option" + (poll.choice === index ? " chosen" : "")} disabled={poll.choice !== null}
+                  onClick={async () => {
+                    try {
+                      const result = await api<{ myVote: number; counts: number[] }>(`/posts/${p.id}/poll-vote`, { body: { optionIndex: index } });
+                      setPoll({ choice: result.myVote, counts: result.counts });
+                    } catch (error) {
+                      app.toast((error as Error).message);
+                    }
+                  }}>
+                  <span>{option}</span>
+                  {poll.choice !== null && <><i style={{ width: percent + "%" }} /><b>{percent}%</b></>}
+                </button>
+              );
+            })}
+            <small>{poll.choice === null ? "Tap to vote" : poll.counts.reduce((sum, value) => sum + value, 0) + " votes"}</small>
+          </div>
+        )}
+        {p.metadata?.externalLink && <a className="post-external-link" href={p.metadata.externalLink} target="_blank" rel="noreferrer">Open link <Icon n="link" size={12} /></a>}
+        {p.metadata?.audioLabel && <div className="post-audio-label"><Icon n="volume" size={12} /> {p.metadata.audioLabel}</div>}
         {long && !more && (
           <button className="mu" onClick={() => setMore(true)}>
             See more…

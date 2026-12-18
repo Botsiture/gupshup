@@ -39,6 +39,12 @@ export function listPosts(v: number, where: SQL, order: SQL, limit: number, offs
     select p.id, p.user_id as "userId", u.username, u.name, u.avatar_url as "avatarUrl", u.is_verified as verified,
       p.caption, p.location, p.kind, p.filter, p.comments_off as "commentsOff",
       (p.hide_likes or u.hide_likes) as "hideLikes", p.created_at as "createdAt",
+      coalesce(p.metadata, '{}'::jsonb) as metadata,
+      coalesce((select json_agg(v.n order by v.option_index) from (
+        select option_index, count(*)::int as n
+        from post_poll_votes where post_id=p.id group by option_index
+      ) v),'[]'::json) as "pollCounts",
+      (select option_index from post_poll_votes where post_id=p.id and user_id=${v} limit 1) as "myPollVote",
       (select count(*) from likes l where l.post_id=p.id)::int as "likeCount",
       (select count(*) from comments c where c.post_id=p.id)::int as "commentCount",
       exists(select 1 from likes l where l.post_id=p.id and l.user_id=${v}) as liked,
@@ -47,11 +53,24 @@ export function listPosts(v: number, where: SQL, order: SQL, limit: number, offs
       coalesce((select json_agg(json_build_object('url',m.url,'type',m.type) order by m.position) from post_media m where m.post_id=p.id),'[]'::json) as media
     from posts p join users u on u.id=p.user_id
     where ${where} and ${visible(v)}
+      and (
+        coalesce(p.metadata->>'audience','everyone') <> 'followers'
+        or p.user_id=${v}
+        or exists(select 1 from follows af where af.follower_id=${v} and af.following_id=p.user_id and af.status='accepted')
+      )
     order by ${order} limit ${limit} offset ${offset}`);
 }
 
 export async function canViewPost(v: number, postId: number) {
-  const r = await q1(sql`select p.id from posts p join users u on u.id=p.user_id where p.id=${postId} and ${visible(v)}`);
+  const r = await q1(sql`
+    select p.id from posts p join users u on u.id=p.user_id
+    where p.id=${postId} and ${visible(v)}
+      and (
+        coalesce(p.metadata->>'audience','everyone') <> 'followers'
+        or p.user_id=${v}
+        or exists(select 1 from follows af where af.follower_id=${v} and af.following_id=p.user_id and af.status='accepted')
+      )
+  `);
   return !!r;
 }
 

@@ -45,6 +45,6 @@ export async function POST(req: Request) {
   if (typeof result.file !== "string") return Response.json({ error: "Invalid media response" }, { status: 502 });
   return Response.json({
     url: `/api/media/${result.file}`,
-    type: result.type === "video" ? "video" : "image",
+    type: result.type === "video" ? "video" : result.type === "audio" ? "audio" : "image",
   });
 }
