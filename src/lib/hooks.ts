@@ -3,12 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./client";
 
+type InfiniteCacheEntry = { items: any[]; next: number | null; meta: any; updatedAt: number };
+const infiniteCache = new Map<string, InfiniteCacheEntry>();
+function saveInfiniteCache(path: string, entry: InfiniteCacheEntry) {
+  infiniteCache.delete(path);
+  infiniteCache.set(path, entry);
+  while (infiniteCache.size > 20) infiniteCache.delete(infiniteCache.keys().next().value!);
+}
+
 /** Cursor/offset paginated list with IntersectionObserver based infinite scroll. */
 export function useInfinite<T = any>(path: string | null, root = "#view") {
-  const [items, setItems] = useState<T[]>([]);
-  const [meta, setMeta] = useState<any>(null);
-  const [next, setNext] = useState<number | null>(null);
-  const [loading, setLoading] = useState(!!path);
+  const [items, setItems] = useState<T[]>(() => (path ? (infiniteCache.get(path)?.items as T[] | undefined) : undefined) ?? []);
+  const [meta, setMeta] = useState<any>(() => path ? infiniteCache.get(path)?.meta ?? null : null);
+  const [next, setNext] = useState<number | null>(() => path ? infiniteCache.get(path)?.next ?? null : null);
+  const [loading, setLoading] = useState(!!path && !infiniteCache.has(path));
   const [error, setError] = useState("");
   const sentinel = useRef<HTMLDivElement>(null);
   const req = useRef(0);
@@ -23,9 +31,12 @@ export function useInfinite<T = any>(path: string | null, root = "#view") {
     try {
       const d = await api(url());
       if (id !== req.current) return;
-      setItems(d.items ?? []);
-      setNext(d.next ?? null);
+      const freshItems = d.items ?? [];
+      const freshNext = d.next ?? null;
+      setItems(freshItems);
+      setNext(freshNext);
       setMeta(d);
+      saveInfiniteCache(path, { items: freshItems, next: freshNext, meta: d, updatedAt: Date.now() });
       setError("");
     } catch (e: any) {
       if (id === req.current) setError(e.message);
@@ -39,10 +50,12 @@ export function useInfinite<T = any>(path: string | null, root = "#view") {
   }, [path]);
 
   useEffect(() => {
-    setItems([]);
-    setNext(null);
-    setMeta(null);
-    setLoading(!!path);
+    const cached = path ? infiniteCache.get(path) : undefined;
+    setItems((cached?.items as T[] | undefined) ?? []);
+    setNext(cached?.next ?? null);
+    setMeta(cached?.meta ?? null);
+    setError("");
+    setLoading(!!path && !cached);
     reload();
   }, [path, reload]);
 
@@ -53,7 +66,12 @@ export function useInfinite<T = any>(path: string | null, root = "#view") {
     try {
       const d = await api(url(next));
       if (id !== req.current) return;
-      setItems((p) => [...p, ...(d.items ?? [])]);
+      setItems((p) => {
+        const merged = [...p, ...(d.items ?? [])];
+        const cached = infiniteCache.get(path);
+        saveInfiniteCache(path, { items: merged, next: d.next ?? null, meta: cached?.meta ?? null, updatedAt: Date.now() });
+        return merged;
+      });
       setNext(d.next ?? null);
     } catch {
       /* ignore */
