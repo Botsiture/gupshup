@@ -327,7 +327,7 @@ route("GET", "/chats/:id/messages", async (c) => {
           from messages m
           where m.conversation_id=${chatId}
           order by m.id desc
-          limit 80
+          limit 120
         ) recent
         order by id asc
       `);
@@ -339,10 +339,19 @@ route("GET", "/chats/:id/messages", async (c) => {
           exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now()) as "hasStory"
         from users u where u.id=${chat.other}
       `);
+  const readReceipts = hasAfter
+    ? await q(sql`
+        select id, read_at as "readAt"
+        from messages
+        where conversation_id=${chatId} and sender_id=${v} and read_at is not null
+        order by id desc limit 20
+      `)
+    : [];
 
   return {
     messages: rows,
     ...(other ? { other } : {}),
+    ...(hasAfter ? { readReceipts } : {}),
     typing: (typing.get(chatId) ?? 0) > Date.now(),
   };
 });
