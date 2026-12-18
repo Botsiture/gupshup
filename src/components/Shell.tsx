@@ -12,6 +12,7 @@ import { ShareSheet, UsersModal } from "./Sheets";
 import PostModal from "./PostModal";
 import CreateModal from "./CreateModal";
 import StoryViewer from "./StoryViewer";
+import CallNotifier from "./CallNotifier";
 
 export default function Shell({ initialMe, initialCounts, children }: { initialMe: MeDTO; initialCounts: Counts; children: ReactNode }) {
   const pathname = usePathname();
@@ -325,6 +326,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       {stories && <StoryViewer groups={stories.groups} start={stories.start} highlightId={stories.highlightId} storyId={stories.storyId} onClose={() => setStories(null)} />}
       {users && <UsersModal title={users.title} url={users.url} onClose={() => closeOverlay("users")} />}
       {sharing !== null && <ShareSheet postId={sharing} onClose={() => setSharing(null)} />}
+      <CallNotifier />
       <div className="toasts" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className="toast">

@@ -498,6 +498,24 @@ route("GET", "/chats/:id/calls/active", async (c) => {
   return { call: call ?? null };
 });
 
+
+route("GET", "/calls/incoming", async (c) => {
+  await db.execute(sql`
+    update call_sessions set status='missed', ended_at=now()
+    where callee_id=${c.me.id} and status='ringing' and created_at < now() - interval '60 seconds'
+  `);
+  const items = await q(sql`
+    select cs.id, cs.mode, cs.status, cs.conversation_id as "conversationId",
+      u.id as "userId", u.username, u.name, u.avatar_url as "avatarUrl"
+    from call_sessions cs
+    join users u on u.id=cs.caller_id
+    where cs.callee_id=${c.me.id} and cs.status='ringing'
+      and cs.created_at > now() - interval '60 seconds'
+    order by cs.id desc limit 5
+  `);
+  return { items };
+});
+
 route("GET", "/calls/:id/signals", async (c) => {
   const callId = Number(c.params.id);
   const call = await q1(sql`select id, caller_id as "callerId", callee_id as "calleeId", status from call_sessions where id=${callId}`);

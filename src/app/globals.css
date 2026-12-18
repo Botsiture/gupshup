@@ -1343,3 +1343,18 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
   .call-video-stage { width:100%; max-height:74dvh; aspect-ratio:auto; flex:1 1 auto; }
 }
 
+
+.call-invite {
+  position:fixed; z-index:115; top:calc(12px + env(safe-area-inset-top));
+  left:12px; right:12px; width:min(100% - 24px,460px); margin:0 auto;
+  display:flex; align-items:center; gap:10px; padding:11px 12px;
+  border:1px solid rgba(255,255,255,.16); border-radius:18px;
+  background:rgba(18,22,32,.96); box-shadow:0 16px 50px rgba(0,0,0,.45);
+  backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); color:#fff;
+  animation:rise .25s var(--ease) both;
+}
+.call-invite-copy { display:grid; gap:3px; flex:1; min-width:0; text-align:left; }
+.call-invite-copy b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+.call-invite-copy small { color:rgba(255,255,255,.62); font-size:11px; }
+.call-invite .call-accept { min-height:36px; padding:0 13px; }
+.call-invite-close { width:34px; height:34px; display:grid; place-items:center; border-radius:50%; background:rgba(255,255,255,.09); }
