@@ -171,7 +171,7 @@ Deno.serve(async (req: Request) => {
 
       const responseHeaders = new Headers({
         "Content-Type": media.headers.get("content-type") || "application/octet-stream",
-        "Cache-Control": "private, no-store",
+        "Cache-Control": "private, max-age=86400, stale-while-revalidate=604800",
         "X-Content-Type-Options": "nosniff",
         "Accept-Ranges": "bytes",
       });

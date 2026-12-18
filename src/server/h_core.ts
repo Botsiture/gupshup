@@ -173,7 +173,7 @@ route("POST", "/users/:username/follow", async (c) => {
   const me = c.me.id;
   const t = await q1(sql`select id, is_private as "isPrivate" from users where username=${c.params.username.toLowerCase()}`);
   if (!t) throw new HttpError(404, "Account not found.");
-  if (t.id === me) throw new HttpError(400, "You can't follow your own account 😅");
+  if (t.id === me) throw new HttpError(400, "You can't follow your own account");
   await db.execute(sql`delete from notifications where user_id=${t.id} and actor_id=${me} and type in ('follow','follow_request')`);
   if (c.body.on === false) {
     await db.delete(follows).where(and(eq(follows.followerId, me), eq(follows.followingId, t.id)));

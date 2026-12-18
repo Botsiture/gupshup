@@ -303,10 +303,9 @@ route("GET", "/chats/:id/messages", async (c) => {
 });
 
 const BOT = {
-  text: ["Haha, well said 😂", "Oh wow! Tell me more. What's happening?", "Great idea. Let's do it 🔥", "Okay, okay. What happened next? 👀", "Absolutely. Done ✅", "Lol 😭😭 that was hilarious", "Shall we catch up over coffee? ☕", "Seriously? I was just thinking the same thing 😮"],
-  image: ["What a great photo 😍", "This belongs on a wallpaper 🔥"],
-  post: ["Love this post. Thanks for sharing! 🙌", "Haha, this one could go viral 😂"],
-  heart: ["❤️❤️"],
+  text: ["Haha, well said!", "Oh wow, tell me more. What's happening?", "Great idea. Let's do it.", "Okay, okay. What happened next?", "Absolutely. Done.", "That was hilarious", "Shall we catch up over coffee?", "Seriously? I was just thinking the same thing"],
+  image: ["What a great photo!", "This belongs on a wallpaper"],
+  post: ["Love this post. Thanks for sharing!", "Haha, this one could go viral"],
 };
 
 route("POST", "/chats/:id/messages", async (c) => {
@@ -327,7 +326,7 @@ route("POST", "/chats/:id/messages", async (c) => {
   // demo accounts reply on their own so the chat feels alive
   const o = await q1(sql`select is_demo as d from users where id=${m.other}`);
   if (o?.d) {
-    const pool = kind === "image" ? BOT.image : kind === "post" ? BOT.post : body === "❤️" ? BOT.heart : BOT.text;
+    const pool = kind === "image" ? BOT.image : kind === "post" ? BOT.post : BOT.text;
     const reply = pool[Math.floor(Math.random() * pool.length)];
     const delay = 2200 + Math.random() * 2200;
     typing.set(chatId, Date.now() + delay + 300);
@@ -349,9 +348,11 @@ route("POST", "/messages/:id/react", async (c) => {
   const id = Number(c.params.id);
   const msg = await q1(sql`select m.id from messages m join conversations cv on cv.id=m.conversation_id where m.id=${id} and (cv.user_a=${c.me.id} or cv.user_b=${c.me.id})`);
   if (!msg) throw new HttpError(404, "Message not found");
-  if (!c.body.emoji) await db.delete(messageReactions).where(and(eq(messageReactions.messageId, id), eq(messageReactions.userId, c.me.id)));
+  // Reactions are a single "heart" kind, stored as text so older rows keep working.
+  const reaction = c.body.emoji === "heart" ? "heart" : null;
+  if (!reaction) await db.delete(messageReactions).where(and(eq(messageReactions.messageId, id), eq(messageReactions.userId, c.me.id)));
   else
-    await db.execute(sql`insert into message_reactions (message_id, user_id, emoji) values (${id}, ${c.me.id}, ${String(c.body.emoji).slice(0, 8)}) on conflict (message_id, user_id) do update set emoji=excluded.emoji`);
+    await db.execute(sql`insert into message_reactions (message_id, user_id, emoji) values (${id}, ${c.me.id}, ${reaction}) on conflict (message_id, user_id) do update set emoji=excluded.emoji`);
   return { ok: true };
 });
 

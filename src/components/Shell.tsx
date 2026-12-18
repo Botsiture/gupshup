@@ -251,7 +251,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
             ))}
           </Liquid>
           <button className="btn lime hide-m" onClick={() => setCreate({ tab: "post" })}>
-            ＋ Create something
+            <Icon n="plus" size={14} /> Create something
           </button>
           <div className="plan glass">
             <b>Profile {pct}% ready</b>

@@ -44,70 +44,70 @@ const CLIPS = [
 ];
 
 const U: { u: string; n: string; av: string | null; bio: string; v?: boolean; web?: string }[] = [
-  { u: "demo", n: "Demo Dost", av: px(977418, 400, 400), bio: "Yahan sab kuch chalta hai ✌️\nDemo account — khelo, scroll karo, mast raho", web: "github.com" },
-  { u: "aisha.explores", n: "Aisha Khan", av: px(16160871, 400, 400), bio: "Chai > coffee ☕\nTravel, tabs & tadka 🏔️", v: true },
-  { u: "leo.frames", n: "Leo Park", av: px(29615996, 400, 400, "png"), bio: "Photos • Films • Late-night walks 📷" },
-  { u: "kabir.on.road", n: "Kabir Singh", av: px(27544052, 400, 400), bio: "Bike + backpack + bakwaas 🏍️", v: true },
-  { u: "arjun.ghumakkad", n: "Arjun Rao", av: px(34081654, 400, 400), bio: "Ghumakkad by nature 🌏" },
-  { u: "nova.pixels", n: "Nova", av: px(16160801, 400, 400), bio: "Designer by day, meme dealer by night 🎨" },
-  { u: "dev.codes", n: "Dev Malhotra", av: px(16160855, 400, 400), bio: "console.log('hello chai') 💻" },
-  { u: "sam.eats", n: "Sam Rivera", av: px(16160859, 400, 400), bio: "Khana hi zindagi hai 🍜" },
-  { u: "rohan.reels", n: "Rohan Mehta", av: px(16160952, 400, 400), bio: "Reels, reels aur sirf reels 🎬" },
-  { u: "tara.moves", n: "Tara Sen", av: px(36586364, 400, 400), bio: "Dance • Dil • Drama 💃" },
-  { u: "meher.mood", n: "Meher Kaur", av: null, bio: "Mood: depends on the chai ☁️" },
-  { u: "zoya.daily", n: "Zoya Ali", av: null, bio: "Daily dose of random ✨" },
+  { u: "demo", n: "Demo Dost", av: px(977418, 400, 400), bio: "Yahan sab kuch chalta hai\nDemo account — khelo, scroll karo, mast raho", web: "github.com" },
+  { u: "aisha.explores", n: "Aisha Khan", av: px(16160871, 400, 400), bio: "Chai > coffee\nTravel, tabs & tadka", v: true },
+  { u: "leo.frames", n: "Leo Park", av: px(29615996, 400, 400, "png"), bio: "Photos • Films • Late-night walks" },
+  { u: "kabir.on.road", n: "Kabir Singh", av: px(27544052, 400, 400), bio: "Bike + backpack + bakwaas", v: true },
+  { u: "arjun.ghumakkad", n: "Arjun Rao", av: px(34081654, 400, 400), bio: "Ghumakkad by nature" },
+  { u: "nova.pixels", n: "Nova", av: px(16160801, 400, 400), bio: "Designer by day, meme dealer by night" },
+  { u: "dev.codes", n: "Dev Malhotra", av: px(16160855, 400, 400), bio: "console.log('hello chai')" },
+  { u: "sam.eats", n: "Sam Rivera", av: px(16160859, 400, 400), bio: "Khana hi zindagi hai" },
+  { u: "rohan.reels", n: "Rohan Mehta", av: px(16160952, 400, 400), bio: "Reels, reels aur sirf reels" },
+  { u: "tara.moves", n: "Tara Sen", av: px(36586364, 400, 400), bio: "Dance • Dil • Drama" },
+  { u: "meher.mood", n: "Meher Kaur", av: null, bio: "Mood: depends on the chai" },
+  { u: "zoya.daily", n: "Zoya Ali", av: null, bio: "Daily dose of random" },
 ];
 
 // [user, media[], caption, location, hours ago]
 const POSTS: [number, string[], string, string | null, number][] = [
-  [0, S(8), "Pehla post! Chai ready hai, ab bas scroll karna hai ☕ #firstpost #chai", "Meri chhat se", 70],
-  [1, T(0, 1), "Subah ki pehli chai aur ye nazara ☕🏔️ #travel #chai #mountains", "Trentino, Italy", 2],
-  [2, C(0, 2, 7), "Raat ki sadkein, aur main 🌃 swipe karo teeno dekho #nightwalk #citylights", "Warsaw", 4],
-  [3, T(2), "Jab rasta khatam ho jaye, tab asli safar shuru hota hai 🏍️ #roadtrip #ghumakkad", "Leh-Ladakh", 6],
-  [7, F(5), "Pani puri ke bina zindagi adhoori hai 🤤 #streetfood #panipuri #foodie", "Mumbai", 7],
-  [4, T(3, 4, 5), "Teen din, teen jheelein, zero network 😎 #travel #nature #offline", "Himachal", 9],
-  [5, C(1), "Design inspo hai ya sirf sadak? Dono 🎨 #design #inspo", "Warsaw", 11],
-  [6, C(4), "Debugging at 3am hits different 🌙💻 #devlife #nightowl", null, 13],
-  [7, F(1, 3, 4), "Raat ka bazaar = mera favourite jagah 🛒✨ #streetfood #bazaar #mumbai", "Mumbai", 15],
-  [9, S(1), "Sunday mood: kuch nahi karna, bas vibe karna 🤍 #sundaymood #vibes", null, 17],
-  [1, T(6), "Reflection > everything 🪞 #mountains #lake #peace", "Ranya", 20],
+  [0, S(8), "Pehla post! Chai ready hai, ab bas scroll karna hai #firstpost #chai", "Meri chhat se", 70],
+  [1, T(0, 1), "Subah ki pehli chai aur ye nazara #travel #chai #mountains", "Trentino, Italy", 2],
+  [2, C(0, 2, 7), "Raat ki sadkein, aur main swipe karo teeno dekho #nightwalk #citylights", "Warsaw", 4],
+  [3, T(2), "Jab rasta khatam ho jaye, tab asli safar shuru hota hai #roadtrip #ghumakkad", "Leh-Ladakh", 6],
+  [7, F(5), "Pani puri ke bina zindagi adhoori hai #streetfood #panipuri #foodie", "Mumbai", 7],
+  [4, T(3, 4, 5), "Teen din, teen jheelein, zero network #travel #nature #offline", "Himachal", 9],
+  [5, C(1), "Design inspo hai ya sirf sadak? Dono #design #inspo", "Warsaw", 11],
+  [6, C(4), "Debugging at 3am hits different #devlife #nightowl", null, 13],
+  [7, F(1, 3, 4), "Raat ka bazaar = mera favourite jagah #streetfood #bazaar #mumbai", "Mumbai", 15],
+  [9, S(1), "Sunday mood: kuch nahi karna, bas vibe karna #sundaymood #vibes", null, 17],
+  [1, T(6), "Reflection > everything #mountains #lake #peace", "Ranya", 20],
   [2, C(3), "Light trails > traffic jam (lol) #longexposure #citylights", "Brussels", 22],
-  [3, T(7, 8), "Jahan dil kahe wahin ruk jao 🌅 #travel #sunset #roadtrip", "Lake Como", 26],
-  [10, S(6), "Aaj ka mood: chill ☁️ #mood #chill", null, 28],
-  [4, T(9), "Resort ke peeche ye nazara dekha? Booking kar lo 🏔️ #travel #wanderlust", "Turkey", 30],
-  [11, F(8), "Kerala ka raat wala bazaar — rang hi rang 🌈 #kerala #streetfood #nightmarket", "Thiruvananthapuram", 33],
-  [8, C(5, 6), "Shehar ki raatein, kahaniyon se bhari 🌆 #city #nightlife", null, 36],
-  [5, S(5), "Weekend plan: kuch bhi nahi 😌 #weekend #relax", null, 40],
-  [1, T(4), "Upar se dekho toh duniya kitni choti lagti hai 🌍 #aerial #travel", "Rila, Bulgaria", 44],
-  [7, F(0, 6), "Bhaiya ek aur plate dena 🙏 #foodie #streetfood #yum", "Istanbul", 48],
-  [6, S(4), "Hoodie weather aa gaya finally 🧥 #ootd #hoodie", null, 52],
-  [2, C(8, 9), "Neon lights, wet roads, no plans 🎞️ #filmlook #night", "Mexico City", 56],
-  [9, S(1), "Dance practice ke baad ka face 😮‍💨 #dance #practice", null, 60],
-  [3, T(5, 0), "Mountains calling and I must go ⛰️ #mountains #camping", "Dolomites", 64],
-  [0, T(7), "Demo ka pehla travel post 🌄 #travel #demo", "Kahin door", 66],
-  [4, F(7), "Chai-sutta aur gappe, mera therapist 😂 #chai #tapri", "Pune", 72],
-  [8, S(7), "Behind the scenes of the next reel 🎬 #bts #reels", null, 78],
-  [10, T(8), "Sunset < Sunrise? Debate shuru 🌅 #sunrise #sunset", null, 84],
-  [11, C(6), "Raat ke 2 baje ki chai 🌙☕ #midnight #chai", null, 90],
-  [5, C(9), "Skyline therapy 🏙️ #skyline #city", "Downtown", 96],
-  [0, F(5), "Demo bhi khana khata hai 😋 #foodie #demo", null, 100],
+  [3, T(7, 8), "Jahan dil kahe wahin ruk jao #travel #sunset #roadtrip", "Lake Como", 26],
+  [10, S(6), "Aaj ka mood: chill #mood #chill", null, 28],
+  [4, T(9), "Resort ke peeche ye nazara dekha? Booking kar lo #travel #wanderlust", "Turkey", 30],
+  [11, F(8), "Kerala ka raat wala bazaar — rang hi rang #kerala #streetfood #nightmarket", "Thiruvananthapuram", 33],
+  [8, C(5, 6), "Shehar ki raatein, kahaniyon se bhari #city #nightlife", null, 36],
+  [5, S(5), "Weekend plan: kuch bhi nahi #weekend #relax", null, 40],
+  [1, T(4), "Upar se dekho toh duniya kitni choti lagti hai #aerial #travel", "Rila, Bulgaria", 44],
+  [7, F(0, 6), "Bhaiya ek aur plate dena #foodie #streetfood #yum", "Istanbul", 48],
+  [6, S(4), "Hoodie weather aa gaya finally #ootd #hoodie", null, 52],
+  [2, C(8, 9), "Neon lights, wet roads, no plans #filmlook #night", "Mexico City", 56],
+  [9, S(1), "Dance practice ke baad ka face #dance #practice", null, 60],
+  [3, T(5, 0), "Mountains calling and I must go #mountains #camping", "Dolomites", 64],
+  [0, T(7), "Demo ka pehla travel post #travel #demo", "Kahin door", 66],
+  [4, F(7), "Chai-sutta aur gappe, mera therapist #chai #tapri", "Pune", 72],
+  [8, S(7), "Behind the scenes of the next reel #bts #reels", null, 78],
+  [10, T(8), "Sunset < Sunrise? Debate shuru #sunrise #sunset", null, 84],
+  [11, C(6), "Raat ke 2 baje ki chai #midnight #chai", null, 90],
+  [5, C(9), "Skyline therapy #skyline #city", "Downtown", 96],
+  [0, F(5), "Demo bhi khana khata hai #foodie #demo", null, 100],
 ];
 
 const CLIPPOSTS: [number, number, string, string | null, number][] = [
-  [8, 4, "Ye step try karo, mushkil nahi hai 💃 #dance #reels #trending", null, 5],
-  [1, 2, "Sunset therapy 🌅 #sunset #beach #reels", "Goa", 8],
-  [9, 5, "Friends + music = full paisa vasool 🎉 #party #friends #reels", null, 12],
-  [3, 3, "Lehron ki awaaz, dil ko sukoon 🌊 #ocean #peace #reels", "Gokarna", 19],
-  [5, 0, "Scroll karte karte time kahan gaya? 📱 #relatable #reels #meme", null, 25],
-  [7, 1, "Croissant shoot karte karte aadha kha liya 🥐 #foodie #bts #reels", null, 31],
-  [8, 6, "Weekend vibes on repeat 🔁 #weekend #dance #reels", null, 46],
-  [0, 7, "Demo ka pehla clip 🎬 #demo #reels", null, 50],
+  [8, 4, "Ye step try karo, mushkil nahi hai #dance #reels #trending", null, 5],
+  [1, 2, "Sunset therapy #sunset #beach #reels", "Goa", 8],
+  [9, 5, "Friends + music = full paisa vasool #party #friends #reels", null, 12],
+  [3, 3, "Lehron ki awaaz, dil ko sukoon #ocean #peace #reels", "Gokarna", 19],
+  [5, 0, "Scroll karte karte time kahan gaya? #relatable #reels #meme", null, 25],
+  [7, 1, "Croissant shoot karte karte aadha kha liya #foodie #bts #reels", null, 31],
+  [8, 6, "Weekend vibes on repeat #weekend #dance #reels", null, 46],
+  [0, 7, "Demo ka pehla clip #demo #reels", null, 50],
 ];
 
 const COMMENTS = [
-  "Wah kya baat hai! 😍", "Bhai ye toh next level hai 🔥", "Mast!! kahan ki hai ye?", "Itna sundar 😭❤️", "Chai pe bula lo na ☕",
-  "Ye vibe hi alag hai ✨", "Save kar liya 📌", "Legend hai tu 🙌", "Mujhe bhi le chalo next time 😂", "Sach me?? 😮", "Dil jeet liya 💛",
-  "Pehle kyun nahi dikhaya ye 😤", "Wallpaper ban gaya mera 📲", "Isko toh repeat pe dekhna padega 🔁",
+  "Wah kya baat hai!", "Bhai ye toh next level hai", "Mast!! kahan ki hai ye?", "Itna sundar", "Chai pe bula lo na",
+  "Ye vibe hi alag hai", "Save kar liya", "Legend hai tu", "Mujhe bhi le chalo next time", "Sach me??", "Dil jeet liya",
+  "Pehle kyun nahi dikhaya ye", "Wallpaper ban gaya mera", "Isko toh repeat pe dekhna padega",
 ];
 
 const GRAD = [
@@ -203,7 +203,7 @@ async function run() {
     // a few replies from the post owner
     const replies = cIns.slice(0, 14).map((c) => {
       const pi = postIds.indexOf(c.postId);
-      return { postId: c.postId, userId: id(postUsers[pi]), parentId: c.id, body: pick(["Thanks yaar! 🙏", "Haha shukriya ❤️", "Pakka chalenge 😄", "Aap log best ho 🥹"]), createdAt: ago(0.05) };
+      return { postId: c.postId, userId: id(postUsers[pi]), parentId: c.id, body: pick(["Thanks yaar!", "Haha shukriya", "Pakka chalenge", "Aap log best ho"]), createdAt: ago(0.05) };
     });
     await tx.insert(comments).values(replies);
     await tx.insert(saves).values([postIds[1], postIds[4], postIds[16]].map((p) => ({ userId: id(0), postId: p })));
@@ -222,15 +222,15 @@ async function run() {
       .insert(stories)
       .values([
         mkStory(1, px(TRAVEL[3], 720, 1280), "", "", 2),
-        mkStory(1, px(TRAVEL[5], 720, 1280), "Aaj ka view 😍", "", 5),
-        mkStory(1, null, "Aaj ka mood: chai + baarish 🌧️☕", GRAD[4], 6),
+        mkStory(1, px(TRAVEL[5], 720, 1280), "Aaj ka view", "", 5),
+        mkStory(1, null, "Aaj ka mood: chai + baarish", GRAD[4], 6),
         mkStory(2, px(CITY[2], 720, 1280), "", "", 3),
-        mkStory(2, px(CITY[7], 720, 1280), "Raat ki sair 🌃", "", 9),
-        mkStory(3, px(TRAVEL[2], 720, 1280), "Chalo nikalte hain 🏍️", "", 1),
-        mkStory(5, null, "Naya design drop kal! 🎨 Ready ho jao", GRAD[1], 4),
-        mkStory(7, px(FOOD[5], 720, 1280), "Gappe time 🤤", "", 2),
+        mkStory(2, px(CITY[7], 720, 1280), "Raat ki sair", "", 9),
+        mkStory(3, px(TRAVEL[2], 720, 1280), "Chalo nikalte hain", "", 1),
+        mkStory(5, null, "Naya design drop kal! Ready ho jao", GRAD[1], 4),
+        mkStory(7, px(FOOD[5], 720, 1280), "Gappe time", "", 2),
         mkStory(7, px(FOOD[8], 720, 1280), "", "", 8),
-        mkStory(9, px(SELF[1], 720, 1280), "Practice done ✅", "", 7),
+        mkStory(9, px(SELF[1], 720, 1280), "Practice done", "", 7),
       ])
       .returning({ id: stories.id });
     void sRows;
@@ -238,7 +238,7 @@ async function run() {
       .insert(stories)
       .values([
         mkStory(1, px(TRAVEL[1], 720, 1280), "", "", 96),
-        mkStory(1, px(TRAVEL[4], 720, 1280), "Upar se 🌍", "", 98),
+        mkStory(1, px(TRAVEL[4], 720, 1280), "Upar se", "", 98),
         mkStory(1, px(TRAVEL[6], 720, 1280), "", "", 100),
         mkStory(7, px(FOOD[1], 720, 1280), "", "", 120),
         mkStory(7, px(FOOD[3], 720, 1280), "", "", 121),
@@ -247,8 +247,8 @@ async function run() {
     const hs = await tx
       .insert(highlights)
       .values([
-        { userId: id(1), title: "Trips ✈️", coverUrl: old[0].url },
-        { userId: id(7), title: "Khana 🍜", coverUrl: old[3].url },
+        { userId: id(1), title: "Trips", coverUrl: old[0].url },
+        { userId: id(7), title: "Khana", coverUrl: old[3].url },
       ])
       .returning({ id: highlights.id });
     await tx.insert(highlightStories).values([
@@ -261,9 +261,9 @@ async function run() {
     await tx.insert(notifications).values([
       { userId: id(0), actorId: id(1), type: "like", postId: postIds[0], createdAt: ago(1.2) },
       { userId: id(0), actorId: id(2), type: "like", postId: postIds[0], createdAt: ago(1.5) },
-      { userId: id(0), actorId: id(3), type: "comment", postId: postIds[0], text: "Chai ki toh baat hi alag hai ☕", createdAt: ago(2) },
+      { userId: id(0), actorId: id(3), type: "comment", postId: postIds[0], text: "Chai ki toh baat hi alag hai", createdAt: ago(2) },
       { userId: id(0), actorId: id(5), type: "follow", createdAt: ago(3) },
-      { userId: id(0), actorId: id(4), type: "mention", postId: postIds[5], text: "@demo dekh ye jagah! Next trip yahin 😎", createdAt: ago(5) },
+      { userId: id(0), actorId: id(4), type: "mention", postId: postIds[5], text: "@demo dekh ye jagah! Next trip yahin", createdAt: ago(5) },
       { userId: id(0), actorId: id(7), type: "like", postId: postIds[24], createdAt: ago(22), read: true },
       { userId: id(0), actorId: id(9), type: "follow", createdAt: ago(30), read: true },
     ]);
@@ -279,15 +279,15 @@ async function run() {
       createdAt: ago(h),
     });
     await tx.insert(messages).values([
-      m(0, 1, "Heyy! Tera pehla post dekha, chai wali pic mast thi ☕", 5),
-      m(0, 0, "Thanks yaar! Tere trips ke saamne kuch nahi 😅", 4.9),
+      m(0, 1, "Heyy! Tera pehla post dekha, chai wali pic mast thi", 5),
+      m(0, 0, "Thanks yaar! Tere trips ke saamne kuch nahi", 4.9),
       m(0, 1, "Haha, next trip saath chalte hain?", 4.8),
       m(0, 0, "Pakka! Kahan ka plan hai?", 4.7),
-      m(0, 1, "Himachal? Ya phir Ladakh 🏔️", 0.6, false),
-      m(0, 1, "Soch ke bata dena 😄", 0.5, false),
+      m(0, 1, "Himachal? Ya phir Ladakh", 0.6, false),
+      m(0, 1, "Soch ke bata dena", 0.5, false),
       m(1, 2, "Bhai night shots kaise leta hai tu?", 9),
-      m(1, 0, "Tripod + patience 😂", 8.8),
-      m(1, 2, "Sahi hai, kabhi sikha dena 🙌", 8.5),
+      m(1, 0, "Tripod + patience", 8.8),
+      m(1, 2, "Sahi hai, kabhi sikha dena", 8.5),
       m(2, 3, "Kal bike ride pe chalega?", 2, false),
     ]);
   });

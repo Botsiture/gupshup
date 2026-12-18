@@ -52,7 +52,7 @@ export default function SettingsPage() {
     patchMe({ [k]: v });
     try {
       apply(await api("/me", { method: "PATCH", body: { [k]: v } }));
-      toast(k === "isPrivate" ? (v ? "Your account is now private" : "Your account is now public") : v ? "Like counts are now hidden" : "Like counts are now visiblee");
+      toast(k === "isPrivate" ? (v ? "Your account is now private" : "Your account is now public") : v ? "Like counts are now hidden" : "Like counts are now visible");
     } catch (e) {
       patchMe({ [k]: !v });
       toast((e as Error).message);

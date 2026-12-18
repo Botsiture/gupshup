@@ -64,7 +64,7 @@ function HighlightMaker({ onClose, onDone }: { onClose: () => void; onDone: () =
                   {s.type === "video" && <video src={s.url + "#t=0.5"} muted preload="metadata" />}
                   {s.type === "text" && <span style={{ fontSize: 11, padding: 6, display: "block", fontWeight: 700 }}>{s.text.slice(0, 40)}</span>}
                   <span style={{ position: "absolute", left: 4, bottom: 4, fontSize: 10, textShadow: "0 1px 3px #000" }}>{timeAgo(s.createdAt)}</span>
-                  {on && <span className="addb" style={{ right: 4, top: 4, bottom: "auto", width: 18, height: 18, fontSize: 11 }}>✓</span>}
+                  {on && <span className="addb" style={{ right: 4, top: 4, bottom: "auto", width: 18, height: 18, fontSize: 11 }}><Icon n="check" size={12} /></span>}
                 </button>
               );
             })}
