@@ -16,6 +16,7 @@ export default function StoryTray() {
   }, []);
   useEffect(load, [load]);
   useEvent("gs:stories", load);
+  useEvent("gs:profile", load);
 
   if (!groups)
     return (
@@ -41,7 +42,7 @@ export default function StoryTray() {
             aria-label={g.isMe ? "Your story" : `${g.user.username}'s story`}
           >
             <span style={{ position: "relative", display: "inline-grid" }}>
-              <Avatar u={g.user} size={66} ring={has ? (g.allSeen ? "seen" : "new") : "seen"} />
+              <Avatar u={g.isMe ? { ...g.user, avatarUrl: app.me.avatarUrl, name: app.me.name, username: app.me.username } : g.user} size={66} ring={has ? (g.allSeen ? "seen" : "new") : "seen"} />
               {g.isMe && (
                 <span
                   className="addb"
