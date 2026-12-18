@@ -100,7 +100,6 @@ export function Avatar({ u, size = 40, ring }: { u: { avatarUrl: string | null; 
           src={u.avatarUrl!}
           alt=""
           decoding="async"
-          fetchPriority="high"
           style={{ opacity: loaded ? 1 : 0 }}
           onLoad={() => setLoaded(true)}
           onError={() => setBad(true)}
