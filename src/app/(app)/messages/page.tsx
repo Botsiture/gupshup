@@ -6,6 +6,7 @@ import { api, compressImage, timeAgo, uploadFile } from "@/lib/client";
 import type { ChatDTO, MessageDTO, UserLite } from "@/lib/types";
 import { useApp } from "@/components/app";
 import { Avatar, Empty, Icon, Modal, Spinner, VB } from "@/components/ui";
+import CallPanel from "@/components/CallPanel";
 
 const isBig = (t: string) => t.length <= 8 && t.length > 0 && !/[A-Za-z0-9\u0900-\u097F]/.test(t);
 
@@ -258,7 +259,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
               merged.push(local);
             }
           }
-          merged.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id);
+          merged.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id - b.id);
           return merged;
         });
         if (d.other) setOther(d.other);
@@ -350,11 +351,11 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
         id: Number(raw.id),
         senderId: Number(raw.senderId),
         kind: raw.kind as MessageDTO["kind"],
-        body: String(raw.body ?? ""),
-        mediaUrl: raw.mediaUrl ?? null,
-        postId: raw.postId ?? null,
+        body: String(raw.body ?? b.body ?? ""),
+        mediaUrl: raw.mediaUrl ?? (typeof b.mediaUrl === "string" ? b.mediaUrl : null),
+        postId: raw.postId ?? (typeof b.postId === "number" ? b.postId : null),
         readAt: raw.readAt ? new Date(raw.readAt).toISOString() : null,
-        createdAt: String(raw.createdAt),
+        createdAt: raw.createdAt ? new Date(raw.createdAt).toISOString() : new Date().toISOString(),
         reactions: raw.reactions ?? null,
         post: raw.post ?? null,
       };
@@ -380,8 +381,13 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
     const t = text.trim();
     if (!t) return;
     setText("");
-    const optimisticId = -Date.now();
-    setMsgs((l) => [...(l ?? []), { id: optimisticId, senderId: me.id, kind: "text", body: t, mediaUrl: null, postId: null, readAt: null, createdAt: new Date().toISOString(), reactions: null, post: null }]);
+    const optimisticId = -(Date.now() * 100 + Math.floor(Math.random() * 100));
+    const optimistic: MessageDTO = { id: optimisticId, senderId: me.id, kind: "text", body: t, mediaUrl: null, postId: null, readAt: null, createdAt: new Date().toISOString(), reactions: null, post: null };
+    setMsgs((current) => {
+      const next = [...(current ?? []).filter((message) => message.id !== optimisticId), optimistic];
+      next.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id - b.id);
+      return next;
+    });
     const sent = await post({ kind: "text", body: t }, optimisticId);
     if (!sent) {
       setMsgs((l) => (l ?? []).filter((m) => m.id !== optimisticId));
@@ -433,6 +439,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
               <small className="sub" style={{ display: "block" }}>{typing ? "typing…" : "@" + other.username}</small>
             </div>
             <Link href={`/${other.username}`} className="btn sm">Profile</Link>
+            <CallPanel chatId={chatId} meId={me.id} other={other} />
           </>
         )}
       </div>

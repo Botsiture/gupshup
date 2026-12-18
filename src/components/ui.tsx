@@ -50,6 +50,8 @@ const P: Record<string, string> = {
   block: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   reply: '<path d="M9 17l-5-5 5-5M4 12h9a6 6 0 016 6v1"/>',
+  phone: '<path d="M22 16.92v3a2 2 0 01-2.18 2 19.8 19.8 0 01-8.63-3.07 19.5 19.5 0 01-6-6A19.8 19.8 0 012.12 4.2 2 2 0 014.11 2h3a2 2 0 012 1.72l.45 3.12a2 2 0 01-.57 1.7L7.1 10.43a16 16 0 006 6l1.9-1.9a2 2 0 011.7-.57l3.12.45a2 2 0 011.72 2z"/>',
+  "video-call": '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>',
   "chevron-down": '<path d="M6 9l6 6 6-6"/>',
 };
 
@@ -102,7 +104,8 @@ export function Avatar({ u, size = 40, ring }: { u: { avatarUrl: string | null; 
           src={retry ? `${u.avatarUrl}${u.avatarUrl!.includes("?") ? "&" : "?"}pixora_retry=${retry}` : u.avatarUrl!}
           alt=""
           decoding="async"
-          loading="lazy"
+          loading={size >= 48 ? "eager" : "lazy"}
+          referrerPolicy="no-referrer"
           style={{ opacity: loaded ? 1 : 0 }}
           onLoad={() => setLoaded(true)}
           onError={() => {
