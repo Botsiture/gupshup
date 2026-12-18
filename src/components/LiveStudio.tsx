@@ -99,7 +99,7 @@ export default function LiveStudio({ onClose }: { onClose: () => void }) {
               if (event.candidate) void signal(roomId, viewerId, "ice", event.candidate.toJSON()).catch(() => {});
             };
             pc.onconnectionstatechange = () => {
-              if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+              if (pc.connectionState === "failed" || pc.connectionState === "closed" || pc.connectionState === "disconnected") {
                 pc.close();
                 peers.current.delete(viewerId);
                 setViewerCount(peers.current.size);

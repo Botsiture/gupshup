@@ -123,10 +123,9 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
     let chosenTab = tab;
     let chosenFiles = valid;
     if (tab === "post") {
-      const portraitVideo = await (async () => {
-        for (const file of valid) if (await videoIsPortrait(file)) return file;
-        return null;
-      })();
+      const portraitVideo = valid.length === 1 && valid[0].type.startsWith("video/")
+        ? (await videoIsPortrait(valid[0]) ? valid[0] : null)
+        : null;
       if (portraitVideo) {
         chosenTab = "clip";
         chosenFiles = [portraitVideo];
@@ -150,7 +149,6 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
       objectUrls.current.push(url);
       return { file, url, type: file.type.startsWith("video/") ? "video" as const : "image" as const };
     });
-    setFiles(chosenTab === "post" ? (current => current) : made);
     if (chosenTab === "post") {
       setFiles((current) => [...current, ...made].slice(0, 10));
     } else {
@@ -255,7 +253,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
   const previewAspect = tab === "post" ? "1 / 1" : "9 / 16";
 
   if (tab === "live") {
-    return <Modal onClose={() => onClose()} width={720} title="Go live"><LiveStudio onClose={onClose} /></Modal>;
+    return <LiveStudio onClose={onClose} />;
   }
 
   return (
@@ -388,7 +386,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
             ["post", "Post", "image"],
             ["vibe", "Story", "camera"],
             ["clip", "Reel", "clips"],
-            ["live", "Live", "radio"],
+            ["live", "Live", "clips"],
           ] as const).map(([key, label, icon]) => <button key={key} type="button" className={tab === key ? "on" : ""} onClick={() => changeTab(key)}><Icon n={icon} /><span>{label}</span></button>)}
         </nav>
       </div>

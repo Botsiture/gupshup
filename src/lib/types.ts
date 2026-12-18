@@ -39,6 +39,7 @@ export type PostDTO = {
     overlayText?: string;
     taggedUsernames?: string[];
     audioLabel?: string;
+    audioUrl?: string;
   };
   pollCounts?: number[];
   myPollVote?: number | null;
