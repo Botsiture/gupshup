@@ -16,6 +16,8 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
   const bar = useRef<HTMLElement>(null);
   const [flash, setFlash] = useState<"play" | "pause" | null>(null);
   const [burst, setBurst] = useState(0);
+  const [buffering, setBuffering] = useState(true);
+  const [mediaError, setMediaError] = useState(false);
   const last = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [rel, setRel] = useState(post.rel);
@@ -144,11 +146,18 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
           draggable={false}
           onContextMenu={(e) => e.preventDefault()}
           onClick={tap}
+          onPlaying={() => { setBuffering(false); setMediaError(false); }}
+          onCanPlay={() => setBuffering(false)}
+          onWaiting={() => setBuffering(true)}
+          onStalled={() => setBuffering(true)}
+          onError={() => { setBuffering(false); setMediaError(true); }}
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
             if (bar.current && v.duration) bar.current.style.width = (v.currentTime / v.duration) * 100 + "%";
           }}
         />
+        {buffering && !mediaError && <div className="clip-loading" aria-label="Loading video"><Spinner /></div>}
+        {mediaError && <button className="clip-retry" onClick={() => { const v = vid.current; if (!v) return; setMediaError(false); setBuffering(true); v.load(); v.play().catch(() => setMediaError(true)); }}>Tap to retry video</button>}
         <div className="shade" />
         <button className="mute" style={{ top: 14, right: 14, bottom: "auto" }} aria-label={muted ? "Sound on" : "Mute"} onClick={toggleMute}>
           <Icon n={muted ? "mute" : "volume"} />
