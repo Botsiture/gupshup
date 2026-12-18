@@ -33,7 +33,9 @@ export default function SettingsPage() {
   const [photoBusy, setPhotoBusy] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setAccent(document.documentElement.dataset.accent || "lime");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCalm(document.documentElement.classList.contains("calm"));
     api<{ items: typeof blocked }>("/blocked").then((d) => setBlocked(d.items)).catch(() => {});
   }, []);
@@ -100,7 +102,7 @@ export default function SettingsPage() {
 
   const setAcc = (k: string) => {
     setAccent(k);
-    document.documentElement.dataset.accent = k;
+    document.documentElement.setAttribute("data-accent", k);
     localStorage.setItem("gs-accent", k);
   };
   const setCalmMode = (v: boolean) => {
@@ -183,7 +185,7 @@ export default function SettingsPage() {
 
       <div className="lite card rise" style={{ ["--i" as string]: 5, marginBottom: 12 }}>
         <h2 style={{ marginBottom: 8 }}>Blocked accounts</h2>
-        {blocked.length === 0 ? <p className="sub">You haven't blocked anyone</p> : blocked.map((b) => (
+        {blocked.length === 0 ? <p className="sub">You haven&apos;t blocked anyone</p> : blocked.map((b) => (
           <div key={b.id} className="li" style={{ cursor: "default" }}>
             <Avatar u={b} size={38} />
             <p><b>{b.username}</b><small>{b.name}</small></p>

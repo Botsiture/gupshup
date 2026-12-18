@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: boot }} />
-        <link rel="stylesheet" href="/pixora.css?v=20261218-reels-highlights-comments-2" />
+        <link rel="stylesheet" href="/pixora.css?v=20261218-avatar-perf-fixes" />
       </head>
       <body>{children}</body>
     </html>

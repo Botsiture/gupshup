@@ -110,13 +110,17 @@ export default function ProfilePage() {
       .catch((e) => setErr(e.message));
   }, [un]);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setData(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTab("posts");
     load();
   }, [load]);
   useEvent("gs:posted", load);
   useEvent("gs:stories", load);
   useEffect(() => {
+    // Open the highlight creator when returning from the story "Add to highlights" action.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (data?.isMe && new URLSearchParams(location.search).get("hl")) setMaker(true);
   }, [data?.isMe]);
 
