@@ -2,12 +2,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { Avatar, Icon } from "./ui";
+import { useApp } from "./app";
 
 type Person = { avatarUrl: string | null; username: string; name?: string };
 type Call = { id: number; callerId: number; calleeId: number; mode: "audio" | "video"; status: "ringing" | "active" | "rejected" | "ended" | "missed" };
 type Signal = { id: number; senderId: number; kind: "offer" | "answer" | "ice"; payload: RTCSessionDescriptionInit | RTCIceCandidateInit };
 
 export default function CallPanel({ chatId, meId, other }: { chatId: number; meId: number; other: Person | null }) {
+  const { toast } = useApp();
   const [call, setCall] = useState<Call | null>(null);
   const [role, setRole] = useState<"caller" | "callee" | null>(null);
   const [statusText, setStatusText] = useState("");
@@ -24,6 +26,9 @@ export default function CallPanel({ chatId, meId, other }: { chatId: number; meI
   const seenSignals = useRef(new Set<number>());
   const pendingIce = useRef<RTCIceCandidateInit[]>([]);
   const pollBusy = useRef(false);
+  const callRef = useRef<Call | null>(null);
+
+  useEffect(() => { callRef.current = call; }, [call]);
 
   const stopMedia = useCallback(() => {
     pcRef.current?.close();
@@ -109,7 +114,7 @@ export default function CallPanel({ chatId, meId, other }: { chatId: number; meI
       setStatusText("");
       setCall(null);
       const message = error instanceof Error ? error.message : "Could not start the call.";
-      window.dispatchEvent(new CustomEvent("gs:toast", { detail: message }));
+      toast(message);
     } finally {
       setBusy(false);
     }
@@ -140,7 +145,7 @@ export default function CallPanel({ chatId, meId, other }: { chatId: number; meI
     } catch (error) {
       stopMedia();
       const message = error instanceof Error ? error.message : "Could not answer the call.";
-      window.dispatchEvent(new CustomEvent("gs:toast", { detail: message }));
+      toast(message);
     } finally {
       setBusy(false);
     }
@@ -178,9 +183,11 @@ export default function CallPanel({ chatId, meId, other }: { chatId: number; meI
           const result = await api<{ status: Call["status"]; signals: Signal[] }>("/calls/" + call.id + "/signals?after=" + lastSignal.current);
           if (!alive) return;
           if (result.status === "ended" || result.status === "rejected" || result.status === "missed") {
-            stopMedia();
-            setStatusText(result.status === "missed" ? "Missed call" : "Call ended");
-            setCall((current) => current ? { ...current, status: result.status } : current);
+            if (call.status !== result.status) {
+              stopMedia();
+              setStatusText(result.status === "missed" ? "Missed call" : "Call ended");
+              setCall((current) => current ? { ...current, status: result.status } : current);
+            }
           } else {
             if (result.status === "active" && call.status !== "active") {
               setCall((current) => current ? { ...current, status: "active" } : current);
@@ -221,7 +228,13 @@ export default function CallPanel({ chatId, meId, other }: { chatId: number; meI
     if (remoteAudio.current && remoteRef.current) remoteAudio.current.srcObject = remoteRef.current;
   }, [call]);
 
-  useEffect(() => () => stopMedia(), [stopMedia]);
+  useEffect(() => () => {
+    const current = callRef.current;
+    if (current && (current.status === "ringing" || current.status === "active")) {
+      void api("/calls/" + current.id + "/status", { method: "PATCH", body: { status: "ended" } }).catch(() => {});
+    }
+    stopMedia();
+  }, [stopMedia]);
 
   const toggleMic = () => {
     const track = localRef.current?.getAudioTracks()[0];

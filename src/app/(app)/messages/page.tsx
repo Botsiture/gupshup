@@ -279,7 +279,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
             if (pendingIndex >= 0) merged.splice(pendingIndex, 1);
             if (!merged.some((message) => message.id === incoming.id)) merged.push(incoming);
           }
-          merged.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id);
+          merged.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id - b.id);
           return merged;
         });
       }
