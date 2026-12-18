@@ -944,3 +944,7 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
 .mrow.me{flex-direction:row;justify-content:flex-end}
 .mrow.me .mact{order:-1}
 .mb2{display:block;flex:0 1 auto;min-width:0}
+
+.clip-loading{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(0,0,0,.12);pointer-events:none}
+.clip-loading .spin{width:30px;height:30px;border-width:3px}
+.clip-retry{position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 15px;border-radius:99px;background:rgba(10,12,18,.82);border:1px solid rgba(255,255,255,.24);color:#fff;font-size:13px}
