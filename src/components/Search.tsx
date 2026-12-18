@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { api, compact } from "@/lib/client";
+import { api, compact, getTrending } from "@/lib/client";
 import type { UserLite } from "@/lib/types";
 import { Avatar, Icon, VB } from "./ui";
 
@@ -19,9 +19,53 @@ export default function Search() {
   const router = useRouter();
 
   useEffect(() => {
+    let stored: Recent[] = [];
     try {
-      setRecent(JSON.parse(localStorage.getItem("gs-recent") || "[]"));
+      stored = JSON.parse(localStorage.getItem("gs-recent") || "[]");
     } catch {}
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRecent(stored);
+    const names = stored.filter((r): r is Extract<Recent, { t: "u" }> => r.t === "u").map((r) => r.username);
+    if (!names.length) return;
+    let alive = true;
+    api<{ users: { username: string; name: string; avatarUrl: string | null }[] }>(
+      "/lookup/users?usernames=" + encodeURIComponent(names.join(",")),
+    )
+      .then((d) => {
+        if (!alive) return;
+        const fresh = new Map(d.users.map((u) => [u.username, u]));
+        setRecent((current) => {
+          let changed = false;
+          const next: Recent[] = [];
+          for (const r of current) {
+            if (r.t !== "u") {
+              next.push(r);
+              continue;
+            }
+            const u = fresh.get(r.username);
+            if (!u) {
+              // The account is gone or blocked; don't keep a dead link around.
+              changed = true;
+              continue;
+            }
+            if (u.name === r.name && u.avatarUrl === r.avatarUrl) {
+              next.push(r);
+              continue;
+            }
+            changed = true;
+            next.push({ ...r, name: u.name, avatarUrl: u.avatarUrl });
+          }
+          if (!changed) return current;
+          try {
+            localStorage.setItem("gs-recent", JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -31,12 +75,22 @@ export default function Search() {
   }, []);
 
   useEffect(() => {
-    if (open && !trend.length) api<{ tags: { tag: string; n: number }[] }>("/trending").then((d) => setTrend(d.tags)).catch(() => {});
+    if (!open || trend.length) return;
+    let alive = true;
+    getTrending()
+      .then((d) => {
+        if (alive) setTrend(d.tags);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, [open, trend.length]);
 
   useEffect(() => {
     const t = q.trim();
     if (!t) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setRes(null);
       return;
     }

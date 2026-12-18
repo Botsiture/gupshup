@@ -102,6 +102,27 @@ route("DELETE", "/me", async (c) => {
 });
 
 /* ---------------- profiles ---------------- */
+// Lightweight refresh for locally remembered users (e.g. recent searches) so
+// their name and avatar stay current after a profile change.
+route("GET", "/lookup/users", async (c) => {
+  const names = [
+    ...new Set(
+      String(c.query.get("usernames") || "")
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter((s) => USERNAME.test(s)),
+    ),
+  ].slice(0, 12);
+  if (!names.length) return { users: [] };
+  const users_ = await q(sql`
+    select u.username, u.name, u.avatar_url as "avatarUrl"
+    from users u
+    where u.username in (${sql.join(names.map((n) => sql`${n}`), sql`, `)})
+      and not exists(select 1 from blocks b where (b.blocker_id=${c.me.id} and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${c.me.id}))
+  `);
+  return { users: users_ };
+});
+
 route("GET", "/users/:username", async (c) => {
   const v = c.me.id;
   const u = await q1(sql`

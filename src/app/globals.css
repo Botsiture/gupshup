@@ -361,8 +361,8 @@ nav{flex-direction:row;flex:1;gap:0}
 }
 .nav .nb2{display:none}
 @media(max-width:760px){.nav .nb2{display:grid}}
-@media(prefers-reduced-motion:reduce){*,.bg i{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
-html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+html.calm *,html.calm *::before,html.calm *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important}
 
 .logo-mark{width:38px;height:38px;display:block;object-fit:contain;flex:none;filter:drop-shadow(0 0 9px rgba(214,55,255,.3))}
 .brand b{letter-spacing:.02em}
@@ -921,7 +921,7 @@ html.calm *,html.calm .bg i{animation-duration:.01ms!important;animation-delay:0
 
 /* ---------- Avatar photo layer: letters show instantly, photo fades in ---------- */
 .av .av-initials{position:relative;line-height:1;pointer-events:none}
-.av .av-img{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;border-radius:50%;transition:opacity .22s ease;will-change:opacity;pointer-events:none}
+.av .av-img{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;border-radius:50%;transition:opacity .22s ease;pointer-events:none}
 
 
 /* ---------- Mobile viewport fit: chat composer and Clips viewport ---------- */

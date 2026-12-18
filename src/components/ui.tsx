@@ -53,6 +53,9 @@ const P: Record<string, string> = {
   phone: '<path d="M22 16.92v3a2 2 0 01-2.18 2 19.8 19.8 0 01-8.63-3.07 19.5 19.5 0 01-6-6A19.8 19.8 0 012.12 4.2 2 2 0 014.11 2h3a2 2 0 012 1.72l.45 3.12a2 2 0 01-.57 1.7L7.1 10.43a16 16 0 006 6l1.9-1.9a2 2 0 011.7-.57l3.12.45a2 2 0 011.72 2z"/>',
   "video-call": '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>',
   "chevron-down": '<path d="M6 9l6 6 6-6"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  crop: '<path d="M6 2v14a2 2 0 002 2h14M2 6h14a2 2 0 012 2v14"/>',
+  video: '<rect x="3" y="5" width="13" height="14" rx="3"/><path d="M16 10l5-3v10l-5-3z"/>',
 };
 
 export function Icon({ n, size, fill, className, style }: { n: string; size?: number; fill?: boolean; className?: string; style?: CSSProperties }) {
@@ -78,19 +81,39 @@ export function Icon({ n, size, fill, className, style }: { n: string; size?: nu
 const PAL = ["#ffb48a", "#5fe3c0", "#a99bff", "#e9d35a", "#6bb7ff", "#f4a6c8", "#c6f432", "#ffa640"];
 export const colorOf = (s: string) => PAL[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % PAL.length];
 
+type AvatarImgState = { src: string; loaded: boolean; attempt: number; failed: boolean };
+const EMPTY_AVATAR_STATE: AvatarImgState = { src: "", loaded: false, attempt: 0, failed: false };
+
 export function Avatar({ u, size = 40, ring }: { u: { avatarUrl: string | null; username: string; name?: string }; size?: number; ring?: "new" | "seen" | null }) {
-  const [loaded, setLoaded] = useState(false);
-  const [bad, setBad] = useState(false);
-  const [retry, setRetry] = useState(0);
+  const src = (u.avatarUrl || "").trim();
+  const [stored, setStored] = useState<AvatarImgState>(EMPTY_AVATAR_STATE);
+  const state = stored.src === src ? stored : { ...EMPTY_AVATAR_STATE, src };
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const retryTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (retryTimer.current) window.clearTimeout(retryTimer.current);
+    },
+    [src],
+  );
+
+  const attemptSrc = state.attempt ? `${src}${src.includes("?") ? "&" : "?"}pixora_retry=${state.attempt}` : src;
+  const showImg = !!src && !state.failed;
+
+  // A cached or server-rendered image can finish before React attaches onLoad,
+  // which used to leave the photo stuck at opacity 0. Check on mount as well.
   useEffect(() => {
-    setLoaded(false);
-    setBad(false);
-    setRetry(0);
-  }, [u.avatarUrl]);
+    const img = imgRef.current;
+    if (!img || !showImg || state.loaded) return;
+    if (img.complete && img.naturalWidth > 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setStored({ src, loaded: true, attempt: state.attempt, failed: false });
+    }
+  }, [attemptSrc, showImg, state.loaded, state.attempt, src]);
 
   const inner = size - (ring ? 10 : 0);
   const st = { "--s": inner + "px", "--c": colorOf(u.username) } as CSSProperties;
-  const showImg = !!u.avatarUrl && !bad;
 
   // The initials sit under the photo, so a colored circle with letters shows
   // at once and the photo fades in over it as soon as it has decoded.
@@ -100,18 +123,27 @@ export function Avatar({ u, size = 40, ring }: { u: { avatarUrl: string | null; 
       {showImg && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          ref={imgRef}
           className="av-img"
-          src={retry ? `${u.avatarUrl}${u.avatarUrl!.includes("?") ? "&" : "?"}pixora_retry=${retry}` : u.avatarUrl!}
+          src={attemptSrc}
           alt=""
           decoding="async"
-          loading={size >= 48 ? "eager" : "lazy"}
+          loading="eager"
           referrerPolicy="no-referrer"
-          style={{ opacity: loaded ? 1 : 0 }}
-          onLoad={() => setLoaded(true)}
+          style={{ opacity: state.loaded ? 1 : 0 }}
+          onLoad={() => setStored({ src, loaded: true, attempt: state.attempt, failed: false })}
           onError={() => {
-            setLoaded(false);
-            if (retry < 1) setRetry(1);
-            else setBad(true);
+            if (state.attempt < 2) {
+              if (retryTimer.current) window.clearTimeout(retryTimer.current);
+              retryTimer.current = window.setTimeout(() => {
+                setStored((prev) => {
+                  const base = prev.src === src ? prev : { ...EMPTY_AVATAR_STATE, src };
+                  return { src, loaded: false, attempt: base.attempt + 1, failed: false };
+                });
+              }, 500 * (state.attempt + 1));
+            } else {
+              setStored({ src, loaded: false, attempt: state.attempt, failed: true });
+            }
           }}
         />
       )}
@@ -283,7 +315,11 @@ export function FollowBtn({ username, rel, onChange, big }: { username: string; 
   const [r, setR] = useState<Rel>(rel);
   const [busy, setBusy] = useState(false);
   const { toast } = useApp();
-  useEffect(() => setR(rel), [rel]);
+  useEffect(() => {
+    // Keep the button in sync when the parent refreshes the relationship.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setR(rel);
+  }, [rel]);
   const click = async () => {
     if (busy) return;
     const prev = r;
@@ -333,11 +369,17 @@ export function AutoVideo({ src, filter, className, threshold = 0.6 }: { src: st
       if (document.hidden) v.pause();
       else playIfVisible();
     };
+    const onOverlay = (event: Event) => {
+      if ((event as CustomEvent<boolean>).detail) v.pause();
+      else playIfVisible();
+    };
     io.observe(v);
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("gs:overlay", onOverlay);
     return () => {
       io.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("gs:overlay", onOverlay);
       v.pause();
     };
   }, [threshold]);
