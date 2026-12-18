@@ -39,7 +39,7 @@ export default function LiveRoomClient({ roomId }: { roomId: number }) {
   }, [roomId]);
 
   useEffect(() => {
-    if (!room || room.status !== "live" || status !== "loading") return;
+    if (!room || room.status !== "live") return;
     let alive = true;
     const join = async () => {
       setStatus("joining");
@@ -68,7 +68,7 @@ export default function LiveRoomClient({ roomId }: { roomId: number }) {
     };
     void join();
     return () => { alive = false; };
-  }, [room, status, send]);
+  }, [room, send]);
 
   useEffect(() => {
     if (!room || status !== "live") return;
