@@ -35,18 +35,14 @@ function CommentRow({ c, reply, canDelete, onReply, onLike, onDelete }: { c: Com
   );
 }
 
-function Detail({ post, onClose, onOpenComments, mode = "comments" }: {
+function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
   post: PostDTO;
   onClose?: () => void;
   onOpenComments?: () => void;
+  onView?: (sessionId: string) => void;
   mode?: "comments" | "post" | "clip-comments";
 }) {
   const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, onClose);
-  const recordReelView = useCallback((sessionId: string) => {
-    api<{ viewCount: number }>("/posts/" + p.id + "/view", { method: "POST", body: { sessionId } })
-      .then(() => window.dispatchEvent(new Event("gs:views")))
-      .catch(() => {});
-  }, [p.id]);
   const [comments, setComments] = useState<CommentDTO[] | null>(null);
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<CommentDTO | null>(null);
@@ -141,7 +137,7 @@ function Detail({ post, onClose, onOpenComments, mode = "comments" }: {
             {!mine && p.rel === "none" && <FollowBtn username={p.username} rel={p.rel} />}
             <button type="button" className="act" aria-label="Options" onClick={openMenu}><Icon n="more" /></button>
           </div>
-          <PostMedia post={p} onLike={() => like(true)} onView={recordReelView} fill />
+          <PostMedia post={p} onLike={() => like(true)} onView={onView} fill />
         </>
       )}
       <div className="pd-r">
@@ -277,6 +273,14 @@ export function PostDetail({ id, onClose, onOpenComments, mode = "comments" }: {
 }) {
   const [post, setPost] = useState<PostDTO | null>(null);
   const [err, setErr] = useState("");
+  const recordReelView = useCallback((sessionId: string) => {
+    api<{ viewCount: number }>("/posts/" + id + "/view", { method: "POST", body: { sessionId } })
+      .then((result) => {
+        setPost((current) => current ? { ...current, viewCount: result.viewCount } : current);
+        window.dispatchEvent(new Event("gs:views"));
+      })
+      .catch(() => {});
+  }, [id]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPost(null);
@@ -296,7 +300,7 @@ export function PostDetail({ id, onClose, onOpenComments, mode = "comments" }: {
       </div>
     );
   if (!post) return <div style={{ minHeight: 300, display: "grid", placeItems: "center" }}><Spinner /></div>;
-  return <Detail post={post} onClose={onClose} onOpenComments={onOpenComments} mode={mode} />;
+  return <Detail post={post} onClose={onClose} onOpenComments={onOpenComments} onView={recordReelView} mode={mode} />;
 }
 
 export default function PostModal({ id, mode = "comments", onClose, onOpenComments }: {
