@@ -28,7 +28,7 @@ export default function AuthForm() {
       <div className="auth">
         <div className="auth-c glass rise">
           <div className="auth-hero">
-            <img className="auth-logo" src="/pixora-login-mark.svg" alt="Pixora logo" width={128} height={112} />
+            <img className="auth-logo" src="/pixora-login-mark.webp" alt="Pixora logo" width={128} height={112} />
             <h1 className="auth-wordmark">Pixora</h1>
           </div>
           <Liquid activeKey={mode} className="seg full" label="Authentication">
