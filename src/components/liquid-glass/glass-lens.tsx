@@ -172,7 +172,10 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     const canvas = canvasRef.current
     const root = canvas?.parentElement
     const ctx = canvas?.getContext('2d')
-    const engine = disabled ? null : getGlassEngine()
+    // Phones use the lightweight CSS highlight instead of the WebGL lens: the tab still
+    // looks right and scrolling/opening the settings hub stays smooth.
+    const lightMode = window.matchMedia('(pointer: coarse)').matches
+    const engine = disabled || lightMode ? null : getGlassEngine()
     if (!canvas || !root || !ctx || !engine) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 

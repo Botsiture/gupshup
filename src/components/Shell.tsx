@@ -32,55 +32,16 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const [stories, setStories] = useState<null | { groups: StoryGroup[]; start: number; highlightId?: number; storyId?: number }>(null);
   const [users, setUsers] = useState<null | { title: string; url: string }>(null);
   const [sharing, setSharing] = useState<number | null>(null);
-  const overlayStack = useRef<{ key: string; kind: "post" | "users" }[]>([]);
-  const overlaySequence = useRef(0);
-  const suppressNextOverlayPop = useRef(false);
 
-  const pushOverlayHistory = useCallback((kind: "post" | "users") => {
-    const key = `pixora-${kind}-${++overlaySequence.current}`;
-    const current = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
-    window.history.pushState({ ...current, __pixoraOverlay: key }, "", window.location.href);
-    overlayStack.current.push({ key, kind });
-  }, []);
-
+  // Every overlay keeps its own browser-history entry (see lib/backStack.ts), so a single
+  // Back press closes just the top layer instead of leaving the app.
   const openPost = useCallback((id: number, mode: "comments" | "post" = "comments") => {
-    pushOverlayHistory("post");
     setPostMode(mode);
     setPostId(id);
-  }, [pushOverlayHistory]);
-
-  const openUsers = useCallback((title: string, url: string) => {
-    pushOverlayHistory("users");
-    setUsers({ title, url });
-  }, [pushOverlayHistory]);
-
-  const closeOverlay = useCallback((kind: "post" | "users") => {
-    const stack = overlayStack.current;
-    const top = stack[stack.length - 1];
-    if (top?.kind === kind) {
-      stack.pop();
-      if (window.history.state?.__pixoraOverlay === top.key) {
-        suppressNextOverlayPop.current = true;
-        window.history.back();
-      }
-    }
-    if (kind === "post") setPostId(null);
-    else setUsers(null);
   }, []);
 
-  useEffect(() => {
-    const onPop = () => {
-      if (suppressNextOverlayPop.current) {
-        suppressNextOverlayPop.current = false;
-        return;
-      }
-      const top = overlayStack.current.pop();
-      if (!top) return;
-      if (top.kind === "post") setPostId(null);
-      else setUsers(null);
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+  const openUsers = useCallback((title: string, url: string) => {
+    setUsers({ title, url });
   }, []);
 
 
@@ -160,7 +121,40 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const overlayOpen = postId !== null || users !== null || create !== null || stories !== null || sharing !== null || hub !== null;
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("gs:overlay", { detail: overlayOpen }));
+    document.documentElement.classList.toggle("overlay-open", overlayOpen);
+    return () => document.documentElement.classList.remove("overlay-open");
   }, [overlayOpen]);
+
+  // Hardware/keyboard volume-up unmutes the reel that is on screen. Some browsers expose
+  // these keys as AudioVolumeUp / VolumeUp / keyCode 175; others consume them at OS level,
+  // where the tap-to-unmute and the sound button stay the fallback.
+  useEffect(() => {
+    const isVolumeUp = (event: KeyboardEvent) =>
+      event.key === "AudioVolumeUp" ||
+      event.key === "VolumeUp" ||
+      event.code === "AudioVolumeUp" ||
+      event.code === "VolumeUp" ||
+      event.keyCode === 175;
+    const unmuteReel = (event: KeyboardEvent) => {
+      if (!isVolumeUp(event)) return;
+      const videos = Array.from(document.querySelectorAll<HTMLVideoElement>(".clips video"));
+      const video = videos.find((candidate) => {
+        const rect = candidate.getBoundingClientRect();
+        return rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
+      });
+      if (!video) return;
+      if (!video.muted && !muted) return;
+      video.muted = false;
+      setMuted(false);
+      if (video.paused) video.play().catch(() => {});
+    };
+    window.addEventListener("keydown", unmuteReel, true);
+    window.addEventListener("keyup", unmuteReel, true);
+    return () => {
+      window.removeEventListener("keydown", unmuteReel, true);
+      window.removeEventListener("keyup", unmuteReel, true);
+    };
+  }, [muted]);
 
   useEffect(() => {
     if (pathname !== "/clips") return;
@@ -405,10 +399,10 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         </main>
       </div>
 
-      {postId !== null && <PostModal id={postId} mode={postMode} onClose={() => closeOverlay("post")} />}
+      {postId !== null && <PostModal id={postId} mode={postMode} onClose={() => setPostId(null)} />}
       {create && <CreateModal tab={create.tab} onClose={() => setCreate(null)} />}
       {stories && <StoryViewer groups={stories.groups} start={stories.start} highlightId={stories.highlightId} storyId={stories.storyId} onClose={() => setStories(null)} />}
-      {users && <UsersModal title={users.title} url={users.url} onClose={() => closeOverlay("users")} />}
+      {users && <UsersModal title={users.title} url={users.url} onClose={() => setUsers(null)} />}
       {sharing !== null && <ShareSheet postId={sharing} onClose={() => setSharing(null)} />}
       {hub && <SettingsHub screen={hub.screen} onClose={() => setHub(null)} />}
       <CallNotifier />

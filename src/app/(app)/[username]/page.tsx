@@ -2,6 +2,7 @@
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, compact, GRADIENTS, timeAgo } from "@/lib/client";
+import { useBackLayer } from "@/lib/backStack";
 import { useEvent, useInfinite } from "@/lib/hooks";
 import type { PostDTO, Rel, StoryGroup } from "@/lib/types";
 import { useApp } from "@/components/app";
@@ -94,6 +95,8 @@ export default function ProfilePage() {
   const [data, setData] = useState<{ user: Profile; canView: boolean; isMe: boolean; highlights: HL[] } | null>(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("posts");
+  // A profile tab (Clips / Saved / Tagged) adds a history entry; Back returns to Posts.
+  useBackLayer(tab !== "posts", () => setTab("posts"));
   const profileTouchStart = useRef<{ x: number; y: number } | null>(null);
   const [menu, setMenu] = useState(false);
   const [maker, setMaker] = useState(false);

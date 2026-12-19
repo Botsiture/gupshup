@@ -1,28 +1,11 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
+import { useBackLayer } from "@/lib/backStack";
 import { useApp } from "./app";
-import { Icon } from "./ui";
-import {
-  GlassMenu,
-  GlassMenuCheckboxItem,
-  GlassMenuContent,
-  GlassMenuGroup,
-  GlassMenuItem,
-  GlassMenuLabel,
-  GlassMenuSeparator,
-  GlassMenuTrigger,
-} from "./liquid-glass/glass-menu";
-import {
-  GlassDialog,
-  GlassDialogClose,
-  GlassDialogContent,
-  GlassDialogDescription,
-  GlassDialogFooter,
-  GlassDialogTitle,
-} from "./liquid-glass/glass-dialog";
+import { Icon, Modal } from "./ui";
 
 type Summary = {
   closeFriends: number;
@@ -34,20 +17,77 @@ type Summary = {
   requests: number;
 };
 
+const MENU_WIDTH = 352;
+
 export default function ProfileMenu() {
   const { me, patchMe, toast, openSettings } = useApp();
   const router = useRouter();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true);
+  }, []);
 
   const loadSummary = useCallback(() => {
     api<Summary>("/settings/summary").then(setSummary).catch(() => {});
   }, []);
 
+  useBackLayer(open, () => setOpen(false));
+
+  const place = useCallback(() => {
+    const button = buttonRef.current;
+    if (!button) return;
+    const rect = button.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const width = Math.min(viewportWidth - 20, MENU_WIDTH);
+    const left = Math.max(10, Math.min(rect.right - width, viewportWidth - width - 10));
+    const top = Math.max(10, Math.min(rect.bottom + 8, viewportHeight - 160));
+    setPos({ top, left, width, maxHeight: Math.max(180, viewportHeight - top - 14) });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    place();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadSummary();
+  }, [open, place, loadSummary]);
+
   useEffect(() => {
-    if (open) loadSummary();
-  }, [open, loadSummary]);
+    if (!open) return;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (buttonRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const onResize = () => place();
+    document.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [open, place]);
+
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    root.classList.add("overlay-open");
+    return () => root.classList.remove("overlay-open");
+  }, [open]);
 
   const toggleHideLikes = async (v: boolean) => {
     patchMe({ hideLikes: v });
@@ -69,148 +109,152 @@ export default function ProfileMenu() {
     window.location.href = "/login";
   };
 
-  const go = (path: string) => {
-    router.push(path);
+  const choose = (action: () => void) => {
+    setOpen(false);
+    action();
   };
 
-  const rowCls = "sh-menu-row";
+  const rowCls = "pm-row";
+
+  const menu =
+    open && pos && mounted
+      ? createPortal(
+          <div
+            ref={menuRef}
+            className="pm-menu"
+            role="menu"
+            aria-label="Profile menu"
+            style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }}
+          >
+            <div className="pm-scroll">
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("follow"))}>
+                <Icon n="user-plus" /> Follow and invite friends
+              </button>
+
+              <div className="pm-group-label">Who can see your content</div>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("privacy"))}>
+                <Icon n="lock" /> Profile privacy
+                <span className="pm-val">{me.isPrivate ? "Private" : "Public"}</span>
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("closeFriends"))}>
+                <Icon n="star" /> Close Friends
+                <span className="pm-val">{summary?.closeFriends ?? 0}</span>
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("blocked"))}>
+                <Icon n="block" /> Blocked
+                <span className="pm-val">{summary?.blocked ?? 0}</span>
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("storyPrivacy"))}>
+                <Icon n="eye-off" /> Story privacy
+              </button>
+
+              <div className="pm-group-label">How others can interact with you</div>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("replies"))}>
+                <Icon n="chat" /> Messages and story replies
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("tags"))}>
+                <Icon n="at" /> Tags and mentions
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("comments"))}>
+                <Icon n="comment" /> Comments
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("sharing"))}>
+                <Icon n="send" /> Sharing and reuse
+              </button>
+
+              <div className="pm-group-label">How you use Pixora</div>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("saved"))}>
+                <Icon n="bookmark" /> Saved
+                <span className="pm-val">{summary?.saved ?? 0}</span>
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("archive"))}>
+                <Icon n="archive" /> Archive
+                <span className="pm-val">{summary?.archived ?? 0}</span>
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => router.push("/activity"))}>
+                <Icon n="chart" /> Your activity
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("notifications"))}>
+                <Icon n="bell" /> Notifications
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("time"))}>
+                <Icon n="clock" /> Time management
+              </button>
+
+              <div className="pm-group-label">What you see</div>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("favorites"))}>
+                <Icon n="star" /> Favorites
+                <span className="pm-val">{summary?.favorites ?? 0}</span>
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("muted"))}>
+                <Icon n="mute" /> Muted
+                <span className="pm-val">{summary?.muted ?? 0}</span>
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("contentPrefs"))}>
+                <Icon n="sliders" /> Content preferences
+              </button>
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={me.hideLikes}
+                className={rowCls}
+                onClick={() => void toggleHideLikes(!me.hideLikes)}
+              >
+                <Icon n="heart-off" /> Hide like and share counts
+                <span className={"pm-check" + (me.hideLikes ? " on" : "")}>{me.hideLikes && <Icon n="check" size={12} />}</span>
+              </button>
+
+              <div className="pm-group-label">Your app and media</div>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("device"))}>
+                <Icon n="phone" /> Device permissions
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("archiveDownload"))}>
+                <Icon n="download" /> Archiving and downloading
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("accessibility"))}>
+                <Icon n="accessibility" /> Accessibility
+              </button>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("dataUsage"))}>
+                <Icon n="signal" /> Data usage and media quality
+              </button>
+
+              <div className="pm-sep" />
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => router.push("/settings"))}>
+                <Icon n="settings" /> Settings and privacy
+              </button>
+              <button type="button" role="menuitem" className={rowCls + " danger"} onClick={() => choose(() => setLogoutOpen(true))}>
+                <Icon n="logout" /> Log out
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
 
   return (
     <>
-      <GlassMenu
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (next) loadSummary();
-        }}
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label="Profile menu"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="ib profile-menu-trigger"
+        onClick={() => setOpen((value) => !value)}
       >
-        <GlassMenuTrigger aria-label="Profile menu" className="ib profile-menu-trigger !h-10 !w-10 !rounded-2xl !px-0">
-          <Icon n="menu" />
-        </GlassMenuTrigger>
-        <GlassMenuContent side="bottom" align="start" sideOffset={8} collisionPadding={10} className="sh-menu !w-[min(92vw,352px)] !p-1.5 !text-white">
-          <div className="sh-menu-scroll">
-          <GlassMenuItem className={rowCls} onSelect={() => openSettings("follow")}>
-            <Icon n="user-plus" /> Follow and invite friends
-          </GlassMenuItem>
-
-          <GlassMenuGroup>
-            <GlassMenuLabel className="sh-menu-label">Who can see your content</GlassMenuLabel>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("privacy")}>
-              <Icon n="lock" /> Profile privacy
-              <span className="sh-menu-val">{me.isPrivate ? "Private" : "Public"}</span>
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("closeFriends")}>
-              <Icon n="star" /> Close Friends
-              <span className="sh-menu-val">{summary?.closeFriends ?? 0}</span>
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("blocked")}>
-              <Icon n="block" /> Blocked
-              <span className="sh-menu-val">{summary?.blocked ?? 0}</span>
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("storyPrivacy")}>
-              <Icon n="eye-off" /> Story privacy
-            </GlassMenuItem>
-          </GlassMenuGroup>
-
-          <GlassMenuGroup>
-            <GlassMenuLabel className="sh-menu-label">How others can interact with you</GlassMenuLabel>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("replies")}>
-              <Icon n="chat" /> Messages and story replies
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("tags")}>
-              <Icon n="at" /> Tags and mentions
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("comments")}>
-              <Icon n="comment" /> Comments
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("sharing")}>
-              <Icon n="send" /> Sharing and reuse
-            </GlassMenuItem>
-          </GlassMenuGroup>
-
-          <GlassMenuGroup>
-            <GlassMenuLabel className="sh-menu-label">How you use Pixora</GlassMenuLabel>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("saved")}>
-              <Icon n="bookmark" /> Saved
-              <span className="sh-menu-val">{summary?.saved ?? 0}</span>
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("archive")}>
-              <Icon n="archive" /> Archive
-              <span className="sh-menu-val">{summary?.archived ?? 0}</span>
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => go("/activity")}>
-              <Icon n="chart" /> Your activity
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("notifications")}>
-              <Icon n="bell" /> Notifications
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("time")}>
-              <Icon n="clock" /> Time management
-            </GlassMenuItem>
-          </GlassMenuGroup>
-
-          <GlassMenuGroup>
-            <GlassMenuLabel className="sh-menu-label">What you see</GlassMenuLabel>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("favorites")}>
-              <Icon n="star" /> Favorites
-              <span className="sh-menu-val">{summary?.favorites ?? 0}</span>
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("muted")}>
-              <Icon n="mute" /> Muted
-              <span className="sh-menu-val">{summary?.muted ?? 0}</span>
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("contentPrefs")}>
-              <Icon n="sliders" /> Content preferences
-            </GlassMenuItem>
-            <GlassMenuCheckboxItem
-              className={rowCls}
-              value="hide-likes"
-              checked={me.hideLikes}
-              onCheckedChange={(checked) => void toggleHideLikes(checked === true)}
-            >
-              <Icon n="heart-off" /> Hide like and share counts
-            </GlassMenuCheckboxItem>
-          </GlassMenuGroup>
-
-          <GlassMenuGroup>
-            <GlassMenuLabel className="sh-menu-label">Your app and media</GlassMenuLabel>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("device")}>
-              <Icon n="phone" /> Device permissions
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("archiveDownload")}>
-              <Icon n="download" /> Archiving and downloading
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("accessibility")}>
-              <Icon n="accessibility" /> Accessibility
-            </GlassMenuItem>
-            <GlassMenuItem className={rowCls} onSelect={() => openSettings("dataUsage")}>
-              <Icon n="signal" /> Data usage and media quality
-            </GlassMenuItem>
-          </GlassMenuGroup>
-
-          <GlassMenuSeparator />
-          <GlassMenuItem className={rowCls} onSelect={() => go("/settings")}>
-            <Icon n="settings" /> Settings and privacy
-          </GlassMenuItem>
-          <GlassMenuItem className={rowCls} destructive onSelect={() => setLogoutOpen(true)}>
-            <Icon n="logout" /> Log out
-          </GlassMenuItem>
+        <Icon n="menu" />
+      </button>
+      {menu}
+      {logoutOpen && (
+        <Modal onClose={() => setLogoutOpen(false)} title="Log out of Pixora?" width={380}>
+          <div className="mb">
+            <p className="sub" style={{ marginBottom: 16 }}>You&apos;ll need to log in again to see your feed, clips and messages.</p>
+            <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+              <button className="btn" onClick={() => setLogoutOpen(false)}>Cancel</button>
+              <button className="btn lime" onClick={() => void logout()}>Log out</button>
+            </div>
           </div>
-        </GlassMenuContent>
-      </GlassMenu>
-
-      {typeof document !== "undefined" && createPortal(
-        <GlassDialog open={logoutOpen} onOpenChange={(next) => setLogoutOpen(next)}>
-          <GlassDialogContent>
-            <GlassDialogTitle>Log out of Pixora?</GlassDialogTitle>
-            <GlassDialogDescription>You&apos;ll need to log in again to see your feed, clips and messages.</GlassDialogDescription>
-            <GlassDialogFooter>
-              <GlassDialogClose>Cancel</GlassDialogClose>
-              <GlassDialogClose variant="solid" onClick={() => void logout()}>Log out</GlassDialogClose>
-            </GlassDialogFooter>
-          </GlassDialogContent>
-        </GlassDialog>,
-        document.body,
+        </Modal>
       )}
     </>
   );

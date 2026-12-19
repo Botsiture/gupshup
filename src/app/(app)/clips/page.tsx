@@ -83,25 +83,6 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
     if (vid.current) vid.current.muted = muted;
   }, [muted]);
 
-  // Some Android browsers forward hardware media-volume keys to the page.
-  // Support them when the browser exposes the event; the in-page sound control
-  // and first video tap remain the reliable fallbacks when Android consumes it.
-  useEffect(() => {
-    const volumeUp = (event: KeyboardEvent) => {
-      if (event.key !== "AudioVolumeUp" && event.key !== "VolumeUp" && event.keyCode !== 175) return;
-      // Only the clip currently on screen reacts; otherwise every mounted
-      // clip toggles the shared mute state on the same key press.
-      if (!inView.current) return;
-      const video = vid.current;
-      if (!video || (!muted && !video.muted)) return;
-      video.muted = false;
-      if (muted) toggleMute();
-      video.play().catch(() => {});
-    };
-    window.addEventListener("keydown", volumeUp);
-    return () => window.removeEventListener("keydown", volumeUp);
-  }, [muted, toggleMute]);
-
   const tap = () => {
     const v = vid.current;
     if (!v) return;

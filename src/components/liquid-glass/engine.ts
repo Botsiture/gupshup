@@ -2659,7 +2659,7 @@ function createEngine(): GlassEngine | null {
       st.width = `${m.width}px`
       st.height = `${m.height}px`
     }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, window.matchMedia('(pointer: coarse)').matches ? 1.25 : 1.75)
     const devW = Math.max(2, Math.round(m.width * dpr))
     const devH = Math.max(2, Math.round(m.height * dpr))
     if (v.canvas.width !== devW || v.canvas.height !== devH) {
@@ -3219,8 +3219,14 @@ function createEngine(): GlassEngine | null {
     if (turning.size || waiting) wake()
   }
   const wake = () => {
-    if (!raf && !dead) raf = requestAnimationFrame(frame)
+    if (!raf && !dead && !document.hidden) raf = requestAnimationFrame(frame)
   }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      for (const v of views) v.dirty = true
+      wake()
+    }
+  })
   const invalidateAll = () => {
     for (const v of views) v.dirty = true
     wake()

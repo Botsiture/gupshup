@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client";
+import { closeBackLayer, pushBackLayer } from "@/lib/backStack";
 import type { PostDTO, UserLite, UserSettings } from "@/lib/types";
 import { useApp } from "./app";
 import { PostGrid } from "./Grid";
@@ -92,6 +93,9 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
   }, [stack]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [settings, setSettings] = useState<UserSettings>(() => normalize(me.settings));
+  const settingsRef = useRef(settings);
+  const pendingSettings = useRef(0);
+  const settingsQueue = useRef<Promise<boolean>>(Promise.resolve(true));
   const [accent] = useState(accentHex);
   const [cf, setCf] = useState<UserLite[] | null>(null);
   const [cfFollowers, setCfFollowers] = useState<UserLite[] | null>(null);
@@ -131,55 +135,100 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
   }, [loadSummary]);
 
   useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  useEffect(() => {
+    if (pendingSettings.current > 0) return;
+    const next = normalize(me.settings);
+    settingsRef.current = next;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSettings(normalize(me.settings));
+    setSettings(next);
   }, [me.settings]);
 
-  // Android/browser Back steps back through the hub's screens, then closes it.
+  // Each screen of the hub is one browser-history entry: Back steps through screens,
+  // then closes the hub, and never leaves the app from a sub-screen.
+  const layerKeys = useRef<string[]>([]);
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
-    const marker = "__pixoraHub";
-    const current = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
-    if (!current[marker]) window.history.pushState({ ...current, [marker]: true }, "", window.location.href);
-    let popped = false;
-    const onPop = () => {
-      popped = true;
-      const s = stackRef.current;
-      if (s.length > 1) setStack(s.slice(0, -1));
-      else onClose();
-    };
-    window.addEventListener("popstate", onPop);
+    onCloseRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    const key = pushBackLayer(() => onCloseRef.current());
+    layerKeys.current = [key];
     const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("popstate", onPop);
       document.body.style.overflow = oldOverflow;
-      if (!popped && window.history.state?.[marker]) window.history.back();
+      const keys = layerKeys.current;
+      layerKeys.current = [];
+      keys.forEach((k) => closeBackLayer(k));
     };
-  }, [onClose]);
+  }, []);
 
-  const pushScreen = (next: string) => setStack((s) => [...s, next]);
+  const pushScreen = (next: string) => {
+    let key = "";
+    key = pushBackLayer(() => {
+      layerKeys.current = layerKeys.current.filter((k) => k !== key);
+      setStack((s) => s.slice(0, -1));
+    });
+    layerKeys.current.push(key);
+    setStack((s) => [...s, next]);
+  };
   const goBack = () => {
-    if (stack.length > 1) setStack(stack.slice(0, -1));
-    else onClose();
+    const keys = layerKeys.current;
+    const key = keys[keys.length - 1];
+    if (stack.length > 1) {
+      keys.pop();
+      if (key) closeBackLayer(key);
+      setStack((s) => s.slice(0, -1));
+    } else {
+      keys.pop();
+      if (key) closeBackLayer(key);
+      onClose();
+    }
+  };
+  const closeHub = () => {
+    const keys = layerKeys.current;
+    layerKeys.current = [];
+    keys.forEach((k) => closeBackLayer(k));
+    onClose();
   };
 
-  const patchSettings = async (patch: Partial<UserSettings>) => {
-    const prev = settings;
-    const optimistic = { ...settings, ...patch };
+  // Settings saves are queued so a rapid tap (Close Friends -> Everyone) cannot let an
+  // older response overwrite the latest choice.
+  const patchSettings = (patch: Partial<UserSettings>): Promise<boolean> => {
+    const previous = settingsRef.current;
+    const optimistic = { ...previous, ...patch };
+    settingsRef.current = optimistic;
     setSettings(optimistic);
     patchMe({ settings: optimistic });
-    try {
-      const d = await api<{ settings: UserSettings }>("/me/settings", { method: "PATCH", body: patch });
-      const next = normalize(d.settings);
-      setSettings(next);
-      patchMe({ settings: next });
-      return true;
-    } catch (e) {
-      setSettings(prev);
-      patchMe({ settings: prev });
-      toast((e as Error).message);
-      return false;
-    }
+    pendingSettings.current += 1;
+    const run = async (): Promise<boolean> => {
+      try {
+        const d = await api<{ settings: UserSettings }>("/me/settings", { method: "PATCH", body: patch });
+        pendingSettings.current = Math.max(0, pendingSettings.current - 1);
+        if (pendingSettings.current === 0) {
+          const next = normalize(d.settings);
+          settingsRef.current = next;
+          setSettings(next);
+          patchMe({ settings: next });
+        }
+        return true;
+      } catch (e) {
+        pendingSettings.current = Math.max(0, pendingSettings.current - 1);
+        if (pendingSettings.current === 0) {
+          settingsRef.current = previous;
+          setSettings(previous);
+          patchMe({ settings: previous });
+        }
+        toast((e as Error).message);
+        return false;
+      }
+    };
+    const nextPromise = settingsQueue.current.then(run, run);
+    settingsQueue.current = nextPromise.catch(() => false);
+    return nextPromise;
   };
 
   const setPrivate = async (v: boolean) => {
@@ -471,11 +520,16 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
     [cfFollowers, cf],
   );
 
-  const switchRow = (icon: string, label: string, desc: string, checked: boolean, onChange: (v: boolean) => void, key: string) => (
+  const switchRow = (icon: string, label: string, desc: string, checked: boolean, onChange: ((v: boolean) => void) | keyof UserSettings, key: string) => (
     <div className="sh-toggle" key={key}>
       <span className="sh-ic"><Icon n={icon} /></span>
       <div className="sh-tx"><b>{label}</b><small>{desc}</small></div>
-      <Switch label="" checked={checked} onChange={onChange} color={accent} />
+      <Switch
+        label=""
+        checked={checked}
+        onChange={typeof onChange === "function" ? onChange : (v) => void patchSettings({ [onChange]: v })}
+        color={accent}
+      />
     </div>
   );
 
@@ -485,7 +539,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
         <div className="sh-head">
           <button className="sh-back" aria-label="Back" onClick={goBack}><Icon n="back" /></button>
           <h2>{title}</h2>
-          <button className="sh-back" aria-label="Close" onClick={onClose}><Icon n="close" /></button>
+          <button className="sh-back" aria-label="Close" onClick={closeHub}><Icon n="close" /></button>
         </div>
 
         <div className="sh-body">
@@ -532,7 +586,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
                 />
               </div>
               <div className="sh-card" style={{ marginTop: 14 }}>
-                <button className="sh-row" onClick={() => pushScreen("closeFriends")}>
+                <button type="button" className="sh-row" onClick={() => pushScreen("closeFriends")}>
                   <span className="sh-ic"><Icon n="star" /></span>
                   <div className="sh-tx"><b>Close Friends list</b><small>{summary?.closeFriends ?? 0} people</small></div>
                   <Icon n="chevron-right" className="sh-chev" />
@@ -584,25 +638,25 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
 
           {screen === "replies" && (
             <div className="sh-card">
-              {switchRow("chat", "Allow story replies", "When off, nobody can reply to your story from the viewer.", settings.allowStoryReplies !== false, (v) => void patchSettings({ allowStoryReplies: v }), "replies")}
+              {switchRow("chat", "Allow story replies", "When off, nobody can reply to your story from the viewer.", settings.allowStoryReplies !== false, "allowStoryReplies", "replies")}
             </div>
           )}
 
           {screen === "tags" && (
             <div className="sh-card">
-              {switchRow("at", "Allow tags and mentions", "When off, people can't @mention you in posts or comments.", settings.allowTags !== false, (v) => void patchSettings({ allowTags: v }), "tags")}
+              {switchRow("at", "Allow tags and mentions", "When off, people can't @mention you in posts or comments.", settings.allowTags !== false, "allowTags", "tags")}
             </div>
           )}
 
           {screen === "comments" && (
             <div className="sh-card">
-              {switchRow("comment", "Allow comments", "When off, nobody can comment on your posts or clips.", settings.allowComments !== false, (v) => void patchSettings({ allowComments: v }), "comments")}
+              {switchRow("comment", "Allow comments", "When off, nobody can comment on your posts or clips.", settings.allowComments !== false, "allowComments", "comments")}
             </div>
           )}
 
           {screen === "sharing" && (
             <div className="sh-card">
-              {switchRow("send", "Allow sharing and reuse", "When off, people can't share your posts in messages.", settings.allowSharing !== false, (v) => void patchSettings({ allowSharing: v }), "sharing")}
+              {switchRow("send", "Allow sharing and reuse", "When off, people can't share your posts in messages.", settings.allowSharing !== false, "allowSharing", "sharing")}
             </div>
           )}
 
@@ -610,10 +664,10 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
             <>
               <p className="sh-note">Pick which activity sends you a notification. They still show up in Activity.</p>
               <div className="sh-card">
-                {switchRow("heart", "Likes and comment likes", "Likes on your posts and comments.", settings.notifyLikes !== false, (v) => void patchSettings({ notifyLikes: v }), "nl")}
-                {switchRow("comment", "Comments, replies and mentions", "Comments and replies on your posts, and @mentions.", settings.notifyComments !== false, (v) => void patchSettings({ notifyComments: v }), "nc")}
-                {switchRow("users", "New followers", "Follows and follow requests.", settings.notifyFollows !== false, (v) => void patchSettings({ notifyFollows: v }), "nf")}
-                {switchRow("sparkles", "Story likes", "When someone likes your story.", settings.notifyStoryLikes !== false, (v) => void patchSettings({ notifyStoryLikes: v }), "ns")}
+                {switchRow("heart", "Likes and comment likes", "Likes on your posts and comments.", settings.notifyLikes !== false, "notifyLikes", "nl")}
+                {switchRow("comment", "Comments, replies and mentions", "Comments and replies on your posts, and @mentions.", settings.notifyComments !== false, "notifyComments", "nc")}
+                {switchRow("users", "New followers", "Follows and follow requests.", settings.notifyFollows !== false, "notifyFollows", "nf")}
+                {switchRow("sparkles", "Story likes", "When someone likes your story.", settings.notifyStoryLikes !== false, "notifyStoryLikes", "ns")}
               </div>
             </>
           )}

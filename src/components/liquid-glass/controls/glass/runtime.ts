@@ -464,8 +464,14 @@ async function createRuntime() {
   // at rest it stops completely, and whatever can change a control wakes it.
   let raf = 0
   const wake = () => {
-    if (!raf) raf = requestAnimationFrame(tick)
+    if (!raf && !document.hidden) raf = requestAnimationFrame(tick)
   }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      views.forEach((v) => (v.dirty = true))
+      wake()
+    }
+  })
 
   // A lost context takes the program and every texture with it. When it comes back they are
   // made again and every view is drawn again; until then the canvases keep their last picture.
@@ -509,7 +515,7 @@ async function createRuntime() {
   new MutationObserver(themeChanged).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
 
   function resizeLayers(v: View, spec: GlassViewSpec) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, window.matchMedia('(pointer: coarse)').matches ? 1.25 : 1.75)
     const devW = Math.max(2, Math.round(spec.width * dpr))
     const devH = Math.max(2, Math.round(spec.height * dpr))
     if (devW === v.devW && devH === v.devH && dpr === v.dpr) return

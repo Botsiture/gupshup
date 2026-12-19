@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { api, GRADIENTS, timeAgo } from "@/lib/client";
+import { useBackLayer } from "@/lib/backStack";
 import type { StoryGroup } from "@/lib/types";
 import { useApp } from "./app";
 import { UsersModal } from "./Sheets";
@@ -122,38 +123,11 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
       .catch(() => {});
   }, [s, g, gi, highlightId]);
 
-  const hasStorySubOverlay = overlay !== null || confirmDelete !== null;
-  const pendingHistoryBack = useRef(0);
-  const subOverlayRef = useRef(hasStorySubOverlay);
-  useEffect(() => {
-    subOverlayRef.current = hasStorySubOverlay;
-  }, [hasStorySubOverlay]);
+  // One history entry for the viewer itself; modals inside it (menu, confirm, seen-by)
+  // push their own entries, so Back closes just the top layer.
+  useBackLayer(true, () => onCloseRef.current());
 
-  // Treat the story viewer as one navigation-history entry.
-  // Android/browser Back closes this viewer first, then the previous page remains in history.
   useEffect(() => {
-    const marker = "__pixoraStoryViewer";
-    if (pendingHistoryBack.current) {
-      window.clearTimeout(pendingHistoryBack.current);
-      pendingHistoryBack.current = 0;
-    }
-    const current = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
-    if (!current[marker]) window.history.pushState({ ...current, [marker]: true }, "", window.location.href);
-    let popped = false;
-    const onPop = () => {
-      if (subOverlayRef.current) {
-        // The single Back press dismisses the open story menu/dialog.
-        setOverlay(null);
-        setConfirmDelete(null);
-        const state = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
-        if (!state.__pixoraStoryViewer) {
-          window.history.pushState({ ...state, __pixoraStoryViewer: true }, "", window.location.href);
-        }
-        return;
-      }
-      popped = true;
-      onCloseRef.current();
-    };
     const keydown = (event: KeyboardEvent) => {
       if (/INPUT|TEXTAREA/.test((event.target as HTMLElement).tagName)) return;
       if (event.key === "Escape") {
@@ -164,25 +138,14 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
         prevRef.current();
       }
     };
-    window.addEventListener("popstate", onPop);
     window.addEventListener("keydown", keydown);
     const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("popstate", onPop);
       window.removeEventListener("keydown", keydown);
       document.body.style.overflow = oldOverflow;
       window.dispatchEvent(new Event("gs:stories"));
-      if (!popped && window.history.state?.[marker]) {
-        // Defer the pop so React StrictMode's immediate effect re-run can reclaim it.
-        pendingHistoryBack.current = window.setTimeout(() => {
-          pendingHistoryBack.current = 0;
-          if (window.history.state?.[marker]) window.history.back();
-        }, 0);
-      }
     };
-    // The callback refs keep this history entry stable while stories advance.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const empty = !g || !s;
@@ -423,7 +386,7 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
               : [
                   { label: "Add to highlights", run: () => {
                     const url = `/${encodeURIComponent(g.user.username)}?hl=1`;
-                    window.history.replaceState({}, "", url);
+                    window.history.replaceState(window.history.state ?? {}, "", url);
                     window.location.reload();
                   } },
                   { label: "Delete story", red: true, run: del },

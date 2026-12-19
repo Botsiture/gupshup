@@ -8,7 +8,7 @@ import { Switch as GlassSwitch } from "@/components/liquid-glass/controls/Switch
 
 const ACCENTS: [string, string, string][] = [
   ["lime", "#c6f432", "Nimbu"],
-  ["pink", "#ff6bbb", "Gulabi"],
+  ["pink", "#ff62d2", "Gulabi"],
   ["cyan", "#4fd8ff", "Aasmani"],
   ["orange", "#ffa640", "Kesariya"],
   ["violet", "#a99bff", "Jamuni"],
@@ -17,8 +17,10 @@ const ACCENTS: [string, string, string][] = [
 function Switch({ on, set }: { on: boolean; set: (v: boolean) => void; label: string }) {
   const [color, setColor] = useState("#ff62d2");
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setColor(getComputedStyle(document.documentElement).getPropertyValue("--lime").trim() || "#ff62d2");
+    const read = () => setColor(getComputedStyle(document.documentElement).getPropertyValue("--lime").trim() || "#ff62d2");
+    read();
+    window.addEventListener("gs:accent", read);
+    return () => window.removeEventListener("gs:accent", read);
   }, []);
   return <GlassSwitch label="" checked={on} onChange={set} color={color} />;
 }
@@ -27,7 +29,7 @@ export default function SettingsPage() {
   const { me, patchMe, toast } = useApp();
   const [f, setF] = useState({ name: me.name, username: me.username, bio: me.bio, website: me.website });
   const [saving, setSaving] = useState(false);
-  const [accent, setAccent] = useState("lime");
+  const [accent, setAccent] = useState("pink");
   const [calm, setCalm] = useState(false);
   const [pw, setPw] = useState({ current: "", next: "" });
   const [blocked, setBlocked] = useState<{ id: number; username: string; name: string; avatarUrl: string | null; verified: boolean }[]>([]);
@@ -40,7 +42,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAccent(document.documentElement.dataset.accent || "lime");
+    setAccent(document.documentElement.dataset.accent || "pink");
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCalm(document.documentElement.classList.contains("calm"));
     api<{ items: typeof blocked }>("/blocked").then((d) => setBlocked(d.items)).catch(() => {});
@@ -110,6 +112,7 @@ export default function SettingsPage() {
     setAccent(k);
     document.documentElement.setAttribute("data-accent", k);
     localStorage.setItem("gs-accent", k);
+    window.dispatchEvent(new Event("gs:accent"));
   };
   const setCalmMode = (v: boolean) => {
     setCalm(v);

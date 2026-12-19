@@ -751,7 +751,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     const onPanel = !!morph && panelDrawn && (t >= 0.004 || isOpen())
     // Where the two canvases meet: the control's box, on whole device pixels. One draws inside
     // it and the other outside, with nothing drawn twice: a shadow drawn twice shows as a square.
-    const dpr = window.devicePixelRatio || 1
+    const dpr = Math.min(window.devicePixelRatio || 1, window.matchMedia('(pointer: coarse)').matches ? 1.25 : 1.5)
     const snap = (v: number) => Math.round(v * dpr) / dpr
     const seam = { left: snap(a.left), top: snap(a.top), right: snap(a.right), bottom: snap(a.bottom) }
     // A growing shape is drawn by both canvases, each on its side of the control's box, while the

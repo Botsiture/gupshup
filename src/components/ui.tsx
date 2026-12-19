@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api, FILTERS } from "@/lib/client";
 import type { Rel } from "@/lib/types";
+import { useBackLayer } from "@/lib/backStack";
 import { useApp } from "./app";
 
 /* ---------- icons ---------- */
@@ -172,6 +173,7 @@ export const VB = ({ show }: { show?: boolean }) => (show ? <i className="vb" ti
 
 /* ---------- modal ---------- */
 export function Modal({ children, onClose, width = 520, title, className }: { children: ReactNode; onClose: () => void; width?: number; title?: ReactNode; className?: string }) {
+  useBackLayer(true, onClose);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);

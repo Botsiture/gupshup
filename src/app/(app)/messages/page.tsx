@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api, compressImage, timeAgo, uploadFile } from "@/lib/client";
+import { useBackLayer } from "@/lib/backStack";
 import type { ChatDTO, MessageDTO, UserLite } from "@/lib/types";
 import { useApp } from "@/components/app";
 import { Avatar, Empty, Icon, Modal, Spinner, VB } from "@/components/ui";
@@ -504,41 +505,16 @@ function MessagesInner() {
   const [active, setActive] = useState<number | null>(null);
   const [newChat, setNewChat] = useState(false);
   const [q, setQ] = useState("");
-  const threadHistoryKey = useRef<string | null>(null);
+
+  // An open conversation is its own history entry, so Back returns to the chat list.
+  useBackLayer(active !== null, () => setActive(null));
 
   const openThread = useCallback((id: number) => {
     setActive(id);
-    if (window.matchMedia("(max-width: 900px)").matches) {
-      const existing = threadHistoryKey.current;
-      if (existing) {
-        window.history.replaceState({ ...(window.history.state ?? {}), __pixoraThread: existing }, "", window.location.href);
-      } else {
-        const key = "pixora-thread-" + id + "-" + Date.now();
-        threadHistoryKey.current = key;
-        window.history.pushState({ ...(window.history.state ?? {}), __pixoraThread: key }, "", window.location.href);
-      }
-    }
   }, []);
 
   const closeThread = useCallback(() => {
-    const key = threadHistoryKey.current;
-    if (key && window.history.state?.__pixoraThread === key) {
-      window.history.back();
-    } else {
-      threadHistoryKey.current = null;
-      setActive(null);
-    }
-  }, []);
-
-  useEffect(() => {
-    const onPop = () => {
-      if (threadHistoryKey.current) {
-        threadHistoryKey.current = null;
-        setActive(null);
-      }
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    setActive(null);
   }, []);
 
   const loadChats = useCallback(
