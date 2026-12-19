@@ -4,7 +4,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { api, compact, FILTERS, timeAgo } from "@/lib/client";
 import type { PostDTO } from "@/lib/types";
 import { useApp } from "./app";
-import { AutoVideo, Avatar, ConfirmDialog, Icon, Menu, Modal, Rich, VB } from "./ui";
+import { AutoVideo, Avatar, ConfirmDialog, dispatchFollow, Icon, Menu, Modal, Rich, VB } from "./ui";
 
 /* ---------- carousel (native scroll-snap = buttery on touch) ---------- */
 export function PostMedia({ post, onLike, fill }: { post: PostDTO; onLike: () => void; fill?: boolean }) {
@@ -145,11 +145,14 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
   const save = async () => {
     const on = !p.saved;
     setP((x) => ({ ...x, saved: on }));
+    app.patchSummary((s) => ({ saved: Math.max(0, (s?.saved ?? 0) + (on ? 1 : -1)) }));
     app.toast(on ? "Added to saved posts" : "Removed from saved posts");
     try {
       await api(`/posts/${p.id}/save`, { body: { on } });
+      window.dispatchEvent(new Event("gs:summary"));
     } catch (e) {
       setP((x) => ({ ...x, saved: !on }));
+      app.patchSummary((s) => ({ saved: Math.max(0, (s?.saved ?? 0) + (on ? -1 : 1)) }));
       app.toast((e as Error).message);
     }
   };
@@ -212,10 +215,24 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
         },
         {
           label: p.rel === "accepted" ? "Unfollow" : "Follow",
-          run: async () => {
-            const on = p.rel !== "accepted";
-            const d = await api<{ rel: PostDTO["rel"] }>(`/users/${p.username}/follow`, { body: { on } }).catch(() => null);
-            if (d) setP((x) => ({ ...x, rel: d.rel }));
+          run: () => {
+            const prev = p.rel;
+            const on = prev !== "accepted";
+            const optimistic: PostDTO["rel"] = on ? "accepted" : "none";
+            setP((x) => ({ ...x, rel: optimistic }));
+            dispatchFollow(p.username, optimistic, prev);
+            api<{ rel: PostDTO["rel"] }>(`/users/${p.username}/follow`, { body: { on } })
+              .then((d) => {
+                if (d.rel !== optimistic) {
+                  setP((x) => ({ ...x, rel: d.rel }));
+                  dispatchFollow(p.username, d.rel, optimistic);
+                }
+              })
+              .catch((e) => {
+                setP((x) => ({ ...x, rel: prev }));
+                dispatchFollow(p.username, prev, optimistic);
+                app.toast((e as Error).message);
+              });
           },
         },
         { label: "Copy link", run: copy },

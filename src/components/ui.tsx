@@ -421,35 +421,97 @@ export function Rich({ text }: { text: string }) {
   );
 }
 
-/* ---------- follow button ---------- */
+/* ---------- follow button & success pulse ---------- */
+export function dispatchFollow(username: string, rel: Rel, prev: Rel) {
+  window.dispatchEvent(new CustomEvent("gs:follow", { detail: { username: username.toLowerCase(), rel, prev } }));
+}
+
+/** A neutral white ring that expands from a primary action button (never a coloured page overlay). */
+export function successPulse(origin: Element | { x: number; y: number } | null | undefined) {
+  if (!origin || typeof document === "undefined") return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("calm")) return;
+  let x: number;
+  let y: number;
+  let target: Element | null = null;
+  if (origin instanceof Element) {
+    const rect = origin.getBoundingClientRect();
+    x = rect.left + rect.width / 2;
+    y = rect.top + rect.height / 2;
+    target = origin;
+  } else {
+    x = origin.x;
+    y = origin.y;
+  }
+  const ring = document.createElement("span");
+  ring.className = "sxp";
+  ring.setAttribute("aria-hidden", "true");
+  ring.style.left = x + "px";
+  ring.style.top = y + "px";
+  document.body.appendChild(ring);
+  window.setTimeout(() => ring.remove(), 650);
+  const button = (target?.closest?.("button") ?? target) as HTMLElement | null;
+  try {
+    if (button && typeof button.animate === "function") {
+      button.animate(
+        [{ transform: "scale(1)" }, { transform: "scale(.95)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }],
+        { duration: 360, easing: "cubic-bezier(.22,1.4,.36,1)" },
+      );
+    }
+  } catch {
+    /* older browser without WAAPI: the ring alone plays */
+  }
+}
+
 export function FollowBtn({ username, rel, onChange, big }: { username: string; rel: Rel; onChange?: (r: Rel) => void; big?: boolean }) {
   const [r, setR] = useState<Rel>(rel);
-  const [busy, setBusy] = useState(false);
+  const current = useRef<Rel>(rel);
   const { toast } = useApp();
   useEffect(() => {
     // Keep the button in sync when the parent refreshes the relationship.
+    current.current = rel;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setR(rel);
   }, [rel]);
-  const click = async () => {
-    if (busy) return;
-    const prev = r;
-    const on = r === "none";
-    setBusy(true);
-    setR(on ? "accepted" : "none");
-    try {
-      const d = await api<{ rel: Rel }>(`/users/${encodeURIComponent(username)}/follow`, { body: { on } });
-      setR(d.rel);
-      onChange?.(d.rel);
-      if (d.rel === "pending") toast("Follow request sent");
-    } catch (e) {
-      setR(prev);
-      toast((e as Error).message);
-    }
-    setBusy(false);
+  useEffect(() => {
+    const onFollow = (event: Event) => {
+      const detail = (event as CustomEvent<{ username: string; rel: Rel }>).detail;
+      if (!detail || detail.username !== username.toLowerCase()) return;
+      current.current = detail.rel;
+      setR(detail.rel);
+      onChange?.(detail.rel);
+    };
+    window.addEventListener("gs:follow", onFollow);
+    return () => window.removeEventListener("gs:follow", onFollow);
+  }, [username, onChange]);
+  const click = () => {
+    const prev = current.current;
+    const on = prev === "none";
+    // Instant optimistic state: no disabled button, no wait spinner.
+    const optimistic: Rel = on ? "accepted" : "none";
+    current.current = optimistic;
+    setR(optimistic);
+    onChange?.(optimistic);
+    dispatchFollow(username, optimistic, prev);
+    api<{ rel: Rel }>(`/users/${encodeURIComponent(username)}/follow`, { body: { on } })
+      .then((d) => {
+        if (d.rel !== optimistic) {
+          current.current = d.rel;
+          setR(d.rel);
+          onChange?.(d.rel);
+          dispatchFollow(username, d.rel, optimistic);
+        }
+        if (d.rel === "pending") toast("Follow request sent");
+      })
+      .catch((e) => {
+        current.current = prev;
+        setR(prev);
+        onChange?.(prev);
+        dispatchFollow(username, prev, optimistic);
+        toast((e as Error).message);
+      });
   };
   return (
-    <button className={"btn" + (r === "none" ? " lime" : "") + (big ? "" : " sm")} onClick={click} disabled={busy}>
+    <button className={"btn" + (r === "none" ? " lime" : "") + (big ? "" : " sm")} onClick={click}>
       {r === "none" ? "Follow" : r === "pending" ? "Requested" : "Following"}
     </button>
   );

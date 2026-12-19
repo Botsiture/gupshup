@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/client";
 import type { Counts, MeDTO, StoryGroup } from "@/lib/types";
-import { AppCtx, type App } from "./app";
+import { AppCtx, type App, type SettingsSummary } from "./app";
 import { Liquid } from "./Liquid";
 import Search from "./Search";
 import { Avatar, Icon } from "./ui";
@@ -26,6 +26,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const [me, setMe] = useState<MeDTO>(initialMe);
   const meUsername = initialMe.username;
   const [counts, setCounts] = useState<Counts>(initialCounts);
+  const [summary, setSummary] = useState<SettingsSummary | null>(null);
   const [chatSearch, setChatSearch] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [muted, setMuted] = useState(true);
@@ -59,6 +60,31 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       .catch(() => {});
   }, []);
 
+  const refreshSummary = useCallback(() => {
+    api<SettingsSummary>("/settings/summary").then(setSummary).catch(() => {});
+  }, []);
+
+  const patchSummary = useCallback((patch: Partial<SettingsSummary> | ((current: SettingsSummary | null) => Partial<SettingsSummary>)) => {
+    setSummary((current) => {
+      if (!current) return current;
+      const next = typeof patch === "function" ? patch(current) : patch;
+      return { ...current, ...next };
+    });
+  }, []);
+
+  useEffect(() => {
+    refreshSummary();
+    const onSummary = () => refreshSummary();
+    window.addEventListener("gs:summary", onSummary);
+    window.addEventListener("gs:stories", onSummary);
+    window.addEventListener("gs:refresh", onSummary);
+    return () => {
+      window.removeEventListener("gs:summary", onSummary);
+      window.removeEventListener("gs:stories", onSummary);
+      window.removeEventListener("gs:refresh", onSummary);
+    };
+  }, [refreshSummary]);
+
   useEffect(() => {
     const editable = (target: EventTarget | null) => {
       const el = target as HTMLElement | null;
@@ -87,14 +113,16 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   }, []);
 
   useEffect(() => {
-    const iv = setInterval(() => !document.hidden && refreshCounts(), 12000);
+    const iv = setInterval(() => !document.hidden && refreshCounts(), 5000);
     const vis = () => !document.hidden && refreshCounts();
     document.addEventListener("visibilitychange", vis);
     window.addEventListener("gs:counts", refreshCounts);
+    window.addEventListener("gs:refresh", refreshCounts);
     return () => {
       clearInterval(iv);
       document.removeEventListener("visibilitychange", vis);
       window.removeEventListener("gs:counts", refreshCounts);
+      window.removeEventListener("gs:refresh", refreshCounts);
     };
   }, [refreshCounts]);
 
@@ -187,7 +215,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
           : p.startsWith("/clips") ? 2
             : p.startsWith("/messages") ? 3
               : /^\/[^/]+\/?$/.test(p) && !["/explore", "/messages", "/activity", "/settings"].includes(p) ? 4 : -1;
-    const blocked = "input,textarea,select,[contenteditable='true'],[data-profile-tabs-swipe],[data-swipe-locked],.tray,.notes-track,.notes-tray,.thumbs,.creator-shell,.call-overlay,.live-studio,.hub-ov,.ov,.sv,.pm-menu,.menu,.search";
+    const blocked = "input,textarea,select,[contenteditable='true'],[data-profile-tabs-swipe],[data-swipe-locked],.tray,.notes-track,.notes-tray,.thumbs,.creator-shell,.call-overlay,.live-studio,.hub-ov,.ov,.sv,.pm-menu,.menu,.search,.inbox-chips";
     type Gesture = {
       startX: number;
       startY: number;
@@ -444,6 +472,9 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       me,
       patchMe: (p) => setMe((m) => ({ ...m, ...p })),
       counts,
+      summary,
+      patchSummary,
+      refreshSummary,
       chatSearch,
       setChatSearch,
       refreshCounts,
@@ -457,7 +488,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       toggleMute: () => setMuted((m) => !m),
       openSettings: (screen = "settings") => setHub({ screen }),
     }),
-    [me, counts, chatSearch, refreshCounts, toast, muted, openPost, openUsers],
+    [me, counts, summary, patchSummary, refreshSummary, chatSearch, refreshCounts, toast, muted, openPost, openUsers],
   );
 
   const derived =
@@ -616,7 +647,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       {sharing !== null && <ShareSheet postId={sharing} onClose={() => setSharing(null)} />}
       {hub && <SettingsHub screen={hub.screen} onClose={() => setHub(null)} />}
       <CallNotifier />
-      <GlassToaster side="bottom" align="center" offset={82} title="Pixora" labels={{ less: "Kam dikhao", clear: "Clear" }} />
+      <GlassToaster side="bottom" align="center" offset={82} title="Pixora" labels={{ less: "Kam dikhao", clear: "Clear" }} gather={false} />
     </AppCtx.Provider>
   );
 }

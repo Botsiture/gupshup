@@ -84,7 +84,7 @@ function readSpentToday(): number {
 }
 
 export default function SettingsHub({ screen: initial, onClose }: { screen: string; onClose: () => void }) {
-  const { me, patchMe, toast } = useApp();
+  const { me, patchMe, toast, patchSummary } = useApp();
   const [stack, setStack] = useState<string[]>([initial]);
   const [navDir, setNavDir] = useState<"in" | "back" | "none">("none");
   const screen = stack[stack.length - 1];
@@ -114,7 +114,6 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
   const [spent, setSpent] = useState(0);
   const [word, setWord] = useState("");
   const [perm, setPerm] = useState<NotificationPermission | "unsupported">("default");
-  const [busy, setBusy] = useState<string | null>(null);
   const [exportBusy, setExportBusy] = useState(false);
 
   const loadSummary = useCallback(() => {
@@ -249,8 +248,6 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
   };
 
   const setPrivate = async (v: boolean) => {
-    if (busy) return;
-    setBusy("privacy");
     patchMe({ isPrivate: v });
     try {
       const d = await api<{ me: typeof me }>("/me", { method: "PATCH", body: { isPrivate: v } });
@@ -259,14 +256,10 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
     } catch (e) {
       patchMe({ isPrivate: !v });
       toast((e as Error).message);
-    } finally {
-      setBusy(null);
     }
   };
 
   const setHideLikes = async (v: boolean) => {
-    if (busy) return;
-    setBusy("likes");
     patchMe({ hideLikes: v });
     try {
       const d = await api<{ me: typeof me }>("/me", { method: "PATCH", body: { hideLikes: v } });
@@ -275,8 +268,6 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
     } catch (e) {
       patchMe({ hideLikes: !v });
       toast((e as Error).message);
-    } finally {
-      setBusy(null);
     }
   };
 
@@ -353,82 +344,93 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
     };
   }, [screen, me.username]);
 
-  const toggleCloseFriend = async (u: UserLite, on: boolean) => {
-    if (busy) return;
-    setBusy(u.username);
-    try {
-      await api(`/users/${encodeURIComponent(u.username)}/close-friends`, { body: { on } });
+  const toggleCloseFriend = (u: UserLite, on: boolean) => {
+    // Optimistic: lists, toast and the menu count update on the tap.
+    if (on) {
+      setCf((l) => [u, ...(l ?? [])]);
+      setCfFollowers((l) => (l ?? []).filter((x) => x.id !== u.id));
+    } else {
+      setCf((l) => (l ?? []).filter((x) => x.id !== u.id));
+      setCfFollowers((l) => [u, ...(l ?? []).filter((x) => x.id !== u.id)]);
+    }
+    setSummary((s) => (s ? { ...s, closeFriends: Math.max(0, s.closeFriends + (on ? 1 : -1)) } : s));
+    patchSummary((s) => ({ closeFriends: Math.max(0, (s?.closeFriends ?? 0) + (on ? 1 : -1)) }));
+    toast(on ? `@${u.username} added to Close Friends` : `@${u.username} removed from Close Friends`);
+    api(`/users/${encodeURIComponent(u.username)}/close-friends`, { body: { on } }).catch((e) => {
       if (on) {
-        setCf((l) => [u, ...(l ?? [])]);
-        setCfFollowers((l) => (l ?? []).filter((x) => x.id !== u.id));
-      } else {
         setCf((l) => (l ?? []).filter((x) => x.id !== u.id));
         setCfFollowers((l) => [u, ...(l ?? []).filter((x) => x.id !== u.id)]);
-      }
-      setSummary((s) => (s ? { ...s, closeFriends: Math.max(0, s.closeFriends + (on ? 1 : -1)) } : s));
-      toast(on ? `@${u.username} added to Close Friends` : `@${u.username} removed from Close Friends`);
-    } catch (e) {
-      toast((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const unblock = async (u: UserLite) => {
-    if (busy) return;
-    setBusy(u.username);
-    try {
-      await api(`/users/${encodeURIComponent(u.username)}/block`, { body: { on: false } });
-      setBlockedList((l) => (l ?? []).filter((x) => x.id !== u.id));
-      setSummary((s) => (s ? { ...s, blocked: Math.max(0, s.blocked - 1) } : s));
-      toast("Account unblocked");
-    } catch (e) {
-      toast((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const toggleFavorite = async (u: UserLite, on: boolean) => {
-    if (busy) return;
-    setBusy(u.username);
-    try {
-      await api(`/users/${encodeURIComponent(u.username)}/favorite`, { body: { on } });
-      if (on) {
-        setFavs((l) => [u, ...(l ?? [])]);
-        setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isFavorite: true } : x)));
       } else {
+        setCf((l) => [u, ...(l ?? [])]);
+        setCfFollowers((l) => (l ?? []).filter((x) => x.id !== u.id));
+      }
+      setSummary((s) => (s ? { ...s, closeFriends: Math.max(0, s.closeFriends + (on ? -1 : 1)) } : s));
+      patchSummary((s) => ({ closeFriends: Math.max(0, (s?.closeFriends ?? 0) + (on ? -1 : 1)) }));
+      toast((e as Error).message);
+    });
+  };
+
+  const unblock = (u: UserLite) => {
+    setBlockedList((l) => (l ?? []).filter((x) => x.id !== u.id));
+    setSummary((s) => (s ? { ...s, blocked: Math.max(0, s.blocked - 1) } : s));
+    patchSummary((s) => ({ blocked: Math.max(0, (s?.blocked ?? 0) - 1) }));
+    toast("Account unblocked");
+    api(`/users/${encodeURIComponent(u.username)}/block`, { body: { on: false } }).catch((e) => {
+      setBlockedList((l) => [u, ...(l ?? [])]);
+      setSummary((s) => (s ? { ...s, blocked: s.blocked + 1 } : s));
+      patchSummary((s) => ({ blocked: (s?.blocked ?? 0) + 1 }));
+      toast((e as Error).message);
+    });
+  };
+
+  const toggleFavorite = (u: UserLite, on: boolean) => {
+    if (on) {
+      setFavs((l) => [u, ...(l ?? [])]);
+      setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isFavorite: true } : x)));
+    } else {
+      setFavs((l) => (l ?? []).filter((x) => x.id !== u.id));
+      setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isFavorite: false } : x)));
+    }
+    setSummary((s) => (s ? { ...s, favorites: Math.max(0, s.favorites + (on ? 1 : -1)) } : s));
+    patchSummary((s) => ({ favorites: Math.max(0, (s?.favorites ?? 0) + (on ? 1 : -1)) }));
+    toast(on ? `@${u.username} added to Favorites` : `@${u.username} removed from Favorites`);
+    api(`/users/${encodeURIComponent(u.username)}/favorite`, { body: { on } }).catch((e) => {
+      if (on) {
         setFavs((l) => (l ?? []).filter((x) => x.id !== u.id));
         setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isFavorite: false } : x)));
+      } else {
+        setFavs((l) => [u, ...(l ?? [])]);
+        setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isFavorite: true } : x)));
       }
-      setSummary((s) => (s ? { ...s, favorites: Math.max(0, s.favorites + (on ? 1 : -1)) } : s));
-      toast(on ? `@${u.username} added to Favorites` : `@${u.username} removed from Favorites`);
-    } catch (e) {
+      setSummary((s) => (s ? { ...s, favorites: Math.max(0, s.favorites + (on ? -1 : 1)) } : s));
+      patchSummary((s) => ({ favorites: Math.max(0, (s?.favorites ?? 0) + (on ? -1 : 1)) }));
       toast((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
+    });
   };
 
-  const toggleMute = async (u: UserLite, on: boolean) => {
-    if (busy) return;
-    setBusy(u.username);
-    try {
-      await api(`/users/${encodeURIComponent(u.username)}/mute`, { body: { on } });
+  const toggleMute = (u: UserLite, on: boolean) => {
+    if (on) {
+      setMutedList((l) => [u, ...(l ?? [])]);
+      setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isMuted: true } : x)));
+    } else {
+      setMutedList((l) => (l ?? []).filter((x) => x.id !== u.id));
+      setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isMuted: false } : x)));
+    }
+    setSummary((s) => (s ? { ...s, muted: Math.max(0, s.muted + (on ? 1 : -1)) } : s));
+    patchSummary((s) => ({ muted: Math.max(0, (s?.muted ?? 0) + (on ? 1 : -1)) }));
+    toast(on ? `@${u.username} muted` : `@${u.username} unmuted`);
+    api(`/users/${encodeURIComponent(u.username)}/mute`, { body: { on } }).catch((e) => {
       if (on) {
-        setMutedList((l) => [u, ...(l ?? [])]);
-        setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isMuted: true } : x)));
-      } else {
         setMutedList((l) => (l ?? []).filter((x) => x.id !== u.id));
         setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isMuted: false } : x)));
+      } else {
+        setMutedList((l) => [u, ...(l ?? [])]);
+        setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isMuted: true } : x)));
       }
-      setSummary((s) => (s ? { ...s, muted: Math.max(0, s.muted + (on ? 1 : -1)) } : s));
-      toast(on ? `@${u.username} muted` : `@${u.username} unmuted`);
-    } catch (e) {
+      setSummary((s) => (s ? { ...s, muted: Math.max(0, s.muted + (on ? -1 : 1)) } : s));
+      patchSummary((s) => ({ muted: Math.max(0, (s?.muted ?? 0) + (on ? -1 : 1)) }));
       toast((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
+    });
   };
 
   const addWord = async () => {
@@ -621,7 +623,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
                   <div key={u.id} className="sh-user">
                     <Avatar u={u} size={40} />
                     <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
-                    <button className="btn sm" disabled={busy === u.username} onClick={() => void toggleCloseFriend(u, false)}>Remove</button>
+                    <button className="btn sm" onClick={() => toggleCloseFriend(u, false)}>Remove</button>
                   </div>
                 ))}
               </div>
@@ -631,7 +633,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
                   <div key={u.id} className="sh-user">
                     <Avatar u={u} size={40} />
                     <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
-                    <button className="btn sm lime" disabled={busy === u.username} onClick={() => void toggleCloseFriend(u, true)}>Add</button>
+                    <button className="btn sm lime" onClick={() => toggleCloseFriend(u, true)}>Add</button>
                   </div>
                 ))}
               </div>
@@ -646,7 +648,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
                   <div key={u.id} className="sh-user">
                     <Avatar u={u} size={40} />
                     <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
-                    <button className="btn sm" disabled={busy === u.username} onClick={() => void unblock(u)}>Unblock</button>
+                    <button className="btn sm" onClick={() => unblock(u)}>Unblock</button>
                   </div>
                 ))}
               </div>
@@ -722,7 +724,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
                   <div key={u.id} className="sh-user">
                     <Avatar u={u} size={40} />
                     <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
-                    <button className="btn sm" disabled={busy === u.username} onClick={() => void toggleFavorite(u, false)}>Remove</button>
+                    <button className="btn sm" onClick={() => toggleFavorite(u, false)}>Remove</button>
                   </div>
                 ))}
               </div>
@@ -734,7 +736,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
                     <div key={u.id} className="sh-user">
                       <Avatar u={u} size={40} />
                       <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
-                      <button className={"btn sm" + (on ? " lime" : "")} disabled={busy === u.username} onClick={() => void toggleFavorite(u, !on)}>
+                      <button className={"btn sm" + (on ? " lime" : "")} onClick={() => toggleFavorite(u, !on)}>
                         {on ? "★ Favorited" : "☆ Favorite"}
                       </button>
                     </div>
@@ -755,7 +757,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
                   <div key={u.id} className="sh-user">
                     <Avatar u={u} size={40} />
                     <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
-                    <button className="btn sm" disabled={busy === u.username} onClick={() => void toggleMute(u, false)}>Unmute</button>
+                    <button className="btn sm" onClick={() => toggleMute(u, false)}>Unmute</button>
                   </div>
                 ))}
               </div>
@@ -767,7 +769,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
                     <div key={u.id} className="sh-user">
                       <Avatar u={u} size={40} />
                       <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
-                      <button className={"btn sm" + (on ? " red" : "")} disabled={busy === u.username} onClick={() => void toggleMute(u, !on)}>
+                      <button className={"btn sm" + (on ? " red" : "")} onClick={() => toggleMute(u, !on)}>
                         {on ? "Muted" : "Mute"}
                       </button>
                     </div>

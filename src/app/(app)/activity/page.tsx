@@ -20,12 +20,14 @@ const TEXT: Record<string, string> = {
 
 function Row({ n, i, onDone }: { n: NotifDTO; i: number; onDone: (id: number) => void }) {
   const app = useApp();
-  const [busy, setBusy] = useState(false);
-  const respond = async (accept: boolean) => {
-    setBusy(true);
-    await api(`/requests/${n.actorId}`, { body: { accept } }).catch(() => {});
-    app.toast(accept ? `@${n.username} is now following you` : "Request removed");
+  const respond = (accept: boolean) => {
+    // Optimistic: the request row disappears as soon as it is tapped.
     onDone(n.id);
+    app.toast(accept ? `@${n.username} is now following you` : "Request removed");
+    if (accept) window.dispatchEvent(new CustomEvent("gs:follow", { detail: { username: n.username.toLowerCase(), rel: "accepted", prev: "none" } }));
+    api(`/requests/${n.actorId}`, { body: { accept } })
+      .then(() => window.dispatchEvent(new Event("gs:counts")))
+      .catch((e) => app.toast((e as Error).message));
   };
   return (
     <div className={"nt rise" + (n.read ? "" : " un")} style={{ ["--i" as string]: Math.min(i, 8) }}>
@@ -45,8 +47,8 @@ function Row({ n, i, onDone }: { n: NotifDTO; i: number; onDone: (id: number) =>
       </p>
       {n.type === "follow_request" && n.pending ? (
         <div className="row">
-          <button className="btn lime sm" disabled={busy} onClick={() => respond(true)}>Confirm</button>
-          <button className="btn sm" disabled={busy} onClick={() => respond(false)}>Delete</button>
+          <button className="btn lime sm" onClick={() => respond(true)}>Confirm</button>
+          <button className="btn sm" onClick={() => respond(false)}>Delete</button>
         </div>
       ) : n.type === "follow" || n.type === "follow_accept" ? (
         <FollowBtn username={n.username} rel={n.rel} />
@@ -70,23 +72,36 @@ export default function ActivityPage() {
   useEffect(() => {
     let alive = true;
     let readTimer = 0;
-    api<{ items: NotifDTO[] }>("/notifications")
-      .then((d) => {
-        if (!alive) return;
-        setItems(d.items);
-        if (d.items.some((x) => !x.read))
-          readTimer = window.setTimeout(() => {
-            api("/notifications/read", { body: {} })
-              .then(() => window.dispatchEvent(new Event("gs:counts")))
-              .catch(() => {});
-          }, 1800);
-      })
-      .catch(() => {
-        if (alive) setItems([]);
-      });
+    const load = () => {
+      api<{ items: NotifDTO[] }>("/notifications")
+        .then((d) => {
+          if (!alive) return;
+          setItems((prev) => {
+            if (prev && prev.length === d.items.length && prev.every((x, i) => x.id === d.items[i].id && x.read === d.items[i].read)) return prev;
+            return d.items;
+          });
+          if (d.items.some((x) => !x.read))
+            readTimer = window.setTimeout(() => {
+              api("/notifications/read", { body: {} })
+                .then(() => window.dispatchEvent(new Event("gs:counts")))
+                .catch(() => {});
+            }, 1200);
+        })
+        .catch(() => {
+          if (alive) setItems((prev) => prev ?? []);
+        });
+    };
+    load();
+    const iv = window.setInterval(() => !document.hidden && load(), 5000);
+    const onLive = () => load();
+    document.addEventListener("visibilitychange", onLive);
+    window.addEventListener("gs:counts", onLive);
     return () => {
       alive = false;
       window.clearTimeout(readTimer);
+      window.clearInterval(iv);
+      document.removeEventListener("visibilitychange", onLive);
+      window.removeEventListener("gs:counts", onLive);
     };
   }, [tick]);
   const rm = (id: number) => setItems((l) => (l ?? []).filter((x) => x.id !== id));

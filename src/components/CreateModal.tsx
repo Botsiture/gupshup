@@ -201,6 +201,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
             await api("/stories", { body: { type: media.type, url: media.url, text: caption } });
           }
         }
+        app.patchSummary((current) => ({ archived: (current?.archived ?? 0) + (textMode ? 1 : files.length) }));
         emit("gs:stories");
         app.toast("Your story is live.");
         onClose();
@@ -247,6 +248,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
       });
       if (shareToStory && media[0]) {
         await api("/stories", { body: { type: media[0].type, url: media[0].url, text: caption.slice(0, 280) } });
+        app.patchSummary((current) => ({ archived: (current?.archived ?? 0) + 1 }));
         emit("gs:stories");
       }
       emit("gs:posted");

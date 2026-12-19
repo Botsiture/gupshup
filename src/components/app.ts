@@ -2,10 +2,27 @@
 import { createContext, useContext } from "react";
 import type { Counts, MeDTO, StoryGroup } from "@/lib/types";
 
+export type SettingsSummary = {
+  closeFriends: number;
+  blocked: number;
+  muted: number;
+  favorites: number;
+  saved: number;
+  archived: number;
+  requests: number;
+  notifications?: number;
+  highlights?: number;
+};
+
+type SummaryPatch = Partial<SettingsSummary> | ((current: SettingsSummary | null) => Partial<SettingsSummary>);
+
 export type App = {
   me: MeDTO;
   patchMe: (m: Partial<MeDTO>) => void;
   counts: Counts;
+  summary: SettingsSummary | null;
+  patchSummary: (patch: SummaryPatch) => void;
+  refreshSummary: () => void;
   chatSearch: string;
   setChatSearch: (value: string) => void;
   refreshCounts: () => void;

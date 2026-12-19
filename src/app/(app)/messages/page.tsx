@@ -8,7 +8,6 @@ import type { ChatDTO, MessageDTO, UserLite } from "@/lib/types";
 import { useApp } from "@/components/app";
 import { Avatar, Empty, Icon, Menu, Modal, Spinner, VB } from "@/components/ui";
 import CallPanel from "@/components/CallPanel";
-import ProfileMenu from "@/components/ProfileMenu";
 
 const isBig = (t: string) => t.length <= 8 && t.length > 0 && !/[A-Za-z0-9\u0900-\u097F]/.test(t);
 
@@ -34,9 +33,11 @@ type NoteDTO = {
   isMe: boolean;
 };
 
+let notesCache: NoteDTO[] | null = null;
+
 function NotesTray() {
   const { me, toast } = useApp();
-  const [notes, setNotes] = useState<NoteDTO[] | null>(null);
+  const [notes, setNotes] = useState<NoteDTO[] | null>(() => notesCache);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [viewing, setViewing] = useState<NoteDTO | null>(null);
@@ -46,6 +47,7 @@ function NotesTray() {
   const load = useCallback(async () => {
     try {
       const data = await api<{ items: NoteDTO[] }>("/notes");
+      notesCache = data.items;
       setNotes(data.items);
     } catch {
       setNotes((current) => current ?? []);
@@ -57,40 +59,68 @@ function NotesTray() {
     void load();
     const timer = window.setInterval(() => {
       if (!document.hidden) void load();
-    }, 60_000);
+    }, 20_000);
     const onRefresh = () => void load();
     window.addEventListener("gs:refresh", onRefresh);
+    window.addEventListener("gs:notes", onRefresh);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("gs:refresh", onRefresh);
+      window.removeEventListener("gs:notes", onRefresh);
     };
   }, [load]);
 
-  const save = async () => {
+  const save = () => {
     const text = draft.trim();
     if (!text) {
       toast("Write a note first.");
       return;
     }
-    try {
-      await api("/notes", { body: { text } });
-      await load();
-      setEditing(false);
-      toast("Note shared for 24 hours.");
-    } catch (error) {
-      toast((error as Error).message);
-    }
+    const prev = notes;
+    const now = new Date();
+    const optimistic: NoteDTO = {
+      id: -Date.now(),
+      userId: me.id,
+      username: me.username,
+      name: me.name,
+      avatarUrl: me.avatarUrl,
+      verified: me.verified,
+      text,
+      createdAt: now.toISOString(),
+      expiresAt: new Date(now.getTime() + 24 * 3600 * 1000).toISOString(),
+      isMe: true,
+    };
+    const next = [optimistic, ...(notes ?? []).filter((note) => !note.isMe)];
+    notesCache = next;
+    setNotes(next);
+    setEditing(false);
+    toast("Note shared for 24 hours.");
+    api<{ note?: { id: number } }>("/notes", { body: { text } })
+      .then(() => {
+        window.dispatchEvent(new Event("gs:notes"));
+        void load();
+      })
+      .catch((error) => {
+        notesCache = prev;
+        setNotes(prev);
+        toast((error as Error).message);
+      });
   };
 
-  const remove = async () => {
-    try {
-      await api("/notes", { method: "DELETE" });
-      await load();
-      setEditing(false);
-      toast("Note deleted.");
-    } catch (error) {
-      toast((error as Error).message);
-    }
+  const remove = () => {
+    const prev = notes;
+    const next = (notes ?? []).filter((note) => !note.isMe);
+    notesCache = next;
+    setNotes(next);
+    setEditing(false);
+    toast("Note deleted.");
+    api("/notes", { method: "DELETE" })
+      .then(() => window.dispatchEvent(new Event("gs:notes")))
+      .catch((error) => {
+        notesCache = prev;
+        setNotes(prev);
+        toast((error as Error).message);
+      });
   };
 
   return (
@@ -284,7 +314,6 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
   const [other, setOther] = useState<(UserLite & { hasStory?: boolean }) | null>(() => cachedThread?.other ?? null);
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
   const [loadError, setLoadError] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -412,7 +441,6 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
   }, [msgs?.length, msgs ? msgs[msgs.length - 1]?.id : null, msgs ? msgs[msgs.length - 1]?.createdAt : null, typing]);
 
   const post = async (b: Record<string, unknown>, optimisticId?: number): Promise<boolean> => {
-    setSending(true);
     stick.current = true;
     try {
       const result = await api<{ message: Partial<MessageDTO> & { id: number; senderId: number; kind: string; createdAt: string | Date } }>(`/chats/${chatId}/messages`, { body: b });
@@ -438,13 +466,13 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
         return merged;
       });
       onChanged();
+      window.dispatchEvent(new Event("gs:chats"));
+      window.dispatchEvent(new Event("gs:counts"));
       void load();
       return true;
     } catch (e) {
       toast((e as Error).message);
       return false;
-    } finally {
-      setSending(false);
     }
   };
   const sendText = async (e?: React.FormEvent) => {
@@ -459,6 +487,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
       next.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id - b.id);
       return next;
     });
+    window.dispatchEvent(new Event("gs:chats"));
     const sent = await post({ kind: "text", body: t }, optimisticId);
     if (!sent) {
       setMsgs((l) => (l ?? []).filter((m) => m.id !== optimisticId));
@@ -467,12 +496,10 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
   };
   const sendFile = async (f: File) => {
     try {
-      setSending(true);
       const up = await uploadFile(f.type.startsWith("image/") ? await compressImage(f, 1280) : f);
       await post({ kind: up.type, mediaUrl: up.url });
     } catch (e) {
       toast((e as Error).message);
-      setSending(false);
     }
   };
   const react = async (m: MessageDTO, emoji: string | null) => {
@@ -544,7 +571,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
         <button type="button" className="ib" aria-label="Send photo" onClick={() => file.current?.click()}><Icon n="image" /></button>
         <input ref={file} type="file" hidden accept="image/*,video/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f); e.target.value = ""; }} />
         <input className="inp" placeholder="Write a message…" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} aria-label="Message" />
-        <button className="ib lime" aria-label="Send" disabled={!text.trim() || sending}>
+        <button className="ib lime" aria-label="Send" disabled={!text.trim()}>
           <Icon n="send" />
         </button>
       </form>
@@ -641,10 +668,10 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
 }
 
 function MessagesInner() {
-  const { me, chatSearch, setChatSearch } = useApp();
+  const { me, counts, chatSearch, setChatSearch } = useApp();
   const router = useRouter();
   const sp = useSearchParams();
-  const [chats, setChats] = useState<ChatDTO[] | null>(null);
+  const [chats, setChats] = useState<ChatDTO[] | null>(() => chatListCache);
   const [active, setActive] = useState<number | null>(null);
   const [newChat, setNewChat] = useState(false);
   const [inboxTab, setInboxTab] = useState<"primary" | "requests" | "general">("primary");
@@ -667,7 +694,8 @@ function MessagesInner() {
   const loadChats = useCallback(
     () =>
       api<{ items: ChatDTO[] }>("/chats")
-        .then((d) =>
+        .then((d) => {
+          chatListCache = d.items;
           setChats((prev) => {
             // Keep the list stable between polls when nothing changed so the
             // whole chat pane does not re-render every few seconds.
@@ -689,8 +717,8 @@ function MessagesInner() {
               if (same) return prev;
             }
             return d.items;
-          }),
-        )
+          });
+        })
         .catch(() => setChats((prev) => prev ?? [])),
     [],
   );
@@ -698,12 +726,31 @@ function MessagesInner() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadChats();
-    const iv = setInterval(() => !document.hidden && loadChats(), 6000);
+    const iv = setInterval(() => !document.hidden && loadChats(), 4000);
     const onRefresh = () => void loadChats();
+    const onFollow = (event: Event) => {
+      const detail = (event as CustomEvent<{ username: string; rel: ChatDTO["rel"] }>).detail;
+      if (!detail) return;
+      setChats((list) => {
+        if (!list) return list;
+        let changed = false;
+        const next = list.map((c) => {
+          if (c.username.toLowerCase() !== detail.username || c.rel === detail.rel) return c;
+          changed = true;
+          return { ...c, rel: detail.rel };
+        });
+        if (changed) chatListCache = next;
+        return changed ? next : list;
+      });
+    };
     window.addEventListener("gs:refresh", onRefresh);
+    window.addEventListener("gs:chats", onRefresh);
+    window.addEventListener("gs:follow", onFollow);
     return () => {
       clearInterval(iv);
       window.removeEventListener("gs:refresh", onRefresh);
+      window.removeEventListener("gs:chats", onRefresh);
+      window.removeEventListener("gs:follow", onFollow);
     };
   }, [loadChats]);
 
@@ -760,14 +807,16 @@ function MessagesInner() {
     <div className={"chat" + (active ? " open" : "")}>
       <aside className="cl lite rise">
         <div className="mhead">
-          <ProfileMenu />
+          <button type="button" className="ib lime" onClick={() => setNewChat(true)} aria-label="New message"><Icon n="edit" /></button>
           <button type="button" className="mhead-user" onClick={() => router.push(`/${me.username}`)} aria-label="Your profile">
             <span>{me.username}</span>
             <Icon n="chevron-down" size={16} />
           </button>
           <div className="mhead-actions">
-            <button className="ib" onClick={() => router.push("/activity")} aria-label="Your activity"><Icon n="chart" /></button>
-            <button className="ib lime" onClick={() => setNewChat(true)} aria-label="New message"><Icon n="edit" /></button>
+            <button type="button" className="ib mhead-bell" onClick={() => router.push("/activity")} aria-label="Notifications">
+              <Icon n="bell" />
+              {counts.notifications > 0 && <i className="badge">{counts.notifications > 9 ? "9+" : counts.notifications}</i>}
+            </button>
           </div>
         </div>
         <div className="search chat-search chat-list-search" role="search">
@@ -874,7 +923,7 @@ function MessagesInner() {
 
 export default function MessagesPage() {
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense fallback={null}>
       <MessagesInner />
     </Suspense>
   );

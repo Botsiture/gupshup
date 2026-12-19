@@ -6,7 +6,7 @@ import { useEvent, useInfinite } from "@/lib/hooks";
 import type { PostDTO } from "@/lib/types";
 import { useApp } from "@/components/app";
 import { usePostActions } from "@/components/PostCard";
-import { Avatar, Empty, Icon, Rich, Spinner, VB } from "@/components/ui";
+import { Avatar, dispatchFollow, Empty, Icon, Rich, Spinner, VB } from "@/components/ui";
 
 const Clip = memo(function Clip({
   post,
@@ -33,6 +33,22 @@ const Clip = memo(function Clip({
   const last = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [rel, setRel] = useState(post.rel);
+  const relRef = useRef(post.rel);
+  useEffect(() => {
+    relRef.current = post.rel;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRel(post.rel);
+  }, [post.rel]);
+  useEffect(() => {
+    const onFollow = (event: Event) => {
+      const detail = (event as CustomEvent<{ username: string; rel: PostDTO["rel"] }>).detail;
+      if (!detail || detail.username !== post.username.toLowerCase()) return;
+      relRef.current = detail.rel;
+      setRel(detail.rel);
+    };
+    window.addEventListener("gs:follow", onFollow);
+    return () => window.removeEventListener("gs:follow", onFollow);
+  }, [post.username]);
 
   // Buffer the active reel and its neighbours ahead of time so a swipe never lands on a
   // blank first frame. Far-away clips release their buffers.
@@ -193,9 +209,26 @@ const Clip = memo(function Clip({
             {!mine && rel === "none" && (
               <button
                 className="fbtn"
-                onClick={async () => {
-                  const d = await api<{ rel: PostDTO["rel"] }>(`/users/${p.username}/follow`, { body: { on: true } }).catch(() => null);
-                  if (d) setRel(d.rel);
+                onClick={() => {
+                  const prev = relRef.current;
+                  const optimistic: PostDTO["rel"] = "accepted";
+                  relRef.current = optimistic;
+                  setRel(optimistic);
+                  dispatchFollow(p.username, optimistic, prev);
+                  api<{ rel: PostDTO["rel"] }>(`/users/${p.username}/follow`, { body: { on: true } })
+                    .then((d) => {
+                      if (d.rel !== optimistic) {
+                        relRef.current = d.rel;
+                        setRel(d.rel);
+                        dispatchFollow(p.username, d.rel, optimistic);
+                      }
+                    })
+                    .catch((e) => {
+                      relRef.current = prev;
+                      setRel(prev);
+                      dispatchFollow(p.username, prev, optimistic);
+                      app.toast((e as Error).message);
+                    });
                 }}
               >
                 Follow

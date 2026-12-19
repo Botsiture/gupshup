@@ -9,7 +9,7 @@ import { useApp } from "@/components/app";
 import { PostGrid } from "@/components/Grid";
 import { Liquid } from "@/components/Liquid";
 import ProfileMenu from "@/components/ProfileMenu";
-import { Avatar, ConfirmDialog, Empty, Icon, Menu, Modal, Rich, Spinner, VB } from "@/components/ui";
+import { Avatar, ConfirmDialog, dispatchFollow, Empty, Icon, Menu, Modal, Rich, Spinner, successPulse, VB } from "@/components/ui";
 
 type Profile = {
   id: number;
@@ -105,10 +105,6 @@ export default function ProfilePage() {
   const [confirmAction, setConfirmAction] = useState<"block" | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [followingMenu, setFollowingMenu] = useState(false);
-  const [followBusy, setFollowBusy] = useState(false);
-  const [closeFriendBusy, setCloseFriendBusy] = useState(false);
-  const [muteBusy, setMuteBusy] = useState(false);
-  const [favoriteBusy, setFavoriteBusy] = useState(false);
   const openedStoryParam = useRef<string | null>(null);
 
   const load = useCallback(() => {
@@ -199,73 +195,134 @@ export default function ProfilePage() {
     }
   };
 
-  const updateFollow = async (on: boolean) => {
-    if (!u || followBusy) return;
-    setFollowBusy(true);
-    try {
-      const d = await api<{ rel: Rel }>(`/users/${encodeURIComponent(u.username)}/follow`, { body: { on } });
-      setData((current) => current ? {
-        ...current,
-        canView: !current.user.isPrivate || current.isMe || d.rel === "accepted",
-        user: { ...current.user, rel: d.rel, isCloseFriend: d.rel === "accepted" ? current.user.isCloseFriend : false },
-      } : current);
-      if (d.rel === "pending") app.toast("Follow request sent");
-      if (!on) {
-        setFollowingMenu(false);
-        setTab("posts");
-      }
-    } catch (e) {
-      app.toast((e as Error).message);
-    } finally {
-      setFollowBusy(false);
+  const updateFollow = (on: boolean, button?: HTMLElement | null) => {
+    if (!u) return;
+    const target = u;
+    const prevRel = target.rel;
+    const prevUser = { ...target };
+    const nextRel: Rel = on ? (target.isPrivate ? "pending" : "accepted") : "none";
+    if (on && prevRel === "none") successPulse(button);
+    const delta = (nextRel === "accepted" ? 1 : 0) - (prevRel === "accepted" ? 1 : 0);
+    // Optimistic: the button and follower count change on the tap, before the server answers.
+    setData((current) =>
+      current
+        ? {
+            ...current,
+            canView: !current.user.isPrivate || current.isMe || nextRel === "accepted",
+            user: {
+              ...current.user,
+              rel: nextRel,
+              followers: Math.max(0, current.user.followers + delta),
+              isCloseFriend: nextRel === "accepted" ? current.user.isCloseFriend : false,
+            },
+          }
+        : current,
+    );
+    dispatchFollow(target.username, nextRel, prevRel);
+    if (!on) {
+      setFollowingMenu(false);
+      setTab("posts");
     }
-  };
-
-  const toggleCloseFriend = async () => {
-    if (!u || closeFriendBusy) return;
-    setCloseFriendBusy(true);
-    try {
-      const d = await api<{ isCloseFriend: boolean }>(`/users/${encodeURIComponent(u.username)}/close-friends`, {
-        body: { on: !u.isCloseFriend },
+    api<{ rel: Rel }>(`/users/${encodeURIComponent(target.username)}/follow`, { body: { on } })
+      .then((d) => {
+        if (d.rel !== nextRel) {
+          const fix = (d.rel === "accepted" ? 1 : 0) - (nextRel === "accepted" ? 1 : 0);
+          setData((current) =>
+            current
+              ? {
+                  ...current,
+                  canView: !current.user.isPrivate || current.isMe || d.rel === "accepted",
+                  user: { ...current.user, rel: d.rel, followers: Math.max(0, current.user.followers + fix) },
+                }
+              : current,
+          );
+          dispatchFollow(target.username, d.rel, nextRel);
+        }
+        if (d.rel === "pending") app.toast("Follow request sent");
+      })
+      .catch((e) => {
+        setData((current) =>
+          current
+            ? {
+                ...current,
+                canView: !current.user.isPrivate || current.isMe || prevRel === "accepted",
+                user: { ...current.user, ...prevUser, rel: prevRel },
+              }
+            : current,
+        );
+        dispatchFollow(target.username, prevRel, nextRel);
+        app.toast((e as Error).message);
       });
-      setData((current) => current ? {
-        ...current,
-        user: { ...current.user, isCloseFriend: d.isCloseFriend },
-      } : current);
-      app.toast(d.isCloseFriend ? "Added to Close Friends" : "Removed from Close Friends");
-    } catch (e) {
-      app.toast((e as Error).message);
-    } finally {
-      setCloseFriendBusy(false);
-    }
   };
 
-  const toggleMute = async () => {
-    if (!u || muteBusy) return;
-    setMuteBusy(true);
-    try {
-      const d = await api<{ muted: boolean }>(`/users/${encodeURIComponent(u.username)}/mute`, { body: { on: !u.isMuted } });
-      setData((current) => current ? { ...current, user: { ...current.user, isMuted: d.muted } } : current);
-      app.toast(d.muted ? `@${u.username} muted` : `@${u.username} unmuted`);
-    } catch (e) {
-      app.toast((e as Error).message);
-    } finally {
-      setMuteBusy(false);
-    }
+  useEffect(() => {
+    const username = u?.username.toLowerCase();
+    if (!username) return;
+    const onFollow = (event: Event) => {
+      const detail = (event as CustomEvent<{ username: string; rel: Rel; prev: Rel }>).detail;
+      if (!detail || detail.username !== username) return;
+      setData((current) => {
+        if (!current || current.user.rel === detail.rel) return current;
+        const delta = (detail.rel === "accepted" ? 1 : 0) - (detail.prev === "accepted" ? 1 : 0);
+        return {
+          ...current,
+          canView: !current.user.isPrivate || current.isMe || detail.rel === "accepted",
+          user: {
+            ...current.user,
+            rel: detail.rel,
+            followers: Math.max(0, current.user.followers + delta),
+            isCloseFriend: detail.rel === "accepted" ? current.user.isCloseFriend : false,
+          },
+        };
+      });
+    };
+    window.addEventListener("gs:follow", onFollow);
+    return () => window.removeEventListener("gs:follow", onFollow);
+  }, [u?.username]);
+
+  const toggleCloseFriend = () => {
+    if (!u) return;
+    const on = !u.isCloseFriend;
+    setData((current) => (current ? { ...current, user: { ...current.user, isCloseFriend: on } } : current));
+    app.toast(on ? "Added to Close Friends" : "Removed from Close Friends");
+    api<{ isCloseFriend: boolean }>(`/users/${encodeURIComponent(u.username)}/close-friends`, { body: { on } })
+      .then((d) => {
+        if (d.isCloseFriend !== on) setData((current) => (current ? { ...current, user: { ...current.user, isCloseFriend: d.isCloseFriend } } : current));
+      })
+      .catch((e) => {
+        setData((current) => (current ? { ...current, user: { ...current.user, isCloseFriend: on } } : current));
+        app.toast((e as Error).message);
+      });
   };
 
-  const toggleFavorite = async () => {
-    if (!u || favoriteBusy) return;
-    setFavoriteBusy(true);
-    try {
-      const d = await api<{ favorite: boolean }>(`/users/${encodeURIComponent(u.username)}/favorite`, { body: { on: !u.isFavorite } });
-      setData((current) => current ? { ...current, user: { ...current.user, isFavorite: d.favorite } } : current);
-      app.toast(d.favorite ? `@${u.username} added to Favorites` : `@${u.username} removed from Favorites`);
-    } catch (e) {
-      app.toast((e as Error).message);
-    } finally {
-      setFavoriteBusy(false);
-    }
+  const toggleMute = () => {
+    if (!u) return;
+    const on = !u.isMuted;
+    setData((current) => (current ? { ...current, user: { ...current.user, isMuted: on } } : current));
+    app.toast(on ? `@${u.username} muted` : `@${u.username} unmuted`);
+    api<{ muted: boolean }>(`/users/${encodeURIComponent(u.username)}/mute`, { body: { on } })
+      .then((d) => {
+        if (d.muted !== on) setData((current) => (current ? { ...current, user: { ...current.user, isMuted: d.muted } } : current));
+      })
+      .catch((e) => {
+        setData((current) => (current ? { ...current, user: { ...current.user, isMuted: !on } } : current));
+        app.toast((e as Error).message);
+      });
+  };
+
+  const toggleFavorite = () => {
+    if (!u) return;
+    const on = !u.isFavorite;
+    setData((current) => (current ? { ...current, user: { ...current.user, isFavorite: on } } : current));
+    app.toast(on ? `@${u.username} added to Favorites` : `@${u.username} removed from Favorites`);
+    api<{ favorite: boolean }>(`/users/${encodeURIComponent(u.username)}/favorite`, { body: { on } })
+      .then((d) => {
+        if (d.favorite !== on) setData((current) => (current ? { ...current, user: { ...current.user, isFavorite: d.favorite } } : current));
+      })
+      .catch((e) => {
+        setData((current) => (current ? { ...current, user: { ...current.user, isFavorite: !on } } : current));
+        app.toast((e as Error).message);
+      });
   };
 
   const copy = async () => {
@@ -429,17 +486,17 @@ export default function ProfilePage() {
           ) : (
             <>
               {u.blocked ? (
-                <button className="btn red" disabled={followBusy} onClick={async () => {
+                <button className="btn red" onClick={async () => {
                   try { await api(`/users/${u.username}/block`, { body: { on: false } }); app.toast("Account unblocked"); load(); }
                   catch (e) { app.toast((e as Error).message); }
                 }}>Unblock</button>
               ) : u.rel === "accepted" ? (
-                <button className="btn profile-following" disabled={followBusy} onClick={() => setFollowingMenu(true)}>
+                <button className="btn profile-following" onClick={() => setFollowingMenu(true)}>
                   Following <Icon n="chevron-down" size={14} />
                 </button>
               ) : (
-                <button className="btn lime" disabled={followBusy} onClick={() => void updateFollow(u.rel !== "pending")}>
-                  {followBusy ? "Please wait…" : u.rel === "pending" ? "Requested" : "Follow"}
+                <button className="btn lime" onClick={(event) => updateFollow(u.rel !== "pending", event.currentTarget)}>
+                  {u.rel === "pending" ? "Requested" : "Follow"}
                 </button>
               )}
               {!u.blocked && <button className="btn" onClick={() => router.push(`/messages?u=${encodeURIComponent(u.username)}`)}><Icon n="chat" size={14} /> Message</button>}
@@ -547,37 +604,37 @@ export default function ProfilePage() {
       {followingMenu && !isMe && u.rel === "accepted" && (
         <Modal onClose={() => setFollowingMenu(false)} title={`Following @${u.username}`} width={420}>
           <div className="mb profile-follow-menu">
-            <button className="profile-close-friend" disabled={closeFriendBusy} onClick={() => void toggleCloseFriend()}>
+            <button className="profile-close-friend" onClick={toggleCloseFriend}>
               <span className="profile-close-friend-icon"><Icon n="heart" size={18} /></span>
               <span className="profile-close-friend-copy">
                 <b>Close Friends</b>
                 <small>Keep this account in your Close Friends list.</small>
               </span>
               <span className={`profile-close-friend-state${u.isCloseFriend ? " on" : ""}`}>
-                {closeFriendBusy ? "…" : u.isCloseFriend ? "Added" : "Add"}
+                {u.isCloseFriend ? "Added" : "Add"}
               </span>
             </button>
-            <button className="profile-close-friend" disabled={favoriteBusy} onClick={() => void toggleFavorite()}>
+            <button className="profile-close-friend" onClick={toggleFavorite}>
               <span className="profile-close-friend-icon"><Icon n="star" size={18} /></span>
               <span className="profile-close-friend-copy">
                 <b>Favorites</b>
                 <small>See their posts first in your Favorites feed.</small>
               </span>
               <span className={`profile-close-friend-state${u.isFavorite ? " on" : ""}`}>
-                {favoriteBusy ? "…" : u.isFavorite ? "Added" : "Add"}
+                {u.isFavorite ? "Added" : "Add"}
               </span>
             </button>
-            <button className="profile-close-friend" disabled={muteBusy} onClick={() => void toggleMute()}>
+            <button className="profile-close-friend" onClick={toggleMute}>
               <span className="profile-close-friend-icon"><Icon n="mute" size={18} /></span>
               <span className="profile-close-friend-copy">
                 <b>Mute</b>
                 <small>Hide their posts and story without unfollowing.</small>
               </span>
               <span className={`profile-close-friend-state${u.isMuted ? " on" : ""}`}>
-                {muteBusy ? "…" : u.isMuted ? "Muted" : "Mute"}
+                {u.isMuted ? "Muted" : "Mute"}
               </span>
             </button>
-            <button className="btn red profile-unfollow" disabled={followBusy} onClick={() => void updateFollow(false)}>
+            <button className="btn red profile-unfollow" onClick={(event) => updateFollow(false, event.currentTarget)}>
               Unfollow @{u.username}
             </button>
           </div>

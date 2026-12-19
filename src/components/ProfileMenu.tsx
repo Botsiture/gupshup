@@ -7,22 +7,11 @@ import { useBackLayer } from "@/lib/backStack";
 import { useApp } from "./app";
 import { Icon, Modal } from "./ui";
 
-type Summary = {
-  closeFriends: number;
-  blocked: number;
-  muted: number;
-  favorites: number;
-  saved: number;
-  archived: number;
-  requests: number;
-};
-
 const MENU_WIDTH = 352;
 
 export default function ProfileMenu() {
-  const { me, patchMe, toast, openSettings } = useApp();
+  const { me, patchMe, toast, openSettings, summary, refreshSummary } = useApp();
   const router = useRouter();
-  const [summary, setSummary] = useState<Summary | null>(null);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
@@ -33,10 +22,6 @@ export default function ProfileMenu() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
-  }, []);
-
-  const loadSummary = useCallback(() => {
-    api<Summary>("/settings/summary").then(setSummary).catch(() => {});
   }, []);
 
   useBackLayer(open, () => setOpen(false));
@@ -56,9 +41,8 @@ export default function ProfileMenu() {
   useLayoutEffect(() => {
     if (!open) return;
     place();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadSummary();
-  }, [open, place, loadSummary]);
+    refreshSummary();
+  }, [open, place, refreshSummary]);
 
   useEffect(() => {
     if (!open) return;

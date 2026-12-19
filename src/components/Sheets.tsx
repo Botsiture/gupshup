@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type UIEvent } from "react";
 import { api, timeAgo } from "@/lib/client";
 import type { UserLite } from "@/lib/types";
 import { useApp } from "./app";
-import { Avatar, FollowBtn, Icon, Modal, Spinner, VB } from "./ui";
+import { Avatar, FollowBtn, Icon, Modal, Spinner, successPulse, VB } from "./ui";
 
 /* followers / following / likers / story viewers */
 export function UsersModal({ title, url, onClose }: { title: string; url: string; onClose: () => void }) {
@@ -19,6 +19,16 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingRef = useRef(false);
   const queryVersion = useRef(0);
+
+  useEffect(() => {
+    const onFollow = (event: Event) => {
+      const detail = (event as CustomEvent<{ username: string; rel: UserLite["rel"] }>).detail;
+      if (!detail) return;
+      setItems((list) => list?.map((u) => (u.username.toLowerCase() === detail.username ? { ...u, rel: detail.rel } : u)) ?? list);
+    };
+    window.addEventListener("gs:follow", onFollow);
+    return () => window.removeEventListener("gs:follow", onFollow);
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setQuery(searchText.trim()), 180);
@@ -133,26 +143,32 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
   const [sel, setSel] = useState<number[]>([]);
   const [note, setNote] = useState("");
   const [q, setQ] = useState("");
-  const [busy, setBusy] = useState(false);
   useEffect(() => {
     api<{ items: UserLite[] }>("/share/targets").then((d) => setItems(d.items)).catch(() => setItems([]));
   }, []);
   const list = (items ?? []).filter((u) => !q || (u.username + u.name).toLowerCase().includes(q.toLowerCase()));
-  const send = async () => {
-    setBusy(true);
-    try {
-      for (const id of sel) {
+  const send = (button?: HTMLElement | null) => {
+    if (!sel.length) return;
+    const targets = [...sel];
+    const text = note.trim();
+    // Instant: close the sheet and confirm on the tap; the requests finish in the background.
+    successPulse(button);
+    onClose();
+    toast(targets.length === 1 ? "Sent to 1 person" : `Sent to ${targets.length} people`);
+    window.dispatchEvent(new Event("gs:counts"));
+    window.dispatchEvent(new Event("gs:chats"));
+    (async () => {
+      for (const id of targets) {
         const c = await api<{ id: number }>("/chats", { body: { userId: id } });
         await api(`/chats/${c.id}/messages`, { body: { kind: "post", postId } });
-        if (note.trim()) await api(`/chats/${c.id}/messages`, { body: { kind: "text", body: note.trim() } });
+        if (text) await api(`/chats/${c.id}/messages`, { body: { kind: "text", body: text } });
       }
-      toast(`Sent to ${sel.length} people`);
-      window.dispatchEvent(new Event("gs:counts"));
-      onClose();
-    } catch (e) {
-      toast((e as Error).message);
-      setBusy(false);
-    }
+    })()
+      .then(() => {
+        window.dispatchEvent(new Event("gs:counts"));
+        window.dispatchEvent(new Event("gs:chats"));
+      })
+      .catch((e) => toast((e as Error).message));
   };
   const copy = async () => {
     try {
@@ -192,8 +208,8 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
         {sel.length > 0 && <input className="inp" placeholder="Add a note (optional)…" value={note} onChange={(e) => setNote(e.target.value)} />}
         <div className="row">
           <button className="btn" onClick={copy}><Icon n="link" size={14} style={{ verticalAlign: -2, marginRight: 6 }} />Link copy</button>
-          <button className="btn lime" style={{ flex: 1 }} disabled={!sel.length || busy} onClick={send}>
-            {busy ? "Sending…" : sel.length ? `Send (${sel.length})` : "Select someone"}
+          <button className="btn lime" style={{ flex: 1 }} disabled={!sel.length} onClick={(event) => send(event.currentTarget)}>
+            {sel.length ? `Send (${sel.length})` : "Select someone"}
           </button>
         </div>
       </div>

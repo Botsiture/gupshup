@@ -979,7 +979,7 @@ html.calm *,html.calm *::before,html.calm *::after{animation-duration:.01ms!impo
 
 .notes-tray {
   flex: none;
-  padding: 2px 4px 10px;
+  padding: 4px 4px 10px;
   border-bottom: 1px solid var(--ln);
 }
 .notes-heading {
@@ -992,31 +992,35 @@ html.calm *,html.calm *::before,html.calm *::after{animation-duration:.01ms!impo
 }
 .notes-track {
   display: flex;
-  gap: 12px;
+  align-items: flex-end;
+  gap: 14px;
   overflow-x: auto;
-  padding: 2px 2px 5px;
+  padding: 4px 2px 5px;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
 .notes-track::-webkit-scrollbar { display: none; }
 .note-item {
   position: relative;
-  display: grid;
-  flex: 0 0 64px;
-  justify-items: center;
-  align-content: start;
-  gap: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 68px;
+  gap: 4px;
   min-width: 0;
+  padding: 0;
 }
 .note-item .note-bubble {
-  position: absolute;
+  position: relative;
   z-index: 2;
-  top: -3px;
-  left: 50%;
-  width: 64px;
-  max-height: 44px;
-  overflow: hidden;
-  transform: translateX(-50%);
+  top: auto;
+  left: auto;
+  transform: none;
+  width: 68px;
+  max-height: none;
+  overflow: visible;
+  margin-bottom: -4px;
   padding: 5px 6px;
   border: 1px solid rgba(255,255,255,.13);
   border-radius: 12px;
@@ -1030,7 +1034,7 @@ html.calm *,html.calm *::before,html.calm *::after{animation-duration:.01ms!impo
 }
 .note-item small {
   display: block;
-  max-width: 64px;
+  max-width: 68px;
   overflow: hidden;
   color: var(--mu);
   font-size: 10px;
@@ -1748,8 +1752,6 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
 .ifp-toggle.on{color:var(--lime);border-color:rgba(var(--lr),.5);background:rgba(var(--lr),.1)}
 .chat-person{padding:10px 10px;border-radius:16px}
 .chat-person .unr{margin-left:2px}
-.note-item{padding-top:44px;gap:6px}
-.note-item .note-bubble{top:0}
 .rx{display:inline-flex;align-items:center;gap:2px}
 .rx em{font-style:normal;font-size:13px;line-height:1}
 .msg-actions{padding:14px 14px 18px;display:grid;gap:14px}
@@ -1782,3 +1784,14 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
 .dots button,.dots i{width:6px;height:6px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.4);transition:width .3s var(--ease),background-color .3s var(--ease),border-radius .3s var(--ease);pointer-events:auto}
 .dots button.on,.dots i.on{background:#fff;width:16px;border-radius:9px}
 .dots{pointer-events:auto}
+
+
+/* ---------- Primary-button success pulse (neutral white, never a coloured page overlay) ---------- */
+.sxp{
+  position:fixed;z-index:2147483000;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;
+  pointer-events:none;border:2px solid rgba(255,255,255,.72);
+  background:radial-gradient(circle,rgba(255,255,255,.22),rgba(255,255,255,0) 70%);
+  animation:sxp .58s cubic-bezier(.2,.8,.2,1) forwards;will-change:transform,opacity;
+}
+@keyframes sxp{0%{opacity:.9;transform:scale(.32)}60%{opacity:.5}100%{opacity:0;transform:scale(2.7)}}
+.mhead-bell .badge{box-shadow:0 0 0 2px rgba(10,13,18,.85)}
