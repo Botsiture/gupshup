@@ -4,6 +4,7 @@ import { api, compressImage, uploadFile } from "@/lib/client";
 import type { MeDTO } from "@/lib/types";
 import { useApp } from "@/components/app";
 import { Avatar, Icon, Modal, VB } from "@/components/ui";
+import { Switch as GlassSwitch } from "@/components/liquid-glass/controls/Switch";
 
 const ACCENTS: [string, string, string][] = [
   ["lime", "#c6f432", "Nimbu"],
@@ -13,8 +14,13 @@ const ACCENTS: [string, string, string][] = [
   ["violet", "#a99bff", "Jamuni"],
 ];
 
-function Switch({ on, set, label }: { on: boolean; set: (v: boolean) => void; label: string }) {
-  return <button type="button" className={"tg" + (on ? " on" : "")} role="switch" aria-checked={on} aria-label={label} onClick={() => set(!on)} />;
+function Switch({ on, set }: { on: boolean; set: (v: boolean) => void; label: string }) {
+  const [color, setColor] = useState("#ff62d2");
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setColor(getComputedStyle(document.documentElement).getPropertyValue("--lime").trim() || "#ff62d2");
+  }, []);
+  return <GlassSwitch label="" checked={on} onChange={set} color={color} />;
 }
 
 export default function SettingsPage() {

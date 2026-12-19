@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type UIEvent } from "react";
-import { api } from "@/lib/client";
+import { api, timeAgo } from "@/lib/client";
 import type { UserLite } from "@/lib/types";
 import { useApp } from "./app";
 import { Avatar, FollowBtn, Icon, Modal, Spinner, VB } from "./ui";
@@ -113,7 +113,7 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
                 </Link>
                 <Link href={`/${u.username}`} onClick={onClose} style={{ flex: 1, minWidth: 0 }}>
                   <b style={{ fontSize: 13.5, display: "block" }}>{u.username}<VB show={u.verified} /></b>
-                  <small style={{ color: "var(--mu)", fontSize: 12 }}>{u.name}{u.liked ? " · Liked" : ""}</small>
+                  <small style={{ color: "var(--mu)", fontSize: 12 }}>{u.name}{u.liked ? " · Liked" : ""}{u.viewedAt ? ` · Seen ${timeAgo(u.viewedAt)}` : ""}</small>
                 </Link>
                 {u.id !== me.id && <FollowBtn username={u.username} rel={u.rel ?? "none"} />}
               </div>

@@ -17,6 +17,7 @@ export type App = {
   share: (postId: number) => void;
   muted: boolean;
   toggleMute: () => void;
+  openSettings: (screen?: string) => void;
 };
 
 export const AppCtx = createContext<App | null>(null);

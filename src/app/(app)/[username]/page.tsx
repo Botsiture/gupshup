@@ -7,6 +7,7 @@ import type { PostDTO, Rel, StoryGroup } from "@/lib/types";
 import { useApp } from "@/components/app";
 import { PostGrid } from "@/components/Grid";
 import { Liquid } from "@/components/Liquid";
+import ProfileMenu from "@/components/ProfileMenu";
 import { Avatar, ConfirmDialog, Empty, Icon, Menu, Modal, Rich, Spinner, VB } from "@/components/ui";
 
 type Profile = {
@@ -26,6 +27,8 @@ type Profile = {
   rel: Rel;
   followsMe: boolean;
   blocked: boolean;
+  isMuted: boolean;
+  isFavorite: boolean;
   hasStory: boolean;
   storyUnseen: boolean;
 };
@@ -99,6 +102,8 @@ export default function ProfilePage() {
   const [followingMenu, setFollowingMenu] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
   const [closeFriendBusy, setCloseFriendBusy] = useState(false);
+  const [muteBusy, setMuteBusy] = useState(false);
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
   const openedStoryParam = useRef<string | null>(null);
 
   const load = useCallback(() => {
@@ -229,6 +234,34 @@ export default function ProfilePage() {
     }
   };
 
+  const toggleMute = async () => {
+    if (!u || muteBusy) return;
+    setMuteBusy(true);
+    try {
+      const d = await api<{ muted: boolean }>(`/users/${encodeURIComponent(u.username)}/mute`, { body: { on: !u.isMuted } });
+      setData((current) => current ? { ...current, user: { ...current.user, isMuted: d.muted } } : current);
+      app.toast(d.muted ? `@${u.username} muted` : `@${u.username} unmuted`);
+    } catch (e) {
+      app.toast((e as Error).message);
+    } finally {
+      setMuteBusy(false);
+    }
+  };
+
+  const toggleFavorite = async () => {
+    if (!u || favoriteBusy) return;
+    setFavoriteBusy(true);
+    try {
+      const d = await api<{ favorite: boolean }>(`/users/${encodeURIComponent(u.username)}/favorite`, { body: { on: !u.isFavorite } });
+      setData((current) => current ? { ...current, user: { ...current.user, isFavorite: d.favorite } } : current);
+      app.toast(d.favorite ? `@${u.username} added to Favorites` : `@${u.username} removed from Favorites`);
+    } catch (e) {
+      app.toast((e as Error).message);
+    } finally {
+      setFavoriteBusy(false);
+    }
+  };
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${location.origin}/${un}`);
@@ -293,7 +326,11 @@ export default function ProfilePage() {
           ) : (
             <button className="ib" aria-label="Back" onClick={() => router.back()}><Icon n="back" /></button>
           )}
-          <button className="ib" aria-label="Profile menu" onClick={() => setMenu(true)}><Icon n="menu" /></button>
+          {isMe ? (
+            <ProfileMenu />
+          ) : (
+            <button className="ib" aria-label="Profile menu" onClick={() => setMenu(true)}><Icon n="menu" /></button>
+          )}
         </div>
 
         <div className="profile-cover" style={u.bannerUrl ? { backgroundImage: `linear-gradient(180deg,rgba(5,7,10,.02),rgba(5,7,10,.32)),url("${u.bannerUrl}")` } : undefined}>
@@ -413,18 +450,10 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {menu && (
+      {menu && !isMe && (
         <Menu
           onClose={() => setMenu(false)}
-          items={isMe ? [
-            { label: "Create post", run: () => app.openCreate("post") },
-            { label: "Create story", run: () => app.openCreate("vibe") },
-            { label: "Saved posts", run: () => setTab("saved") },
-            { label: "Activity", run: () => router.push("/activity") },
-            { label: "Messages", run: () => router.push("/messages") },
-            { label: "Settings and privacy", run: () => router.push("/settings") },
-            { label: "Log out", red: true, run: async () => { await api("/auth/logout", { body: {} }); window.location.href = "/login"; } },
-          ] : [
+          items={[
             { label: "Copy profile link", run: copy },
             { label: "Report account", red: true, run: async () => { await api(`/users/${u.username}/report`, { body: { reason: "profile" } }).catch(() => {}); app.toast("Report submitted"); } },
             { label: u.blocked ? "Unblock" : "Block account", red: true, run: async () => {
@@ -458,6 +487,26 @@ export default function ProfilePage() {
               </span>
               <span className={`profile-close-friend-state${u.isCloseFriend ? " on" : ""}`}>
                 {closeFriendBusy ? "…" : u.isCloseFriend ? "Added" : "Add"}
+              </span>
+            </button>
+            <button className="profile-close-friend" disabled={favoriteBusy} onClick={() => void toggleFavorite()}>
+              <span className="profile-close-friend-icon"><Icon n="star" size={18} /></span>
+              <span className="profile-close-friend-copy">
+                <b>Favorites</b>
+                <small>See their posts first in your Favorites feed.</small>
+              </span>
+              <span className={`profile-close-friend-state${u.isFavorite ? " on" : ""}`}>
+                {favoriteBusy ? "…" : u.isFavorite ? "Added" : "Add"}
+              </span>
+            </button>
+            <button className="profile-close-friend" disabled={muteBusy} onClick={() => void toggleMute()}>
+              <span className="profile-close-friend-icon"><Icon n="mute" size={18} /></span>
+              <span className="profile-close-friend-copy">
+                <b>Mute</b>
+                <small>Hide their posts and story without unfollowing.</small>
+              </span>
+              <span className={`profile-close-friend-state${u.isMuted ? " on" : ""}`}>
+                {muteBusy ? "…" : u.isMuted ? "Muted" : "Mute"}
               </span>
             </button>
             <button className="btn red profile-unfollow" disabled={followBusy} onClick={() => void updateFollow(false)}>

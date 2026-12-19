@@ -40,7 +40,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
   const [location, setLocation] = useState("");
   const [externalLink, setExternalLink] = useState("");
   const [filter, setFilter] = useState("none");
-  const [commentsOff, setCommentsOff] = useState(false);
+  const [commentsOff, setCommentsOff] = useState(() => app.me.settings?.allowComments === false);
   const [hideLikes, setHideLikes] = useState(false);
   const [hideShareCount, setHideShareCount] = useState(false);
   const [aiLabel, setAiLabel] = useState(false);

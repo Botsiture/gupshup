@@ -1,0 +1,830 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "@/lib/client";
+import type { PostDTO, UserLite, UserSettings } from "@/lib/types";
+import { useApp } from "./app";
+import { PostGrid } from "./Grid";
+import { Avatar, FollowBtn, Icon, Spinner } from "./ui";
+import { GlassTabs } from "./liquid-glass/glass-tabs";
+import { Switch } from "./liquid-glass/controls/Switch";
+import { GlassButton } from "./liquid-glass/glass-button";
+
+type Summary = {
+  closeFriends: number;
+  blocked: number;
+  muted: number;
+  favorites: number;
+  saved: number;
+  archived: number;
+  highlights: number;
+  requests: number;
+  notifications: number;
+};
+
+type Arch = { id: number; url: string; type: string; text: string; bg: string; createdAt: string };
+
+const TITLES: Record<string, string> = {
+  privacy: "Profile privacy",
+  closeFriends: "Close Friends",
+  blocked: "Blocked",
+  storyPrivacy: "Story privacy",
+  replies: "Messages and story replies",
+  tags: "Tags and mentions",
+  comments: "Comments",
+  sharing: "Sharing and reuse",
+  notifications: "Notifications",
+  time: "Time management",
+  favorites: "Favorites",
+  muted: "Muted accounts",
+  contentPrefs: "Content preferences",
+  saved: "Saved",
+  archive: "Archive",
+  archiveDownload: "Archiving and downloading",
+  device: "Device permissions",
+  accessibility: "Accessibility",
+  dataUsage: "Data usage and media quality",
+  follow: "Follow and invite friends",
+};
+
+const normalize = (s: unknown): UserSettings => (s && typeof s === "object" ? (s as UserSettings) : {});
+
+function accentHex() {
+  if (typeof document === "undefined") return "#ff62d2";
+  const v = getComputedStyle(document.documentElement).getPropertyValue("--lime").trim();
+  return v || "#ff62d2";
+}
+
+function limitOptions() {
+  return [
+    { value: "0", label: "Off" },
+    { value: "15", label: "15 min" },
+    { value: "30", label: "30 min" },
+    { value: "60", label: "1 hour" },
+    { value: "120", label: "2 hours" },
+  ];
+}
+
+function readLimit(): string {
+  try {
+    return localStorage.getItem("gs-time-limit") || "0";
+  } catch {
+    return "0";
+  }
+}
+
+function readSpentToday(): number {
+  try {
+    const raw = JSON.parse(localStorage.getItem("gs-time-spent") || "null");
+    const today = new Date().toDateString();
+    return raw && raw.day === today ? Number(raw.ms) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export default function SettingsHub({ screen: initial, onClose }: { screen: string; onClose: () => void }) {
+  const { me, patchMe, toast } = useApp();
+  const [stack, setStack] = useState<string[]>([initial]);
+  const screen = stack[stack.length - 1];
+  const stackRef = useRef(stack);
+  useEffect(() => {
+    stackRef.current = stack;
+  }, [stack]);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [settings, setSettings] = useState<UserSettings>(() => normalize(me.settings));
+  const [accent] = useState(accentHex);
+  const [cf, setCf] = useState<UserLite[] | null>(null);
+  const [cfFollowers, setCfFollowers] = useState<UserLite[] | null>(null);
+  const [blockedList, setBlockedList] = useState<UserLite[] | null>(null);
+  const [favs, setFavs] = useState<UserLite[] | null>(null);
+  const [following, setFollowing] = useState<UserLite[] | null>(null);
+  const [mutedList, setMutedList] = useState<UserLite[] | null>(null);
+  const [favFeed, setFavFeed] = useState<PostDTO[] | null>(null);
+  const [saved, setSaved] = useState<PostDTO[] | null>(null);
+  const [archive, setArchive] = useState<Arch[] | null>(null);
+  const [suggested, setSuggested] = useState<UserLite[] | null>(null);
+  const [calm, setCalm] = useState(false);
+  const [dataSaver, setDataSaver] = useState(false);
+  const [limit, setLimit] = useState("0");
+  const [spent, setSpent] = useState(0);
+  const [word, setWord] = useState("");
+  const [perm, setPerm] = useState<NotificationPermission | "unsupported">("default");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [exportBusy, setExportBusy] = useState(false);
+
+  const loadSummary = useCallback(() => {
+    api<Summary>("/settings/summary").then(setSummary).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    loadSummary();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCalm(document.documentElement.classList.contains("calm"));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDataSaver(document.documentElement.classList.contains("data-saver"));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLimit(readLimit());
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSpent(readSpentToday());
+    if (typeof Notification !== "undefined") setPerm(Notification.permission);
+    else setPerm("unsupported");
+  }, [loadSummary]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSettings(normalize(me.settings));
+  }, [me.settings]);
+
+  // Android/browser Back steps back through the hub's screens, then closes it.
+  useEffect(() => {
+    const marker = "__pixoraHub";
+    const current = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+    if (!current[marker]) window.history.pushState({ ...current, [marker]: true }, "", window.location.href);
+    let popped = false;
+    const onPop = () => {
+      popped = true;
+      const s = stackRef.current;
+      if (s.length > 1) setStack(s.slice(0, -1));
+      else onClose();
+    };
+    window.addEventListener("popstate", onPop);
+    const oldOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      document.body.style.overflow = oldOverflow;
+      if (!popped && window.history.state?.[marker]) window.history.back();
+    };
+  }, [onClose]);
+
+  const pushScreen = (next: string) => setStack((s) => [...s, next]);
+  const goBack = () => {
+    if (stack.length > 1) setStack(stack.slice(0, -1));
+    else onClose();
+  };
+
+  const patchSettings = async (patch: Partial<UserSettings>) => {
+    const prev = settings;
+    const optimistic = { ...settings, ...patch };
+    setSettings(optimistic);
+    patchMe({ settings: optimistic });
+    try {
+      const d = await api<{ settings: UserSettings }>("/me/settings", { method: "PATCH", body: patch });
+      const next = normalize(d.settings);
+      setSettings(next);
+      patchMe({ settings: next });
+      return true;
+    } catch (e) {
+      setSettings(prev);
+      patchMe({ settings: prev });
+      toast((e as Error).message);
+      return false;
+    }
+  };
+
+  const setPrivate = async (v: boolean) => {
+    if (busy) return;
+    setBusy("privacy");
+    patchMe({ isPrivate: v });
+    try {
+      const d = await api<{ me: typeof me }>("/me", { method: "PATCH", body: { isPrivate: v } });
+      patchMe(d.me);
+      toast(v ? "Your account is now private" : "Your account is now public");
+    } catch (e) {
+      patchMe({ isPrivate: !v });
+      toast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const setHideLikes = async (v: boolean) => {
+    if (busy) return;
+    setBusy("likes");
+    patchMe({ hideLikes: v });
+    try {
+      const d = await api<{ me: typeof me }>("/me", { method: "PATCH", body: { hideLikes: v } });
+      patchMe(d.me);
+      toast(v ? "Like counts are now hidden" : "Like counts are now visible");
+    } catch (e) {
+      patchMe({ hideLikes: !v });
+      toast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // screen data loaders
+  useEffect(() => {
+    let alive = true;
+    if (screen === "closeFriends") {
+      Promise.all([
+        api<{ items: UserLite[] }>("/close-friends"),
+        api<{ items: UserLite[] }>(`/users/${me.username}/followers`),
+      ])
+        .then(([a, b]) => {
+          if (!alive) return;
+          setCf(a.items);
+          setCfFollowers(b.items);
+        })
+        .catch(() => {
+          if (!alive) return;
+          setCf([]);
+          setCfFollowers([]);
+        });
+    } else if (screen === "blocked") {
+      api<{ items: UserLite[] }>("/blocked")
+        .then((d) => alive && setBlockedList(d.items))
+        .catch(() => alive && setBlockedList([]));
+    } else if (screen === "favorites") {
+      Promise.all([
+        api<{ items: UserLite[] }>("/favorites"),
+        api<{ items: UserLite[] }>(`/users/${me.username}/following`),
+        api<{ items: PostDTO[] }>("/feed?favorites=1").catch(() => ({ items: [] })),
+      ])
+        .then(([a, b, c]) => {
+          if (!alive) return;
+          setFavs(a.items);
+          setFollowing(b.items);
+          setFavFeed(c.items);
+        })
+        .catch(() => {
+          if (!alive) return;
+          setFavs([]);
+          setFollowing([]);
+          setFavFeed([]);
+        });
+    } else if (screen === "muted") {
+      Promise.all([
+        api<{ items: UserLite[] }>("/mutes"),
+        api<{ items: UserLite[] }>(`/users/${me.username}/following`),
+      ])
+        .then(([a, b]) => {
+          if (!alive) return;
+          setMutedList(a.items);
+          setFollowing(b.items);
+        })
+        .catch(() => {
+          if (!alive) return;
+          setMutedList([]);
+          setFollowing([]);
+        });
+    } else if (screen === "saved") {
+      api<{ items: PostDTO[] }>("/saved")
+        .then((d) => alive && setSaved(d.items))
+        .catch(() => alive && setSaved([]));
+    } else if (screen === "archive") {
+      api<{ items: Arch[] }>("/stories/archive")
+        .then((d) => alive && setArchive(d.items))
+        .catch(() => alive && setArchive([]));
+    } else if (screen === "follow") {
+      api<{ items: UserLite[] }>("/suggestions?limit=12")
+        .then((d) => alive && setSuggested(d.items))
+        .catch(() => alive && setSuggested([]));
+    }
+    return () => {
+      alive = false;
+    };
+  }, [screen, me.username]);
+
+  const toggleCloseFriend = async (u: UserLite, on: boolean) => {
+    if (busy) return;
+    setBusy(u.username);
+    try {
+      await api(`/users/${encodeURIComponent(u.username)}/close-friends`, { body: { on } });
+      if (on) {
+        setCf((l) => [u, ...(l ?? [])]);
+        setCfFollowers((l) => (l ?? []).filter((x) => x.id !== u.id));
+      } else {
+        setCf((l) => (l ?? []).filter((x) => x.id !== u.id));
+        setCfFollowers((l) => [u, ...(l ?? []).filter((x) => x.id !== u.id)]);
+      }
+      setSummary((s) => (s ? { ...s, closeFriends: Math.max(0, s.closeFriends + (on ? 1 : -1)) } : s));
+      toast(on ? `@${u.username} added to Close Friends` : `@${u.username} removed from Close Friends`);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const unblock = async (u: UserLite) => {
+    if (busy) return;
+    setBusy(u.username);
+    try {
+      await api(`/users/${encodeURIComponent(u.username)}/block`, { body: { on: false } });
+      setBlockedList((l) => (l ?? []).filter((x) => x.id !== u.id));
+      setSummary((s) => (s ? { ...s, blocked: Math.max(0, s.blocked - 1) } : s));
+      toast("Account unblocked");
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const toggleFavorite = async (u: UserLite, on: boolean) => {
+    if (busy) return;
+    setBusy(u.username);
+    try {
+      await api(`/users/${encodeURIComponent(u.username)}/favorite`, { body: { on } });
+      if (on) {
+        setFavs((l) => [u, ...(l ?? [])]);
+        setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isFavorite: true } : x)));
+      } else {
+        setFavs((l) => (l ?? []).filter((x) => x.id !== u.id));
+        setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isFavorite: false } : x)));
+      }
+      setSummary((s) => (s ? { ...s, favorites: Math.max(0, s.favorites + (on ? 1 : -1)) } : s));
+      toast(on ? `@${u.username} added to Favorites` : `@${u.username} removed from Favorites`);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const toggleMute = async (u: UserLite, on: boolean) => {
+    if (busy) return;
+    setBusy(u.username);
+    try {
+      await api(`/users/${encodeURIComponent(u.username)}/mute`, { body: { on } });
+      if (on) {
+        setMutedList((l) => [u, ...(l ?? [])]);
+        setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isMuted: true } : x)));
+      } else {
+        setMutedList((l) => (l ?? []).filter((x) => x.id !== u.id));
+        setFollowing((l) => (l ?? []).map((x) => (x.id === u.id ? { ...x, isMuted: false } : x)));
+      }
+      setSummary((s) => (s ? { ...s, muted: Math.max(0, s.muted + (on ? 1 : -1)) } : s));
+      toast(on ? `@${u.username} muted` : `@${u.username} unmuted`);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const addWord = async () => {
+    const w = word.trim().toLowerCase();
+    if (w.length < 2) {
+      toast("Type at least 2 letters");
+      return;
+    }
+    const current = settings.mutedWords ?? [];
+    if (current.includes(w)) {
+      toast("That word is already hidden");
+      return;
+    }
+    const ok = await patchSettings({ mutedWords: [...current, w].slice(0, 20) });
+    if (ok) {
+      setWord("");
+      toast("Word hidden from your feed");
+    }
+  };
+
+  const removeWord = async (w: string) => {
+    await patchSettings({ mutedWords: (settings.mutedWords ?? []).filter((x) => x !== w) });
+  };
+
+  const copyProfileLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${location.origin}/${me.username}`);
+      toast("Profile link copied");
+    } catch {
+      toast("Could not copy the link");
+    }
+  };
+
+  const downloadData = async () => {
+    if (exportBusy) return;
+    setExportBusy(true);
+    try {
+      const d = await api<Record<string, unknown>>("/me/export");
+      const blob = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `pixora-${me.username}-data.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast("Your data download has started");
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
+  const enableNotifications = async () => {
+    if (typeof Notification === "undefined") {
+      toast("This browser doesn't support notifications");
+      return;
+    }
+    try {
+      const res = await Notification.requestPermission();
+      setPerm(res);
+      if (res === "granted") {
+        toast("Notifications enabled");
+        try {
+          new Notification("Pixora", { body: "You'll get alerts for new messages and activity." });
+        } catch {}
+      } else toast(res === "denied" ? "Notifications blocked in browser settings" : "Notifications not enabled");
+    } catch {
+      toast("Couldn't ask for notification permission");
+    }
+  };
+
+  const setCalmMode = (v: boolean) => {
+    setCalm(v);
+    document.documentElement.classList.toggle("calm", v);
+    try {
+      localStorage.setItem("gs-calm", v ? "1" : "0");
+    } catch {}
+    toast(v ? "Calm mode on" : "Calm mode off");
+  };
+
+  const setDataSaverMode = (v: boolean) => {
+    setDataSaver(v);
+    document.documentElement.classList.toggle("data-saver", v);
+    try {
+      localStorage.setItem("gs-data-saver", v ? "1" : "0");
+    } catch {}
+    window.dispatchEvent(new CustomEvent("gs:datasaver", { detail: v }));
+    toast(v ? "Data saver on" : "Data saver off");
+  };
+
+  const setTimeLimit = (v: string) => {
+    setLimit(v);
+    try {
+      localStorage.setItem("gs-time-limit", v);
+    } catch {}
+    toast(v === "0" ? "Daily time limit off" : `Daily limit set to ${limitOptions().find((o) => o.value === v)?.label ?? v}`);
+  };
+
+
+  const title = TITLES[screen] ?? "Settings and activity";
+  const availableCf = useMemo(
+    () => (cfFollowers ?? []).filter((u) => !(cf ?? []).some((c) => c.id === u.id)),
+    [cfFollowers, cf],
+  );
+
+  const switchRow = (icon: string, label: string, desc: string, checked: boolean, onChange: (v: boolean) => void, key: string) => (
+    <div className="sh-toggle" key={key}>
+      <span className="sh-ic"><Icon n={icon} /></span>
+      <div className="sh-tx"><b>{label}</b><small>{desc}</small></div>
+      <Switch label="" checked={checked} onChange={onChange} color={accent} />
+    </div>
+  );
+
+  return (
+    <div className="hub-ov" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="hub" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="sh-head">
+          <button className="sh-back" aria-label="Back" onClick={goBack}><Icon n="back" /></button>
+          <h2>{title}</h2>
+          <button className="sh-back" aria-label="Close" onClick={onClose}><Icon n="close" /></button>
+        </div>
+
+        <div className="sh-body">
+          {screen === "privacy" && (
+            <>
+              <p className="sh-note">When your account is private, only people you approve can see your posts, clips and story. They won&apos;t see your content until you accept their follow request.</p>
+              <div className="sh-tabs">
+                <GlassTabs<"public" | "private">
+                  aria-label="Profile privacy"
+                  size="lg"
+                  value={me.isPrivate ? "private" : "public"}
+                  onValueChange={(v) => void setPrivate(v === "private")}
+                  options={[
+                    { value: "public", label: "Public" },
+                    { value: "private", label: "Private" },
+                  ]}
+                />
+              </div>
+              <div className="sh-card">
+                <div className="sh-row static">
+                  <span className="sh-ic"><Icon n={me.isPrivate ? "lock" : "globe"} /></span>
+                  <div className="sh-tx">
+                    <b>{me.isPrivate ? "Your account is private" : "Your account is public"}</b>
+                    <small>{me.isPrivate ? "Only approved followers can see your posts." : "Anyone on Pixora can see your posts and clips."}</small>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {screen === "storyPrivacy" && (
+            <>
+              <p className="sh-note">Choose who can see your story. Close Friends only shows your story to the people on your Close Friends list.</p>
+              <div className="sh-tabs">
+                <GlassTabs<"everyone" | "close_friends">
+                  aria-label="Story audience"
+                  size="lg"
+                  value={settings.storyAudience === "close_friends" ? "close_friends" : "everyone"}
+                  onValueChange={(v) => void patchSettings({ storyAudience: v })}
+                  options={[
+                    { value: "everyone", label: "Everyone" },
+                    { value: "close_friends", label: "Close Friends" },
+                  ]}
+                />
+              </div>
+              <div className="sh-card" style={{ marginTop: 14 }}>
+                <button className="sh-row" onClick={() => pushScreen("closeFriends")}>
+                  <span className="sh-ic"><Icon n="star" /></span>
+                  <div className="sh-tx"><b>Close Friends list</b><small>{summary?.closeFriends ?? 0} people</small></div>
+                  <Icon n="chevron-right" className="sh-chev" />
+                </button>
+              </div>
+            </>
+          )}
+
+          {screen === "closeFriends" && (
+            <>
+              <p className="sh-note">People on this list can see your Close Friends story. Choose &ldquo;Close Friends&rdquo; as the audience in Story privacy.</p>
+              <div className="sh-sec">Close Friends ({cf?.length ?? 0})</div>
+              <div className="sh-card">
+                {!cf ? <Spinner /> : cf.length === 0 ? <p className="sh-empty">No one yet — add people from your followers below.</p> : cf.map((u) => (
+                  <div key={u.id} className="sh-user">
+                    <Avatar u={u} size={40} />
+                    <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
+                    <button className="btn sm" disabled={busy === u.username} onClick={() => void toggleCloseFriend(u, false)}>Remove</button>
+                  </div>
+                ))}
+              </div>
+              <div className="sh-sec">Add from followers</div>
+              <div className="sh-card">
+                {!availableCf.length ? <p className="sh-empty">No more followers to add.</p> : availableCf.map((u) => (
+                  <div key={u.id} className="sh-user">
+                    <Avatar u={u} size={40} />
+                    <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
+                    <button className="btn sm lime" disabled={busy === u.username} onClick={() => void toggleCloseFriend(u, true)}>Add</button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {screen === "blocked" && (
+            <>
+              <p className="sh-note">Blocked accounts can&apos;t see your profile, find you in search, or message you.</p>
+              <div className="sh-card">
+                {!blockedList ? <Spinner /> : blockedList.length === 0 ? <p className="sh-empty">You haven&apos;t blocked anyone.</p> : blockedList.map((u) => (
+                  <div key={u.id} className="sh-user">
+                    <Avatar u={u} size={40} />
+                    <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
+                    <button className="btn sm" disabled={busy === u.username} onClick={() => void unblock(u)}>Unblock</button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {screen === "replies" && (
+            <div className="sh-card">
+              {switchRow("chat", "Allow story replies", "When off, nobody can reply to your story from the viewer.", settings.allowStoryReplies !== false, (v) => void patchSettings({ allowStoryReplies: v }), "replies")}
+            </div>
+          )}
+
+          {screen === "tags" && (
+            <div className="sh-card">
+              {switchRow("at", "Allow tags and mentions", "When off, people can't @mention you in posts or comments.", settings.allowTags !== false, (v) => void patchSettings({ allowTags: v }), "tags")}
+            </div>
+          )}
+
+          {screen === "comments" && (
+            <div className="sh-card">
+              {switchRow("comment", "Allow comments", "When off, nobody can comment on your posts or clips.", settings.allowComments !== false, (v) => void patchSettings({ allowComments: v }), "comments")}
+            </div>
+          )}
+
+          {screen === "sharing" && (
+            <div className="sh-card">
+              {switchRow("send", "Allow sharing and reuse", "When off, people can't share your posts in messages.", settings.allowSharing !== false, (v) => void patchSettings({ allowSharing: v }), "sharing")}
+            </div>
+          )}
+
+          {screen === "notifications" && (
+            <>
+              <p className="sh-note">Pick which activity sends you a notification. They still show up in Activity.</p>
+              <div className="sh-card">
+                {switchRow("heart", "Likes and comment likes", "Likes on your posts and comments.", settings.notifyLikes !== false, (v) => void patchSettings({ notifyLikes: v }), "nl")}
+                {switchRow("comment", "Comments, replies and mentions", "Comments and replies on your posts, and @mentions.", settings.notifyComments !== false, (v) => void patchSettings({ notifyComments: v }), "nc")}
+                {switchRow("users", "New followers", "Follows and follow requests.", settings.notifyFollows !== false, (v) => void patchSettings({ notifyFollows: v }), "nf")}
+                {switchRow("sparkles", "Story likes", "When someone likes your story.", settings.notifyStoryLikes !== false, (v) => void patchSettings({ notifyStoryLikes: v }), "ns")}
+              </div>
+            </>
+          )}
+
+          {screen === "time" && (
+            <>
+              <p className="sh-note">Set a daily limit for Pixora. When you reach it, you&apos;ll get a gentle reminder to take a break.</p>
+              <div className="sh-tabs">
+                <GlassTabs<string>
+                  aria-label="Daily time limit"
+                  size="lg"
+                  value={limit}
+                  onValueChange={(v) => setTimeLimit(v)}
+                  options={limitOptions()}
+                />
+              </div>
+              <div className="sh-card" style={{ marginTop: 14 }}>
+                <div className="sh-row static">
+                  <span className="sh-ic"><Icon n="clock" /></span>
+                  <div className="sh-tx">
+                    <b>Time spent today</b>
+                    <small>{spent < 60000 ? "Less than a minute" : `${Math.floor(spent / 60000)} min`} · limit {limit === "0" ? "off" : `${limit} min`}</small>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {screen === "favorites" && (
+            <>
+              <p className="sh-note">Favorites are shown first in your story tray, and their posts appear in your Favorites feed.</p>
+              <div className="sh-sec">Your favorites ({favs?.length ?? 0})</div>
+              <div className="sh-card">
+                {!favs ? <Spinner /> : favs.length === 0 ? <p className="sh-empty">Star people below to add them to Favorites.</p> : favs.map((u) => (
+                  <div key={u.id} className="sh-user">
+                    <Avatar u={u} size={40} />
+                    <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
+                    <button className="btn sm" disabled={busy === u.username} onClick={() => void toggleFavorite(u, false)}>Remove</button>
+                  </div>
+                ))}
+              </div>
+              <div className="sh-sec">People you follow</div>
+              <div className="sh-card">
+                {!following ? <Spinner /> : following.length === 0 ? <p className="sh-empty">Follow some people first.</p> : following.map((u) => {
+                  const on = !!favs?.some((f) => f.id === u.id);
+                  return (
+                    <div key={u.id} className="sh-user">
+                      <Avatar u={u} size={40} />
+                      <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
+                      <button className={"btn sm" + (on ? " lime" : "")} disabled={busy === u.username} onClick={() => void toggleFavorite(u, !on)}>
+                        {on ? "★ Favorited" : "☆ Favorite"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="sh-sec">Favorites feed</div>
+              {!favFeed ? <Spinner /> : favFeed.length === 0 ? <p className="sh-empty">Add favorites to see their newest posts here.</p> : <PostGrid items={favFeed.slice(0, 9)} />}
+            </>
+          )}
+
+          {screen === "muted" && (
+            <>
+              <p className="sh-note">Muted accounts&apos; posts and stories won&apos;t show in your feed, explore or story tray. They won&apos;t know they&apos;re muted.</p>
+              <div className="sh-sec">Muted ({mutedList?.length ?? 0})</div>
+              <div className="sh-card">
+                {!mutedList ? <Spinner /> : mutedList.length === 0 ? <p className="sh-empty">You haven&apos;t muted anyone.</p> : mutedList.map((u) => (
+                  <div key={u.id} className="sh-user">
+                    <Avatar u={u} size={40} />
+                    <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
+                    <button className="btn sm" disabled={busy === u.username} onClick={() => void toggleMute(u, false)}>Unmute</button>
+                  </div>
+                ))}
+              </div>
+              <div className="sh-sec">People you follow</div>
+              <div className="sh-card">
+                {!following ? <Spinner /> : following.length === 0 ? <p className="sh-empty">Follow some people first.</p> : following.map((u) => {
+                  const on = !!mutedList?.some((m) => m.id === u.id);
+                  return (
+                    <div key={u.id} className="sh-user">
+                      <Avatar u={u} size={40} />
+                      <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
+                      <button className={"btn sm" + (on ? " red" : "")} disabled={busy === u.username} onClick={() => void toggleMute(u, !on)}>
+                        {on ? "Muted" : "Mute"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          {screen === "contentPrefs" && (
+            <>
+              <p className="sh-note">Words you add here are hidden from your feed, explore and clips. Posts containing them simply won&apos;t appear.</p>
+              <div className="sh-word-row">
+                <input className="inp" placeholder="Add a word or phrase…" value={word} maxLength={30} onChange={(e) => setWord(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addWord(); } }} />
+                <button className="btn lime" disabled={word.trim().length < 2} onClick={() => void addWord()}>Add</button>
+              </div>
+              <div className="sh-card" style={{ marginTop: 12 }}>
+                {(settings.mutedWords ?? []).length === 0 ? <p className="sh-empty">No hidden words yet.</p> : (settings.mutedWords ?? []).map((w) => (
+                  <div key={w} className="sh-user">
+                    <span className="sh-ic"><Icon n="eye-off" /></span>
+                    <div className="sh-tx"><b>{w}</b></div>
+                    <button className="btn sm" onClick={() => void removeWord(w)} aria-label={`Remove ${w}`}><Icon n="x" size={13} /></button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {screen === "saved" && (
+            <>
+              {!saved ? <Spinner /> : saved.length === 0 ? <p className="sh-empty">Posts you save will appear here.</p> : <PostGrid items={saved} />}
+            </>
+          )}
+
+          {screen === "archive" && (
+            <>
+              <p className="sh-note">Your stories stay here even after they expire. Add them to a highlight from your profile.</p>
+              {!archive ? <Spinner /> : archive.length === 0 ? <p className="sh-empty">No archived stories yet.</p> : (
+                <div className="sh-arch">
+                  {archive.map((s) => (
+                    <div key={s.id} className="gt sh-arch-item" style={s.type === "text" ? { background: s.bg || "var(--lime)" } : undefined}>
+                      {s.type === "image" && /* eslint-disable-next-line @next/next/no-img-element */ <img src={s.url} alt="" loading="lazy" />}
+                      {s.type === "video" && <video src={s.url + "#t=0.5"} muted playsInline preload="metadata" />}
+                      {s.type === "text" && <span className="sh-arch-text">{s.text.slice(0, 60)}</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {screen === "archiveDownload" && (
+            <>
+              <div className="sh-card">
+                <div className="sh-row static">
+                  <span className="sh-ic"><Icon n="archive" /></span>
+                  <div className="sh-tx"><b>Story archive</b><small>{summary?.archived ?? 0} stories saved</small></div>
+                  <button className="btn sm" onClick={() => pushScreen("archive")}>Open</button>
+                </div>
+              </div>
+              <div className="sh-card" style={{ marginTop: 12 }}>
+                <div className="sh-row static">
+                  <span className="sh-ic"><Icon n="download" /></span>
+                  <div className="sh-tx"><b>Download your data</b><small>Profile, posts, stories, comments and connections as a JSON file.</small></div>
+                </div>
+                <div style={{ padding: "0 14px 14px" }}>
+                  <GlassButton className="sh-glass-btn" onClick={() => void downloadData()}>
+                    {exportBusy ? "Preparing…" : "Download data"}
+                  </GlassButton>
+                </div>
+              </div>
+            </>
+          )}
+
+          {screen === "device" && (
+            <>
+              <p className="sh-note">Browser notifications alert you about new messages and activity when Pixora isn&apos;t the active tab.</p>
+              <div className="sh-card">
+                <div className="sh-row static">
+                  <span className="sh-ic"><Icon n="bell" /></span>
+                  <div className="sh-tx">
+                    <b>Notifications</b>
+                    <small>{perm === "granted" ? "Allowed in this browser" : perm === "denied" ? "Blocked in browser site settings" : perm === "unsupported" ? "Not supported in this browser" : "Not enabled yet"}</small>
+                  </div>
+                  {perm !== "granted" && perm !== "unsupported" && perm !== "denied" && (
+                    <GlassButton className="sh-glass-btn" onClick={() => void enableNotifications()}>Enable</GlassButton>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
+          {screen === "accessibility" && (
+            <div className="sh-card">
+              {switchRow("accessibility", "Calm mode", "Reduce animations across the app to save battery and limit motion.", calm, setCalmMode, "calm")}
+            </div>
+          )}
+
+          {screen === "dataUsage" && (
+            <div className="sh-card">
+              {switchRow("signal", "Data saver", "Load clips and videos only as you watch them, without preloading the next one.", dataSaver, setDataSaverMode, "saver")}
+            </div>
+          )}
+
+          {screen === "follow" && (
+            <>
+              <div className="sh-card">
+                <div className="sh-row static">
+                  <span className="sh-ic"><Icon n="user-plus" /></span>
+                  <div className="sh-tx"><b>Invite friends</b><small>Share your profile link with friends.</small></div>
+                  <button className="btn sm" onClick={() => void copyProfileLink()}>Copy link</button>
+                </div>
+              </div>
+              <div className="sh-sec">Suggested accounts</div>
+              <div className="sh-card">
+                {!suggested ? <Spinner /> : suggested.length === 0 ? <p className="sh-empty">No suggestions right now.</p> : suggested.map((u) => (
+                  <div key={u.id} className="sh-user">
+                    <Avatar u={u} size={40} />
+                    <div className="sh-tx"><b>{u.username}</b><small>{u.name}</small></div>
+                    <FollowBtn username={u.username} rel={u.rel ?? "none"} />
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+      </div>
+    </div>
+  );
+}

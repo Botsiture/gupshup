@@ -13,6 +13,8 @@ import PostModal from "./PostModal";
 import CreateModal from "./CreateModal";
 import StoryViewer from "./StoryViewer";
 import CallNotifier from "./CallNotifier";
+import SettingsHub from "./SettingsHub";
+import { GlassToaster, toast as glassToast } from "./liquid-glass/glass-toast";
 
 export default function Shell({ initialMe, initialCounts, children }: { initialMe: MeDTO; initialCounts: Counts; children: ReactNode }) {
   const pathname = usePathname();
@@ -22,15 +24,14 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const [counts, setCounts] = useState<Counts>(initialCounts);
   const [chatSearch, setChatSearch] = useState("");
   const [pending, setPending] = useState<string | null>(null);
-  const [toasts, setToasts] = useState<{ id: number; m: string }[]>([]);
   const [muted, setMuted] = useState(true);
+  const [hub, setHub] = useState<null | { screen: string }>(null);
   const [postId, setPostId] = useState<number | null>(null);
   const [postMode, setPostMode] = useState<"comments" | "post">("comments");
   const [create, setCreate] = useState<null | { tab: "post" | "vibe" | "clip" }>(null);
   const [stories, setStories] = useState<null | { groups: StoryGroup[]; start: number; highlightId?: number; storyId?: number }>(null);
   const [users, setUsers] = useState<null | { title: string; url: string }>(null);
   const [sharing, setSharing] = useState<number | null>(null);
-  const tid = useRef(0);
   const overlayStack = useRef<{ key: string; kind: "post" | "users" }[]>([]);
   const overlaySequence = useRef(0);
   const suppressNextOverlayPop = useRef(false);
@@ -156,7 +157,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     setChatSearch("");
   }, [pathname]);
 
-  const overlayOpen = postId !== null || users !== null || create !== null || stories !== null || sharing !== null;
+  const overlayOpen = postId !== null || users !== null || create !== null || stories !== null || sharing !== null || hub !== null;
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("gs:overlay", { detail: overlayOpen }));
   }, [overlayOpen]);
@@ -190,9 +191,51 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   }, [pathname]);
 
   const toast = useCallback((m: string) => {
-    const id = ++tid.current;
-    setToasts((t) => [...t.slice(-2), { id, m }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3000);
+    glassToast(m, { duration: 2800 });
+  }, []);
+
+  // Browser notifications when the tab is hidden and new activity arrives.
+  const lastCounts = useRef<Counts | null>(null);
+  useEffect(() => {
+    const prev = lastCounts.current;
+    lastCounts.current = counts;
+    if (!prev || document.visibilityState === "visible") return;
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    const newNotifs = counts.notifications > prev.notifications;
+    const newMsgs = counts.messages > prev.messages;
+    if (!newNotifs && !newMsgs) return;
+    try {
+      new Notification("Pixora", {
+        body: newMsgs && newNotifs ? "New messages and activity on Pixora" : newMsgs ? "You have new messages" : "New activity on your posts",
+        tag: "pixora-activity",
+      });
+    } catch {}
+  }, [counts]);
+
+  // Daily time-limit tracking (Time management). Only visible time is counted.
+  useEffect(() => {
+    const tick = () => {
+      if (document.hidden) return;
+      try {
+        const raw = JSON.parse(localStorage.getItem("gs-time-spent") || "null");
+        const today = new Date().toDateString();
+        const ms = (raw && raw.day === today ? Number(raw.ms) || 0 : 0) + 15000;
+        localStorage.setItem("gs-time-spent", JSON.stringify({ day: today, ms }));
+        const limit = Number(localStorage.getItem("gs-time-limit") || 0);
+        if (!limit || ms < limit * 60000) return;
+        const key = `gs-time-reminded-${today}`;
+        if (localStorage.getItem(key) === String(limit)) return;
+        localStorage.setItem(key, String(limit));
+        glassToast(`Daily time limit reached — ${limit >= 60 ? Math.round(limit / 60) + " hour" : limit + " min"} on Pixora today. Take a little break!`, { duration: 6000 });
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          try {
+            new Notification("Pixora — time check", { body: "You've reached your daily time limit. Take a break!" });
+          } catch {}
+        }
+      } catch {}
+    };
+    const iv = setInterval(tick, 15000);
+    return () => clearInterval(iv);
   }, []);
 
   const app: App = useMemo(
@@ -211,6 +254,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       share: setSharing,
       muted,
       toggleMute: () => setMuted((m) => !m),
+      openSettings: (screen = "settings") => setHub({ screen }),
     }),
     [me, counts, chatSearch, refreshCounts, toast, muted, openPost, openUsers],
   );
@@ -366,14 +410,9 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       {stories && <StoryViewer groups={stories.groups} start={stories.start} highlightId={stories.highlightId} storyId={stories.storyId} onClose={() => setStories(null)} />}
       {users && <UsersModal title={users.title} url={users.url} onClose={() => closeOverlay("users")} />}
       {sharing !== null && <ShareSheet postId={sharing} onClose={() => setSharing(null)} />}
+      {hub && <SettingsHub screen={hub.screen} onClose={() => setHub(null)} />}
       <CallNotifier />
-      <div className="toasts" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className="toast">
-            {t.m}
-          </div>
-        ))}
-      </div>
+      <GlassToaster side="bottom" align="center" offset={82} title="Pixora" labels={{ less: "Kam dikhao", clear: "Clear" }} />
     </AppCtx.Provider>
   );
 }

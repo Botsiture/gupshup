@@ -35,6 +35,7 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
 
   const bars = useRef<(HTMLElement | null)[]>([]);
   const vid = useRef<HTMLVideoElement>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [holding, setHolding] = useState(false);
   const holdAt = useRef(0);
   const ready = useRef(false);
@@ -72,7 +73,13 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
   useEffect(() => {
     if (!s) return;
     bars.current.forEach((b, i) => b && (b.style.width = i < si ? "100%" : "0%"));
-    ready.current = s.type === "text";
+    // A cached image or video can already be ready before its load handler runs;
+    // checking here keeps image vibes from getting stuck at 0%.
+    const img = imgRef.current;
+    const v0 = vid.current;
+    ready.current = s.type === "text"
+      || (s.type === "image" && !!img && img.complete && img.naturalWidth > 0)
+      || (s.type === "video" && !!v0 && v0.readyState >= 2);
     const bar = bars.current[si];
     let raf = 0;
     let last = performance.now();
@@ -109,9 +116,11 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
     const viewUrl = highlightId
       ? `/highlights/${highlightId}/stories/${s.id}/view`
       : `/stories/${s.id}/view`;
-    api(viewUrl, { body: {} }).catch(() => {});
     setGroups((gs) => gs.map((x, i) => (i !== gi ? x : { ...x, stories: x.stories.map((y) => (y.id === s.id ? { ...y, seen: true } : y)), allSeen: x.stories.every((y) => y.id === s.id || y.seen) })));
-  }, [s, g, gi]);
+    api(viewUrl, { body: {} })
+      .then(() => window.dispatchEvent(new Event("gs:stories")))
+      .catch(() => {});
+  }, [s, g, gi, highlightId]);
 
   const hasStorySubOverlay = overlay !== null || confirmDelete !== null;
   const pendingHistoryBack = useRef(0);
@@ -316,6 +325,7 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
             alt=""
             draggable={false}
             ref={(el) => {
+              imgRef.current = el;
               // A cached image may already be complete before onLoad can fire.
               if (el?.complete && el.naturalWidth > 0) ready.current = true;
             }}
@@ -367,7 +377,7 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
           {g.isMe ? (
             <button className="btn" style={{ background: "rgba(0,0,0,.4)", color: "#fff" }} onClick={() => setOverlay("viewers")}>
               <Icon n="eye" size={15} style={{ verticalAlign: -3, marginRight: 6 }} />
-              {s.viewCount} views
+              Seen by {s.viewCount}
             </button>
           ) : (
             <form onSubmit={sendReply} style={{ display: "flex", flex: 1, gap: 8 }}>
@@ -389,7 +399,7 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
         </div>
       </div>
 
-      {overlay === "viewers" && <UsersModal title={`Story viewers (${s.viewCount})`} url={highlightId ? `/highlights/${highlightId}/stories/${s.id}/viewers` : `/stories/${s.id}/viewers`} onClose={() => setOverlay(null)} />}
+      {overlay === "viewers" && <UsersModal title={`Seen by (${s.viewCount})`} url={highlightId ? `/highlights/${highlightId}/stories/${s.id}/viewers` : `/stories/${s.id}/viewers`} onClose={() => setOverlay(null)} />}
       {confirmDelete && (
         <ConfirmDialog
           title={confirmDelete === "highlight" ? "Delete this highlight?" : "Delete this story?"}
@@ -405,7 +415,7 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
         <Menu
           onClose={() => setOverlay(null)}
           items={g.isMe ? [
-            { label: "Viewers and likes", run: () => setOverlay("viewers") },
+            { label: "Seen by and likes", run: () => setOverlay("viewers") },
             { label: "Share story", run: () => void shareStory() },
             { label: "Copy story link", run: () => void copyStoryLink() },
             ...(highlightId

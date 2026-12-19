@@ -36,6 +36,8 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
     };
     // Buffer the adjacent clip before it reaches the snap position.
     const preloadObserver = new IntersectionObserver(([entry]) => {
+      // Data saver skips buffering the next clip until it is actually on screen.
+      if (document.documentElement.classList.contains("data-saver")) return;
       if (entry.isIntersecting) {
         v.preload = "auto";
         if (v.readyState === HTMLMediaElement.HAVE_NOTHING) v.load();

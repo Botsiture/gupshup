@@ -56,6 +56,21 @@ const P: Record<string, string> = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   crop: '<path d="M6 2v14a2 2 0 002 2h14M2 6h14a2 2 0 012 2v14"/>',
   video: '<rect x="3" y="5" width="13" height="14" rx="3"/><path d="M16 10l5-3v10l-5-3z"/>',
+  "chevron-right": '<path d="M9 6l6 6-6 6"/>',
+  star: '<path d="M12 3l2.8 5.9 6.2.8-4.6 4.3 1.2 6.2L12 17.2 6.4 20.2l1.2-6.2L3 9.7l6.2-.8z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  download: '<path d="M12 3v12M7 11l5 5 5-5M4 20h16"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  archive: '<rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v11a1 1 0 001 1h12a1 1 0 001-1V8M10 12h4"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0114 0M16 5.2a3.5 3.5 0 010 6.6M18 14.3a5.5 5.5 0 013.5 5.7"/>',
+  "user-plus": '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0114 0M19 8v6M16 11h6"/>',
+  "heart-off": '<path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 00-7.8 7.8l1.1 1.1L12 21.2l7.8-7.8M3 3l18 18"/>',
+  "eye-off": '<path d="M2 12s4-7 10-7c2.2 0 4.2.8 5.8 2M22 12s-4 7-10 7c-2.2 0-4.2-.8-5.8-2"/><path d="M9.9 9.9a3 3 0 004.2 4.2M3 3l18 18"/>',
+  sliders: '<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h6M14 18h6"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="12" cy="18" r="2"/>',
+  accessibility: '<circle cx="12" cy="4.5" r="1.8"/><path d="M4 8l8 1 8-1M12 9v5M12 14l-3 7M12 14l3 7"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 4 5.7 4 9s-1.5 6.4-4 9c-2.5-2.6-4-5.7-4-9s1.5-6.4 4-9z"/>',
+  signal: '<path d="M4 20v-4M9 20v-8M14 20V8M19 20V4"/>',
+  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
 };
 
 export function Icon({ n, size, fill, className, style }: { n: string; size?: number; fill?: boolean; className?: string; style?: CSSProperties }) {
@@ -84,7 +99,7 @@ export const colorOf = (s: string) => PAL[[...s].reduce((a, c) => a + c.charCode
 type AvatarImgState = { src: string; loaded: boolean; attempt: number; failed: boolean };
 const EMPTY_AVATAR_STATE: AvatarImgState = { src: "", loaded: false, attempt: 0, failed: false };
 
-export function Avatar({ u, size = 40, ring }: { u: { avatarUrl: string | null; username: string; name?: string }; size?: number; ring?: "new" | "seen" | null }) {
+export function Avatar({ u, size = 40, ring }: { u: { avatarUrl: string | null; username: string; name?: string }; size?: number; ring?: "new" | "seen" | "cf" | null }) {
   const src = (u.avatarUrl || "").trim();
   const [stored, setStored] = useState<AvatarImgState>(EMPTY_AVATAR_STATE);
   const state = stored.src === src ? stored : { ...EMPTY_AVATAR_STATE, src };
@@ -150,7 +165,7 @@ export function Avatar({ u, size = 40, ring }: { u: { avatarUrl: string | null; 
     </span>
   );
   if (!ring) return el;
-  return <span className={"avr" + (ring === "new" ? " new" : "")}>{el}</span>;
+  return <span className={"avr" + (ring === "new" ? " new" : ring === "cf" ? " cf" : "")}>{el}</span>;
 }
 
 export const VB = ({ show }: { show?: boolean }) => (show ? <i className="vb" title="Verified"><Icon n="check" size={9} /></i> : null);
@@ -358,7 +373,7 @@ export function AutoVideo({ src, filter, className, threshold = 0.6 }: { src: st
     const io = new IntersectionObserver(([e]) => {
       inView = e.isIntersecting && e.intersectionRatio >= threshold;
       if (inView) {
-        v.preload = "auto";
+        if (!document.documentElement.classList.contains("data-saver")) v.preload = "auto";
         playIfVisible();
       } else {
         v.pause();

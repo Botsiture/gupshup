@@ -1,6 +1,19 @@
 export type Rel = "none" | "accepted" | "pending";
 export type Media = { url: string; type: "image" | "video" };
 
+export type UserSettings = {
+  allowComments?: boolean;
+  allowTags?: boolean;
+  allowStoryReplies?: boolean;
+  allowSharing?: boolean;
+  storyAudience?: "everyone" | "close_friends";
+  notifyLikes?: boolean;
+  notifyComments?: boolean;
+  notifyFollows?: boolean;
+  notifyStoryLikes?: boolean;
+  mutedWords?: string[];
+};
+
 export type UserLite = {
   id: number;
   username: string;
@@ -13,6 +26,12 @@ export type UserLite = {
   followers?: number;
   mutual?: number;
   hasStory?: boolean;
+  isMuted?: boolean;
+  isFavorite?: boolean;
+  isCloseFriend?: boolean;
+  liked?: boolean;
+  likedAt?: string;
+  viewedAt?: string;
 };
 
 export type PostDTO = {
@@ -80,6 +99,8 @@ export type StoryDTO = {
 export type StoryGroup = {
   user: { id: number; username: string; name: string; avatarUrl: string | null };
   isMe: boolean;
+  favorite?: boolean;
+  closeFriend?: boolean;
   stories: StoryDTO[];
   allSeen: boolean;
 };
@@ -95,6 +116,7 @@ export type MeDTO = {
   isPrivate: boolean;
   verified: boolean;
   hideLikes: boolean;
+  settings?: UserSettings;
   postCount: number;
   followers: number;
   following: number;
