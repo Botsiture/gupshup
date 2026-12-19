@@ -520,7 +520,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       <div className={"app" + (pathname === "/" ? " home-mode" : "") + (pathname === "/messages" ? " messages-mode" : "") + (pathname === "/clips" ? " clips-mode no-top" : "") + (pathname === "/activity" ? " activity-mode no-top" : "") + (isProfileRoute ? " profile-mode no-top" : "")}>
         <aside className="side glass">
           <Link href="/" className="brand">
-            <img className="logo-mark" src="/pixora-mark.svg" alt="" />
+            <img className="logo-mark" src="/pixora-brand.jpg" alt="" />
             <p>
               <b>Pixora</b>
               <small>Your social world</small>
@@ -610,7 +610,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
                 <button className="ib lime" aria-label="Create post" onClick={() => setCreate({ tab: "post" })}>
                   <Icon n="plus" />
                 </button>
-                <Link href="/" className="top-wordmark" aria-label="Pixora home">Pixora</Link>
+                <Link href="/" className="top-wordmark" aria-label="Pixora home"><img src="/pixora-brand.jpg" alt="" />Pixora</Link>
                 <Link href="/activity" className="ib" aria-label="Notifications" onClick={() => setPending("activity")}>
                   <Icon n="bell" />
                   {counts.notifications > 0 && <i className="badge">{counts.notifications > 9 ? "9+" : counts.notifications}</i>}
