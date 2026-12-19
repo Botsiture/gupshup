@@ -3,7 +3,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/client";
-import { markNav, tabOrder } from "@/lib/navTransition";
 import type { Counts, MeDTO, StoryGroup } from "@/lib/types";
 import { AppCtx, type App, type SettingsSummary } from "./app";
 import { Liquid } from "./Liquid";
@@ -33,7 +32,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const [muted, setMuted] = useState(true);
   const [hub, setHub] = useState<null | { screen: string }>(null);
   const [postId, setPostId] = useState<number | null>(null);
-  const [postMode, setPostMode] = useState<"comments" | "post">("comments");
+  const [postMode, setPostMode] = useState<"comments" | "post" | "clip-comments">("comments");
   const [create, setCreate] = useState<null | { tab: "post" | "vibe" | "clip" }>(null);
   const [stories, setStories] = useState<null | { groups: StoryGroup[]; start: number; highlightId?: number; storyId?: number }>(null);
   const [users, setUsers] = useState<null | { title: string; url: string }>(null);
@@ -41,7 +40,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
 
   // Every overlay keeps its own browser-history entry (see lib/backStack.ts), so a single
   // Back press closes just the top layer instead of leaving the app.
-  const openPost = useCallback((id: number, mode: "comments" | "post" = "comments") => {
+  const openPost = useCallback((id: number, mode: "comments" | "post" | "clip-comments" = "comments") => {
     setPostMode(mode);
     setPostId(id);
   }, []);
@@ -174,15 +173,15 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     };
   }, [muted]);
 
-  // Clips play/resume is owned by the Clips page (only the active reel), so a share
-  // sheet or any other overlay never restarts another clip's audio.
+  // A transparent reel-comments sheet must not pause or remount the active video.
+  // All other overlays still pause playback while they are visible.
   useEffect(() => {
-    if (pathname !== "/clips") return;
-    if (!overlayOpen) return;
+    if (pathname !== "/clips" || !overlayOpen) return;
+    if (!document.querySelector(".ov:not(.clip-comments-mode),.sv,.hub-ov")) return;
     document.querySelectorAll<HTMLVideoElement>(".clips video").forEach((video) => video.pause());
   }, [overlayOpen, pathname]);
 
-  // Main-tab horizontal swipe with the page following the finger, plus pull-to-refresh.
+  // Main-tab swipe is instant; pull-to-refresh retains its vertical gesture.
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
@@ -209,7 +208,6 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       pullStart: number;
     };
     let g: Gesture | null = null;
-    let resetTimer = 0;
 
     const pageEl = () => view.querySelector<HTMLElement>(":scope > .page");
     const clearPage = (page: HTMLElement | null, transition = "") => {
@@ -279,20 +277,8 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       }
       if (g.horizontal) {
         if (!g.eligible) return;
-        const current = order(pathname);
-        if (current < 0) return;
-        const direction = dx < 0 ? 1 : -1;
-        const nextIndex = current + direction;
-        // Rubber-band at the first and last tab.
-        const offset = nextIndex < 0 || nextIndex >= routes.length ? dx * 0.28 : dx * 0.92;
+        // No following-page animation; only commit navigation when the swipe ends.
         event.preventDefault();
-        const page = g.page ?? pageEl();
-        if (page) {
-          page.style.transition = "none";
-          page.style.transform = `translate3d(${offset}px,0,0)`;
-          page.style.opacity = String(Math.max(0.55, 1 - Math.abs(offset) / (g.width * 1.4)));
-          page.classList.add("swiping");
-        }
       } else if (g.pulling && !refreshingRef.current) {
         event.preventDefault();
         const dist = Math.min(110, Math.max(0, (dy - 8) * 0.5));
@@ -345,24 +331,10 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         const direction = dx < 0 ? 1 : -1;
         const nextIndex = current + direction;
         const threshold = Math.min(84, gesture.width * 0.2);
-        const page = gesture.page ?? pageEl();
         if (current >= 0 && nextIndex >= 0 && nextIndex < routes.length && Math.abs(dx) >= threshold) {
-          const out = direction > 0 ? -gesture.width * 0.28 : gesture.width * 0.28;
-          if (page) {
-            page.style.transition = "transform .16s ease-out, opacity .16s ease-out";
-            page.style.transform = `translate3d(${out}px,0,0)`;
-            page.style.opacity = "0.35";
-          }
-          window.clearTimeout(resetTimer);
-          resetTimer = window.setTimeout(() => {
-            // The page already followed the finger and slid out; let the next one settle in place.
-            markNav(routes[nextIndex], "none");
-            router.push(routes[nextIndex]);
-            clearPage(pageEl());
-          }, 150);
-          return;
+          router.push(routes[nextIndex]);
         }
-        clearPage(page, "transform .3s cubic-bezier(.22,1,.36,1), opacity .3s");
+        return;
         return;
       }
       clearPage(gesture.page ?? pageEl());
@@ -373,7 +345,6 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     view.addEventListener("touchend", onEnd, { passive: true });
     view.addEventListener("touchcancel", onEnd, { passive: true });
     return () => {
-      window.clearTimeout(resetTimer);
       view.removeEventListener("touchstart", onStart);
       view.removeEventListener("touchmove", onMove);
       view.removeEventListener("touchend", onEnd);
@@ -535,12 +506,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
                 className={"nav" + (active === n.k ? " on" : "") + (n.hideM ? " hide-m" : "")}
                 aria-current={active === n.k ? "page" : undefined}
                 aria-label={n.label}
-                onClick={() => {
-                  const from = tabOrder(pathname, meUsername);
-                  const to = tabOrder(n.href, meUsername);
-                  markNav(n.href, from >= 0 && to >= 0 && from !== to ? (to > from ? "next" : "prev") : "none");
-                  setPending(n.k);
-                }}
+                onClick={() => setPending(n.k)}
               >
                 <Icon n={n.icon} />
                 <span>{n.label}</span>
@@ -610,7 +576,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
                 <button className="ib lime" aria-label="Create post" onClick={() => setCreate({ tab: "post" })}>
                   <Icon n="plus" />
                 </button>
-                <Link href="/" className="top-wordmark" aria-label="Pixora home"><img src="/pixora-brand.jpg" alt="" />Pixora</Link>
+                <Link href="/" className="top-wordmark" aria-label="Pixora home">Pixora</Link>
                 <Link href="/activity" className="ib" aria-label="Notifications" onClick={() => setPending("activity")}>
                   <Icon n="bell" />
                   {counts.notifications > 0 && <i className="badge">{counts.notifications > 9 ? "9+" : counts.notifications}</i>}

@@ -253,7 +253,7 @@ const Clip = memo(function Clip({
               </button>
             )}
           </div>
-          <button className="act" aria-label="Comments" onClick={() => app.openPost(p.id)}>
+          <button className="act" aria-label="Comments" onClick={() => app.openPost(p.id, "clip-comments")}>
             <Icon n="comment" />
             <span>{compact(p.commentCount)}</span>
           </button>
@@ -316,13 +316,17 @@ export default function ClipsPage() {
     };
   }, [items.length, loading]);
 
-  // Any overlay (share sheet, comments, menu, story) pauses the active reel; closing it
-  // resumes the same reel exactly where it was, never another clip.
+  // Keep the active reel playing beneath the transparent reel-comments sheet.
+  // Other overlays and backgrounding the app still pause playback.
   useEffect(() => {
-    const onOverlay = (event: Event) => setPaused(!!(event as CustomEvent<boolean>).detail);
+    const isBlocking = () => !!document.querySelector(".ov:not(.clip-comments-mode),.sv,.hub-ov");
+    const onOverlay = (event: Event) => {
+      const requested = !!(event as CustomEvent<boolean>).detail;
+      setPaused(requested && isBlocking());
+    };
     const onVisibility = () => {
       if (document.hidden) setPaused(true);
-      else setPaused(!!document.querySelector(".ov,.sv,.hub-ov"));
+      else setPaused(isBlocking());
     };
     window.addEventListener("gs:overlay", onOverlay);
     document.addEventListener("visibilitychange", onVisibility);

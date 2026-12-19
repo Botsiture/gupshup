@@ -6,7 +6,7 @@ type Position = { left: number; top: number; width: number; height: number };
 /**
  * Segmented / tab-bar highlight that slides between its options.
  * The motion follows "Stretch and Squash" (Tip 1): the pill stretches along the direction it
- * travels (1.4, .9), squashes to settle (.86, 1.1) and relaxes to 1, over 700ms ease-in-out.
+ * travels (1.4, .9), squashes to settle (.86, 1.1) and relaxes to 1, over 460ms ease-in-out.
  */
 export function Liquid({
   activeKey,
@@ -82,7 +82,7 @@ export function Liquid({
             { transform: "translate(0px, 0px) scale(" + sx2 + ", " + sy2 + ")", offset: 0.85 },
             { transform: "translate(0px, 0px) scale(1, 1)", offset: 1 },
           ],
-          { duration: 700, easing: "ease-in-out" },
+          { duration: 460, easing: "ease-in-out" },
         );
         anim.current = a;
         const clear = () => {

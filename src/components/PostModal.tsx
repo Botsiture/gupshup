@@ -35,7 +35,11 @@ function CommentRow({ c, reply, canDelete, onReply, onLike, onDelete }: { c: Com
   );
 }
 
-function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
+function Detail({ post, onClose, mode = "comments" }: {
+  post: PostDTO;
+  onClose?: () => void;
+  mode?: "comments" | "post" | "clip-comments";
+}) {
   const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, onClose);
   const [comments, setComments] = useState<CommentDTO[] | null>(null);
   const [text, setText] = useState("");
@@ -104,29 +108,33 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
   const canDel = (c: CommentDTO) => c.userId === app.me.id || mine;
 
   return (
-    <div className="pd">
-      <PostMedia post={p} onLike={() => like(true)} fill />
-      <div className="pd-r">
-        <div className="ph" style={{ borderBottom: "1px solid var(--ln)" }}>
-          <Link href={`/${p.username}`} onClick={onClose}>
-            <Avatar u={p} size={38} />
-          </Link>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <Link href={`/${p.username}`} onClick={onClose}>
-              <b>{p.username}<VB show={p.verified} /></b>
-            </Link>
-            <small>{p.location ?? timeAgo(p.createdAt)}</small>
-          </div>
-          {!mine && p.rel === "none" && <FollowBtn username={p.username} rel={p.rel} />}
-          <button className="act" aria-label="Options" onClick={openMenu}>
-            <Icon n="more" />
-          </button>
-          {onClose && (
-            <button className="xbtn" aria-label="Close" onClick={onClose}>
-              <Icon n="close" />
-            </button>
-          )}
+    <div className={"pd pd-" + mode}>
+      {mode === "post" && (
+        <div className="pd-topbar">
+          <button type="button" className="pd-back" aria-label="Back to posts" onClick={onClose}><Icon n="back" /></button>
+          <strong>Posts</strong><span />
         </div>
+      )}
+      {mode === "post" && <PostMedia post={p} onLike={() => like(true)} fill />}
+      <div className="pd-r">
+        {mode === "clip-comments" ? (
+          <div className="ph comment-sheet-head">
+            <strong>Comments</strong><span style={{ flex: 1 }} />
+            <button className="act" aria-label="Options" onClick={openMenu}><Icon n="more" /></button>
+            {onClose && <button className="xbtn" aria-label="Close comments" onClick={onClose}><Icon n="close" /></button>}
+          </div>
+        ) : (
+          <div className="ph" style={{ borderBottom: "1px solid var(--ln)" }}>
+            <Link href={`/${p.username}`} onClick={onClose}><Avatar u={p} size={38} /></Link>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Link href={`/${p.username}`} onClick={onClose}><b>{p.username}<VB show={p.verified} /></b></Link>
+              <small>{p.location ?? timeAgo(p.createdAt)}</small>
+            </div>
+            {!mine && p.rel === "none" && <FollowBtn username={p.username} rel={p.rel} />}
+            <button className="act" aria-label="Options" onClick={openMenu}><Icon n="more" /></button>
+            {onClose && <button className="xbtn" aria-label="Close" onClick={onClose}><Icon n="close" /></button>}
+          </div>
+        )}
         <div className="pd-c" ref={list}>
           {p.caption && (
             <div className="cm">
@@ -229,7 +237,11 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
   );
 }
 
-export function PostDetail({ id, onClose }: { id: number; onClose?: () => void }) {
+export function PostDetail({ id, onClose, mode = "comments" }: {
+  id: number;
+  onClose?: () => void;
+  mode?: "comments" | "post" | "clip-comments";
+}) {
   const [post, setPost] = useState<PostDTO | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
@@ -250,13 +262,18 @@ export function PostDetail({ id, onClose }: { id: number; onClose?: () => void }
       </div>
     );
   if (!post) return <div style={{ minHeight: 300, display: "grid", placeItems: "center" }}><Spinner /></div>;
-  return <Detail post={post} onClose={onClose} />;
+  return <Detail post={post} onClose={onClose} mode={mode} />;
 }
 
-export default function PostModal({ id, mode = "comments", onClose }: { id: number; mode?: "comments" | "post"; onClose: () => void }) {
+export default function PostModal({ id, mode = "comments", onClose }: {
+  id: number;
+  mode?: "comments" | "post" | "clip-comments";
+  onClose: () => void;
+}) {
+  const className = mode === "post" ? "post-mode" : mode === "clip-comments" ? "clip-comments-mode" : "comments-mode";
   return (
-    <Modal onClose={onClose} width={1040} className={mode === "comments" ? "comments-mode" : "post-mode"}>
-      <PostDetail id={id} onClose={onClose} />
+    <Modal onClose={onClose} width={1040} className={className}>
+      <PostDetail id={id} onClose={onClose} mode={mode} />
     </Modal>
   );
 }
