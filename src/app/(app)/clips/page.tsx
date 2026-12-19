@@ -30,6 +30,8 @@ const Clip = memo(function Clip({
   const [burst, setBurst] = useState(0);
   const [buffering, setBuffering] = useState(true);
   const [mediaError, setMediaError] = useState(false);
+  const [viewCount, setViewCount] = useState(post.viewCount ?? 0);
+  const viewReported = useRef(false);
   const last = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [rel, setRel] = useState(post.rel);
@@ -176,6 +178,15 @@ const Clip = memo(function Clip({
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
             if (bar.current && v.duration) bar.current.style.width = (v.currentTime / v.duration) * 100 + "%";
+            if (active && !paused && v.currentTime >= 2.5 && !viewReported.current) {
+              viewReported.current = true;
+              api<{ viewCount: number }>("/posts/" + p.id + "/view", { method: "POST" })
+                .then((result) => {
+                  setViewCount(result.viewCount);
+                  window.dispatchEvent(new Event("gs:views"));
+                })
+                .catch(() => { viewReported.current = false; });
+            }
           }}
         />
         {active && buffering && !mediaError && <div className="clip-loading" aria-label="Loading video"><Spinner /></div>}
@@ -237,6 +248,7 @@ const Clip = memo(function Clip({
           </div>
           {p.caption && <p><Rich text={p.caption} /></p>}
           {p.location && <p style={{ opacity: 0.8, fontSize: 12 }}><Icon n="pin" size={12} style={{ verticalAlign: -1 }} /> {p.location}</p>}
+          <span className="clip-view-count"><Icon n="eye" size={12} /> {compact(viewCount)} views</span>
         </div>
         <div className="rail2">
           <div className="clip-like-action">
@@ -278,6 +290,7 @@ export default function ClipsPage() {
   const app = useApp();
   const { items, setItems, loading, sentinel, hasMore, reload } = useInfinite<PostDTO>("/clips", ".clips");
   useEvent("gs:posted", reload);
+  useEvent("gs:views", reload);
   const rootRef = useRef<HTMLDivElement>(null);
   const direction = useRef(1);
   const lastTop = useRef(0);

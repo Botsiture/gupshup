@@ -70,3 +70,89 @@
 }
 
 .ov.clip-comments-mode .pd-likes-meta { display:none!important; }
+
+
+/* Profile tabs: stable, separated grid; no sideways page entrance on tab changes. */
+.profile-tab-swipe { margin-top:14px!important; }
+.profile-tabs-wrap { margin:8px 0 16px!important; padding:0 2px; }
+.profile-tab-content,.profile-tab-content.tab-next,.profile-tab-content.tab-prev { margin-top:12px!important;padding:0 0 18px;opacity:1!important;transform:none!important;animation:none!important; }
+.profile-tab-content .grid3,.profile-tab-content .xp { margin-top:10px; }
+.gt .view-count { position:absolute;left:8px;bottom:8px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(0,0,0,.58);color:#fff;font-size:11px;font-weight:700;line-height:1;pointer-events:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px); }
+.gt .view-count svg { width:13px;height:13px;stroke:currentColor;fill:none; }
+.clip-view-count { display:inline-flex;align-items:center;gap:5px;margin-top:5px;color:rgba(255,255,255,.8);font-size:11.5px;font-weight:600; }
+.clip-view-count svg { fill:none;stroke:currentColor; }
+
+/* Full post detail route. */
+.ov.post-mode .mod { width:min(100%,860px)!important;height:min(94dvh,900px);max-height:94dvh; }
+.ov.post-mode .pd { display:flex!important;flex-direction:column;width:100%;height:100%;max-height:none;min-height:0;overflow:hidden; }
+.ov.post-mode .pd-topbar { display:flex;flex:none;min-height:56px; }
+.pd-insights-row { display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding:10px 16px 8px;color:var(--tx);font-size:12.5px;font-weight:650;border-bottom:1px solid rgba(255,255,255,.055); }
+.pd-insights-row .pd-date { color:var(--mu);font-size:11.5px;font-weight:500; }
+.pd-author-head { display:flex;align-items:center;gap:10px;flex:none;padding:10px 14px;border-bottom:1px solid var(--ln);min-width:0; }
+.pd-author-copy { display:flex;flex-direction:column;gap:2px;flex:1;min-width:0; }
+.pd-author-copy b { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px; }
+.pd-author-copy small { color:var(--mu);font-size:11.5px; }
+.ov.post-mode .pd>.pm { display:block!important;flex:none;width:100%;height:39dvh!important;max-height:400px;min-height:190px;aspect-ratio:auto;background:#05070b;border-radius:0; }
+.ov.post-mode .pd-r { display:flex;flex:1;min-height:0;overflow:hidden;border:0; }
+.ov.post-mode .pd-c { flex:1;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch; }
+.pd.post-mode .pd-f { flex:none;background:rgba(10,13,19,.98);padding:8px 10px calc(10px + env(safe-area-inset-bottom)); }
+.pd-detail-actions { display:flex;align-items:center;gap:18px;padding:0 8px 6px; }
+.pd-detail-actions .act { display:inline-flex;align-items:center;gap:5px; }
+.pd-detail-actions .act span { font-size:11.5px;color:var(--mu); }
+.pd-likes-meta { padding:0 12px 6px;font-size:13px; }
+.pd-view-comments { display:block;margin:3px 0 13px 43px;color:var(--mu);font-size:12.5px;font-weight:650; }
+.cm-view-replies { display:block;margin:-6px 0 12px 44px;font-weight:600; }
+
+/* Comments sheets with sorting, comment list, emoji rail, and bottom composer. */
+.comment-sheet-head { display:flex;align-items:center;justify-content:center;gap:8px;min-height:58px;padding:20px 54px 12px!important; }
+.comment-sheet-head>strong { position:absolute;left:50%;transform:translateX(-50%);font-size:15.5px;font-weight:700;white-space:nowrap; }
+.comment-sheet-head .cm-sort-trigger { display:inline-flex;align-items:center;gap:5px;margin-left:auto;color:var(--tx);font-size:12px;font-weight:650;padding:6px 9px;border:1px solid var(--ln);border-radius:999px;background:#ffffff0a; }
+.cm-sort-trigger span { color:var(--mu);font-size:15px;line-height:1;transition:transform .18s ease; }
+.cm-sort-trigger.open span { transform:rotate(180deg); }
+.comment-sheet-head .cm-more { position:absolute;right:50px; }
+.comment-sheet-head>.xbtn { position:absolute;right:12px; }
+.cm-sort-menu { display:flex;gap:7px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--ln);background:rgba(10,13,19,.98);flex:none; }
+.cm-sort-menu button { padding:6px 11px;border:1px solid var(--ln);border-radius:999px;color:var(--mu);font-size:11.5px;background:#ffffff08; }
+.cm-sort-menu button.on { color:var(--tx);border-color:rgba(var(--lr),.45);background:rgba(var(--lr),.12); }
+.cm-caption { padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.055); }
+.cm-composer { display:flex;align-items:center;gap:8px;padding:9px 10px calc(9px + env(safe-area-inset-bottom));border-top:1px solid var(--ln);background:rgba(10,13,19,.99);flex:none; }
+.cm-composer .inp { flex:1;min-width:0;height:40px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.055);border:1px solid var(--ln);font-size:13px; }
+.cm-composer .cm-send { flex:none;padding:6px 4px; }
+.cm-composer .cm-send:disabled { opacity:.35; }
+.cm-quick { flex:none; }
+.cm-quick-btn { min-width:30px; }
+.ov.comments-mode .mod { height:min(66dvh,660px);max-height:74dvh; }
+.ov.comments-mode .pd { display:flex;flex-direction:column;height:100%;max-height:none;min-height:0;overflow:hidden; }
+.ov.comments-mode .pd-r { display:flex;flex:1;min-height:0;border:0;overflow:hidden; }
+.ov.comments-mode .pd-r>.ph { flex:none;position:relative;padding-top:22px!important; }
+.ov.comments-mode .pd-c { flex:1;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch; }
+.ov.comments-mode .pd-f { flex:none;background:rgba(10,13,19,.99);padding:0; }
+.ov.comments-mode .pd-f>.pa,.ov.comments-mode .pd-f>.pd-likes-meta { display:none!important; }
+
+/* Reel comment sheet keeps the existing active video element in place and playing. */
+@media(max-width:900px) {
+ .ov.clip-comments-mode { z-index:95;display:flex!important;align-items:flex-end!important;justify-content:center!important;padding:0!important;background:transparent!important;pointer-events:none; }
+ .ov.clip-comments-mode .mod { width:100%!important;height:min(58dvh,650px);max-height:64dvh;min-height:330px;border-radius:28px 28px 0 0;border:1px solid rgba(255,255,255,.14);background:rgba(10,13,19,.985);box-shadow:0 -18px 60px rgba(0,0,0,.38);animation:sheet .34s cubic-bezier(.2,.8,.2,1) both;pointer-events:auto;-webkit-backdrop-filter:blur(24px) saturate(140%);backdrop-filter:blur(24px) saturate(140%); }
+ .ov.clip-comments-mode .pd { display:flex;flex-direction:column;width:100%;height:100%;max-height:none;min-height:0;overflow:hidden; }
+ .ov.clip-comments-mode .pd-r { display:flex;flex:1;min-height:0;overflow:hidden;border:0;background:transparent; }
+ .ov.clip-comments-mode .pd-r>.ph { flex:none;position:relative;padding-top:22px!important; }
+ .ov.clip-comments-mode .pd-r>.ph:before { content:"";position:absolute;top:8px;left:50%;transform:translateX(-50%);width:38px;height:4px;border-radius:9px;background:rgba(255,255,255,.38); }
+ .ov.clip-comments-mode .pd-c { flex:1;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch; }
+ .ov.clip-comments-mode .pd-f { flex:none;padding:0;background:rgba(10,13,19,.99); }
+ .ov.clip-comments-mode .pd-f>.pa,.ov.clip-comments-mode .pd-f>.pd-likes-meta { display:none!important; }
+ body:has(.ov.clip-comments-mode) .app.clips-mode .clips { overflow:hidden!important;touch-action:none; }
+ body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv { position:fixed!important;z-index:94;left:50%!important;top:calc(22px + env(safe-area-inset-top))!important;bottom:auto!important;transform:translateX(-50%)!important;width:min(62vw,370px)!important;height:37dvh!important;max-height:390px!important;aspect-ratio:3/4!important;border-radius:20px!important;overflow:hidden;box-shadow:0 16px 42px rgba(0,0,0,.38),0 0 0 1px rgba(255,255,255,.13); }
+ body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv video { width:100%!important;height:100%!important;object-fit:cover!important; }
+ body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv .info,
+ body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv .shade,
+ body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .rail2,
+ body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .prog { display:none!important; }
+ body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv .mute { top:auto!important;right:10px!important;bottom:10px!important;z-index:6; }
+}
+@media(min-width:901px) {
+ .ov.clip-comments-mode { padding:0;align-items:flex-end;justify-content:center;background:rgba(3,5,8,.2);pointer-events:none; }
+ .ov.clip-comments-mode .mod { width:min(520px,var(--w,520px))!important;height:min(64dvh,680px);max-height:72dvh;border-radius:26px 26px 0 0;pointer-events:auto;animation:sheet .34s cubic-bezier(.2,.8,.2,1) both; }
+ .ov.clip-comments-mode .pd { display:flex;flex-direction:column;height:100%;max-height:none; }
+ .ov.clip-comments-mode .pd-r { display:flex;flex:1;min-width:0;border:0; }
+ .ov.clip-comments-mode .pd-f>.pa,.ov.clip-comments-mode .pd-f>.pd-likes-meta { display:none!important; }
+}

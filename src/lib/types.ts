@@ -65,6 +65,7 @@ export type PostDTO = {
   createdAt: string;
   likeCount: number;
   commentCount: number;
+  viewCount: number;
   liked: boolean;
   saved: boolean;
   rel: Rel;

@@ -32,6 +32,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const [muted, setMuted] = useState(true);
   const [hub, setHub] = useState<null | { screen: string }>(null);
   const [postId, setPostId] = useState<number | null>(null);
+  const [commentsPostId, setCommentsPostId] = useState<number | null>(null);
   const [postMode, setPostMode] = useState<"comments" | "post" | "clip-comments">("comments");
   const [create, setCreate] = useState<null | { tab: "post" | "vibe" | "clip" }>(null);
   const [stories, setStories] = useState<null | { groups: StoryGroup[]; start: number; highlightId?: number; storyId?: number }>(null);
@@ -41,6 +42,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   // Every overlay keeps its own browser-history entry (see lib/backStack.ts), so a single
   // Back press closes just the top layer instead of leaving the app.
   const openPost = useCallback((id: number, mode: "comments" | "post" | "clip-comments" = "comments") => {
+    setCommentsPostId(null);
     setPostMode(mode);
     setPostId(id);
   }, []);
@@ -130,12 +132,13 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPending(null);
     setPostId(null);
+    setCommentsPostId(null);
     setUsers(null);
     setSharing(null);
     setChatSearch("");
   }, [pathname]);
 
-  const overlayOpen = postId !== null || users !== null || create !== null || stories !== null || sharing !== null || hub !== null;
+  const overlayOpen = postId !== null || commentsPostId !== null || users !== null || create !== null || stories !== null || sharing !== null || hub !== null;
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("gs:overlay", { detail: overlayOpen }));
     document.documentElement.classList.toggle("overlay-open", overlayOpen);
@@ -587,7 +590,8 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         </main>
       </div>
 
-      {postId !== null && <PostModal id={postId} mode={postMode} onClose={() => setPostId(null)} />}
+      {postId !== null && <PostModal id={postId} mode={postMode} onClose={() => { setPostId(null); setCommentsPostId(null); }} onOpenComments={postMode === "post" ? () => setCommentsPostId(postId) : undefined} />}
+      {commentsPostId !== null && <PostModal id={commentsPostId} mode="comments" onClose={() => setCommentsPostId(null)} />}
       {create && <CreateModal tab={create.tab} onClose={() => setCreate(null)} />}
       {stories && <StoryViewer groups={stories.groups} start={stories.start} highlightId={stories.highlightId} storyId={stories.storyId} onClose={() => setStories(null)} />}
       {users && <UsersModal title={users.title} url={users.url} onClose={() => setUsers(null)} />}

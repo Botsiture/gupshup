@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { api, timeAgo } from "@/lib/client";
+import { api, compact, timeAgo } from "@/lib/client";
 import type { CommentDTO, PostDTO } from "@/lib/types";
 import { useApp } from "./app";
 import { LikesLine, PostMedia, usePostActions } from "./PostCard";
@@ -35,9 +35,10 @@ function CommentRow({ c, reply, canDelete, onReply, onLike, onDelete }: { c: Com
   );
 }
 
-function Detail({ post, onClose, mode = "comments" }: {
+function Detail({ post, onClose, onOpenComments, mode = "comments" }: {
   post: PostDTO;
   onClose?: () => void;
+  onOpenComments?: () => void;
   mode?: "comments" | "post" | "clip-comments";
 }) {
   const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, onClose);
@@ -46,6 +47,8 @@ function Detail({ post, onClose, mode = "comments" }: {
   const [replyTo, setReplyTo] = useState<CommentDTO | null>(null);
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [sortMode, setSortMode] = useState<"for-you" | "newest">("for-you");
+  const [sortOpen, setSortOpen] = useState(false);
   const commentLikeBusy = useRef(new Set<number>());
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -103,7 +106,10 @@ function Detail({ post, onClose, mode = "comments" }: {
     input.current?.focus();
   };
 
-  const tops = (comments ?? []).filter((c) => !c.parentId);
+  const tops = (comments ?? []).filter((c) => !c.parentId).slice().sort((a, b) => {
+    if (sortMode === "newest") return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    return b.likeCount - a.likeCount || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
   const kids = (id: number) => (comments ?? []).filter((c) => c.parentId === id);
   const canDel = (c: CommentDTO) => c.userId === app.me.id || mine;
 
@@ -111,28 +117,43 @@ function Detail({ post, onClose, mode = "comments" }: {
     <div className={"pd pd-" + mode}>
       {mode === "post" && (
         <div className="pd-topbar">
-          <button type="button" className="pd-back" aria-label="Back to posts" onClick={onClose}><Icon n="back" /></button>
+          <button type="button" className="pd-back" aria-label="Back to profile" onClick={onClose}><Icon n="back" /></button>
           <strong>Posts</strong><span />
         </div>
       )}
-      {mode === "post" && <PostMedia post={p} onLike={() => like(true)} fill />}
-      <div className="pd-r">
-        {mode === "clip-comments" ? (
-          <div className="ph comment-sheet-head">
-            <strong>Comments</strong><span style={{ flex: 1 }} />
-            <button className="act" aria-label="Options" onClick={openMenu}><Icon n="more" /></button>
-            {onClose && <button className="xbtn" aria-label="Close comments" onClick={onClose}><Icon n="close" /></button>}
+      {mode === "post" && (
+        <>
+          <div className="pd-insights-row">
+            <span>{p.kind === "reel" ? compact(p.viewCount ?? 0) + " views" : compact(p.likeCount) + " likes · " + compact(p.commentCount) + " comments"}</span>
+            <span className="pd-date">{timeAgo(p.createdAt)}</span>
           </div>
-        ) : (
-          <div className="ph" style={{ borderBottom: "1px solid var(--ln)" }}>
-            <Link href={`/${p.username}`} onClick={onClose}><Avatar u={p} size={38} /></Link>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <Link href={`/${p.username}`} onClick={onClose}><b>{p.username}<VB show={p.verified} /></b></Link>
+          <div className="pd-author-head">
+            <Link href={"/" + p.username} onClick={onClose}><Avatar u={p} size={38} /></Link>
+            <div className="pd-author-copy">
+              <Link href={"/" + p.username} onClick={onClose}><b>{p.username}<VB show={p.verified} /></b></Link>
               <small>{p.location ?? timeAgo(p.createdAt)}</small>
             </div>
             {!mine && p.rel === "none" && <FollowBtn username={p.username} rel={p.rel} />}
-            <button className="act" aria-label="Options" onClick={openMenu}><Icon n="more" /></button>
-            {onClose && <button className="xbtn" aria-label="Close" onClick={onClose}><Icon n="close" /></button>}
+            <button type="button" className="act" aria-label="Options" onClick={openMenu}><Icon n="more" /></button>
+          </div>
+          <PostMedia post={p} onLike={() => like(true)} fill />
+        </>
+      )}
+      <div className="pd-r">
+        {mode !== "post" && (
+          <div className="ph comment-sheet-head">
+            <strong>Comments</strong>
+            <button type="button" className={"cm-sort-trigger" + (sortOpen ? " open" : "")} onClick={() => setSortOpen((v) => !v)} aria-expanded={sortOpen}>
+              {sortMode === "for-you" ? "For you" : "Newest"} <span aria-hidden="true">⌄</span>
+            </button>
+            <button type="button" className="act cm-more" aria-label="Options" onClick={openMenu}><Icon n="more" /></button>
+            {onClose && <button type="button" className="xbtn" aria-label="Close comments" onClick={onClose}><Icon n="close" /></button>}
+          </div>
+        )}
+        {sortOpen && mode !== "post" && (
+          <div className="cm-sort-menu">
+            <button type="button" className={sortMode === "for-you" ? "on" : ""} onClick={() => { setSortMode("for-you"); setSortOpen(false); }}>For you</button>
+            <button type="button" className={sortMode === "newest" ? "on" : ""} onClick={() => { setSortMode("newest"); setSortOpen(false); }}>Newest</button>
           </div>
         )}
         <div className="pd-c" ref={list}>
@@ -162,6 +183,11 @@ function Detail({ post, onClose, mode = "comments" }: {
             <p className="sub" style={{ textAlign: "center", padding: 20 }}>Comments are turned off for this post</p>
           ) : tops.length === 0 ? (
             <p className="sub" style={{ textAlign: "center", padding: "30px 0" }}>No comments yet — start the conversation</p>
+          ) : mode === "post" ? (
+            <>
+              {tops.slice(0, 2).map((c) => <CommentRow key={c.id} c={c} canDelete={canDel(c)} onReply={() => reply(c)} onLike={() => likeC(c)} onDelete={() => delC(c)} />)}
+              {p.commentCount > 0 && <button type="button" className="pd-view-comments" onClick={onOpenComments}>View all {compact(p.commentCount)} comments</button>}
+            </>
           ) : (
             tops.map((c) => {
               const ks = kids(c.id);
@@ -170,7 +196,7 @@ function Detail({ post, onClose, mode = "comments" }: {
                 <div key={c.id}>
                   <CommentRow c={c} canDelete={canDel(c)} onReply={() => reply(c)} onLike={() => likeC(c)} onDelete={() => delC(c)} />
                   {ks.length > 0 && !isOpen && (
-                    <button className="sub rep" style={{ display: "block", margin: "-6px 0 12px 44px", fontWeight: 600 }} onClick={() => setOpen(new Set(open).add(c.id))}>
+                    <button type="button" className="sub rep cm-view-replies" onClick={() => setOpen(new Set(open).add(c.id))}>
                       View {ks.length} {ks.length === 1 ? "reply" : "replies"}
                     </button>
                   )}
@@ -185,7 +211,7 @@ function Detail({ post, onClose, mode = "comments" }: {
             <button className={"act" + (p.liked ? " liked" : "")} aria-label="Like" onClick={() => like(!p.liked)}>
               <Icon n="heart" />
             </button>
-            <button className="act" aria-label="Comment" onClick={() => input.current?.focus()}>
+            <button className="act" aria-label="Comment" onClick={() => mode === "post" ? onOpenComments?.() : input.current?.focus()}>
               <Icon n="comment" />
             </button>
             <button className="act" aria-label="Share" onClick={() => app.share(p.id)}>
@@ -200,7 +226,7 @@ function Detail({ post, onClose, mode = "comments" }: {
             <LikesLine p={p} mine={mine} />
             <div className="sub" style={{ fontSize: 11.5, marginTop: 2 }}>{timeAgo(p.createdAt)} ago</div>
           </div>
-          {!p.commentsOff && (
+          {mode !== "post" && !p.commentsOff && (
             <div className="cm-quick" role="group" aria-label="Quick reactions">
               {["❤️", "🙌", "🔥", "🥰", "😮", "😢", "👏", "🤩", "😂"].map((emoji) => (
                 <button
@@ -219,9 +245,10 @@ function Detail({ post, onClose, mode = "comments" }: {
               ))}
             </div>
           )}
-          {!p.commentsOff && (
-            <form className="cmtbox" style={{ padding: "0 8px" }} onSubmit={send}>
-              <input ref={input} className="inp" placeholder={replyTo ? `Reply to @${replyTo.username}…` : "Write a comment…"} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
+          {mode !== "post" && !p.commentsOff && (
+            <form className="cmtbox cm-composer" onSubmit={send}>
+              <Avatar u={app.me} size={30} />
+              <input ref={input} className="inp" placeholder={replyTo ? `Reply to @${replyTo.username}…` : "Add a comment…"} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
               {replyTo && (
                 <button type="button" className="xbtn" aria-label="Reply cancel" onClick={() => { setReplyTo(null); setText(""); }}>
                   <Icon n="close" />
@@ -237,9 +264,10 @@ function Detail({ post, onClose, mode = "comments" }: {
   );
 }
 
-export function PostDetail({ id, onClose, mode = "comments" }: {
+export function PostDetail({ id, onClose, onOpenComments, mode = "comments" }: {
   id: number;
   onClose?: () => void;
+  onOpenComments?: () => void;
   mode?: "comments" | "post" | "clip-comments";
 }) {
   const [post, setPost] = useState<PostDTO | null>(null);
@@ -253,6 +281,21 @@ export function PostDetail({ id, onClose, mode = "comments" }: {
       .then((d) => setPost(d.post))
       .catch((e) => setErr(e.message));
   }, [id]);
+
+  useEffect(() => {
+    if (mode !== "post" || post?.kind !== "reel") return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      api<{ viewCount: number }>("/posts/" + id + "/view", { method: "POST" })
+        .then((d) => {
+          if (!live) return;
+          setPost((current) => current ? { ...current, viewCount: d.viewCount } : current);
+          window.dispatchEvent(new Event("gs:views"));
+        })
+        .catch(() => {});
+    }, 2500);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [id, mode, post?.kind]);
   if (err)
     return (
       <div className="empty">
@@ -262,18 +305,19 @@ export function PostDetail({ id, onClose, mode = "comments" }: {
       </div>
     );
   if (!post) return <div style={{ minHeight: 300, display: "grid", placeItems: "center" }}><Spinner /></div>;
-  return <Detail post={post} onClose={onClose} mode={mode} />;
+  return <Detail post={post} onClose={onClose} onOpenComments={onOpenComments} mode={mode} />;
 }
 
-export default function PostModal({ id, mode = "comments", onClose }: {
+export default function PostModal({ id, mode = "comments", onClose, onOpenComments }: {
   id: number;
   mode?: "comments" | "post" | "clip-comments";
   onClose: () => void;
+  onOpenComments?: () => void;
 }) {
   const className = mode === "post" ? "post-mode" : mode === "clip-comments" ? "clip-comments-mode" : "comments-mode";
   return (
     <Modal onClose={onClose} width={1040} className={className}>
-      <PostDetail id={id} onClose={onClose} mode={mode} />
+      <PostDetail id={id} onClose={onClose} onOpenComments={onOpenComments} mode={mode} />
     </Modal>
   );
 }

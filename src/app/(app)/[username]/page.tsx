@@ -95,10 +95,8 @@ export default function ProfilePage() {
   const [data, setData] = useState<{ user: Profile; canView: boolean; isMe: boolean; highlights: HL[] } | null>(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("posts");
-  const [tabDir, setTabDir] = useState<"next" | "prev" | "none">("none");
   // A profile tab (Clips / Saved / Tagged) adds a history entry; Back returns to Posts.
   useBackLayer(tab !== "posts", () => setTab("posts"));
-  const tabContentRef = useRef<HTMLDivElement>(null);
   const profileTouch = useRef<{ x: number; y: number; dx: number; horizontal: boolean | null; width: number } | null>(null);
   const [menu, setMenu] = useState(false);
   const [maker, setMaker] = useState(false);
@@ -125,6 +123,7 @@ export default function ProfilePage() {
   useEvent("gs:posted", load);
   useEvent("gs:stories", load);
   useEvent("gs:refresh", load);
+  useEvent("gs:views", load);
   useEffect(() => {
     // Open the highlight creator when returning from the story "Add to highlights" action.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -363,14 +362,7 @@ export default function ProfilePage() {
   ] as [string, string, string][];
 
 
-  const switchTab = (next: string) => {
-    const available = tabs.map(([key]) => key);
-    const from = available.indexOf(tab);
-    const to = available.indexOf(next);
-    if (from === to) return;
-    setTabDir(to > from ? "next" : "prev");
-    setTab(next);
-  };
+  const switchTab = (next: string) => setTab((current) => current === next ? current : next);
   const onProfileTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
     if (event.touches.length !== 1) return;
     const touch = event.touches[0];
@@ -386,51 +378,17 @@ export default function ProfilePage() {
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
       start.horizontal = Math.abs(dx) > Math.abs(dy) * 1.15;
     }
-    if (!start.horizontal) return;
-    start.dx = dx;
-    const available = tabs.map(([key]) => key);
-    const current = available.indexOf(tab);
-    const direction = dx < 0 ? 1 : -1;
-    const target = current + direction;
-    const edge = target < 0 || target >= available.length;
-    const offset = edge ? dx * 0.25 : dx * 0.95;
-    const el = tabContentRef.current;
-    if (el) {
-      el.style.transition = "none";
-      el.style.transform = `translate3d(${offset}px,0,0)`;
-      el.style.opacity = String(Math.max(0.6, 1 - Math.abs(offset) / (start.width * 1.5)));
-    }
+    if (start.horizontal) start.dx = dx;
   };
   const onProfileTouchEnd = () => {
     const start = profileTouch.current;
     profileTouch.current = null;
-    if (!start) return;
-    const el = tabContentRef.current;
-    const reset = (transition = "transform .28s cubic-bezier(.22,1,.36,1), opacity .28s") => {
-      if (!el) return;
-      el.style.transition = transition;
-      el.style.transform = "";
-      el.style.opacity = "";
-    };
-    if (!start.horizontal) return;
+    if (!start?.horizontal || Math.abs(start.dx) < 55) return;
     const available = tabs.map(([key]) => key);
     const current = available.indexOf(tab);
     const direction = start.dx < 0 ? 1 : -1;
     const target = current + direction;
-    if (Math.abs(start.dx) >= 55 && current >= 0 && target >= 0 && target < available.length) {
-      if (el) {
-        el.style.transition = "transform .15s ease-out, opacity .15s";
-        el.style.transform = `translate3d(${direction > 0 ? -start.width * 0.25 : start.width * 0.25}px,0,0)`;
-        el.style.opacity = "0.35";
-      }
-      setTabDir(direction > 0 ? "next" : "prev");
-      window.setTimeout(() => {
-        reset("");
-        setTab(available[target]);
-      }, 120);
-      return;
-    }
-    reset();
+    if (current >= 0 && target >= 0 && target < available.length) setTab(available[target]);
   };
 
   return (
@@ -550,7 +508,7 @@ export default function ProfilePage() {
               ))}
             </Liquid>
           </div>
-          <div className={"profile-tab-content tab-" + tabDir} key={tab} ref={tabContentRef}>
+          <div className="profile-tab-content" key={tab}>
             {loading ? (
               <Spinner />
             ) : items.length === 0 ? (
@@ -564,7 +522,7 @@ export default function ProfilePage() {
                 </Empty>
               </div>
             ) : (
-              <PostGrid items={items} />
+              <PostGrid items={items} showViews={tab === "clips"} />
             )}
             {hasMore && <div ref={sentinel}><Spinner /></div>}
           </div>

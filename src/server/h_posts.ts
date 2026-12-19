@@ -2,7 +2,7 @@
 import { and, eq, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { commentLikes, comments, likes, postMedia, posts, saves, postPollVotes } from "@/db/schema";
+import { commentLikes, comments, likes, postMedia, posts, saves, postPollVotes, postViews } from "@/db/schema";
 import { HttpError, canViewPost, listPosts, mentionNotify, mutedPostFilter, notify, q, q1, userSettings } from "./q";
 import { route } from "./registry";
 
@@ -127,6 +127,17 @@ route("GET", "/posts/:id", async (c) => {
   const [post] = await listPosts(c.me.id, sql`p.id=${Number(c.params.id)}`, sql`p.id`, 1);
   if (!post) throw new HttpError(404, "Post not found or private");
   return { post };
+});
+
+route("POST", "/posts/:id/view", async (c) => {
+  const id = Number(c.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "Invalid clip.");
+  if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Clip not found.");
+  const post = await q1<{ kind: string }>(sql`select kind from posts where id=${id}`);
+  if (post?.kind !== "reel") throw new HttpError(400, "Views are only tracked for clips.");
+  await db.insert(postViews).values({ postId: id, userId: c.me.id }).onConflictDoNothing();
+  const total = await q1<{ n: number }>(sql`select count(*)::int as n from post_views where post_id=${id}`);
+  return { viewCount: total?.n ?? 0 };
 });
 
 route("PATCH", "/posts/:id", async (c) => {

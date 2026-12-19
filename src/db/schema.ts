@@ -90,6 +90,12 @@ export const likes = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.postId] }), index("likes_post_idx").on(t.postId)],
 );
 
+export const postViews = pgTable(
+  "post_views",
+  { postId: pid("post_id"), userId: uid("user_id"), createdAt: ts("created_at") },
+  (t) => [primaryKey({ columns: [t.postId, t.userId] }), index("post_views_user_idx").on(t.userId)],
+);
+
 export const comments = pgTable(
   "comments",
   {

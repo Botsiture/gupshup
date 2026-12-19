@@ -60,6 +60,7 @@ export function listPosts(v: number, where: SQL, order: SQL, limit: number, offs
       (select option_index from post_poll_votes where post_id=p.id and user_id=${v} limit 1) as "myPollVote",
       (select count(*) from likes l where l.post_id=p.id)::int as "likeCount",
       (select count(*) from comments c where c.post_id=p.id)::int as "commentCount",
+      (select count(*) from post_views pv where pv.post_id=p.id)::int as "viewCount",
       exists(select 1 from likes l where l.post_id=p.id and l.user_id=${v}) as liked,
       exists(select 1 from saves s where s.post_id=p.id and s.user_id=${v}) as saved,
       ${relOf(v, sql`u.id`)} as rel,
