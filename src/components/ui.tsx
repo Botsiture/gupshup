@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNo
 import { api, FILTERS } from "@/lib/client";
 import type { Rel } from "@/lib/types";
 import { useBackLayer } from "@/lib/backStack";
+import { canGather, gatherPage } from "./liquid-glass/glass-gather";
 import { useApp } from "./app";
 
 /* ---------- icons ---------- */
@@ -427,21 +428,18 @@ export function dispatchFollow(username: string, rel: Rel, prev: Rel) {
 }
 
 /** A neutral white ring that expands from a primary action button (never a coloured page overlay). */
+function pulsePoint(origin: Element | { x: number; y: number }) {
+  if (origin instanceof Element) {
+    const rect = origin.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, target: origin as Element | null };
+  }
+  return { x: origin.x, y: origin.y, target: null as Element | null };
+}
+
 export function successPulse(origin: Element | { x: number; y: number } | null | undefined) {
   if (!origin || typeof document === "undefined") return;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("calm")) return;
-  let x: number;
-  let y: number;
-  let target: Element | null = null;
-  if (origin instanceof Element) {
-    const rect = origin.getBoundingClientRect();
-    x = rect.left + rect.width / 2;
-    y = rect.top + rect.height / 2;
-    target = origin;
-  } else {
-    x = origin.x;
-    y = origin.y;
-  }
+  const { x, y, target } = pulsePoint(origin);
   const ring = document.createElement("span");
   ring.className = "sxp";
   ring.setAttribute("aria-hidden", "true");
@@ -459,6 +457,33 @@ export function successPulse(origin: Element | { x: number; y: number } | null |
     }
   } catch {
     /* older browser without WAAPI: the ring alone plays */
+  }
+}
+
+/**
+ * Success on a big primary action (Follow on a profile, Send on the share sheet): the neutral
+ * full-page wave — the page leans towards the button and one uncoloured ripple runs out of it.
+ * Falls back to the small ring when WebGL2 or motion is unavailable.
+ */
+export function actionWave(origin: Element | { x: number; y: number } | null | undefined) {
+  if (!origin || typeof document === "undefined") return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("calm")) return;
+  const { x, y, target } = pulsePoint(origin);
+  const button = (target?.closest?.("button") ?? target) as HTMLElement | null;
+  const started = canGather() ? gatherPage({ x, y }, { split: 0, keep: button && button.isConnected ? button : undefined }) : null;
+  if (!started) {
+    successPulse({ x, y });
+    return;
+  }
+  try {
+    if (button && typeof button.animate === "function") {
+      button.animate(
+        [{ transform: "scale(1)" }, { transform: "scale(.95)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }],
+        { duration: 360, easing: "cubic-bezier(.22,1.4,.36,1)" },
+      );
+    }
+  } catch {
+    /* older browser without WAAPI: the wave alone plays */
   }
 }
 

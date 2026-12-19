@@ -12,11 +12,24 @@ export class HttpError extends Error {
 }
 
 const TS = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?\+00$/;
-export async function q<T = any>(query: SQL): Promise<T[]> {
-  const rows = (await db.execute(query)).rows as Record<string, any>[];
+function fixRows<T>(rows: Record<string, any>[]): T[] {
   // timestamptz comes back as "YYYY-MM-DD HH:mm:ss+00" – make it a proper ISO string (Safari-safe)
   for (const r of rows) for (const k in r) if (typeof r[k] === "string" && TS.test(r[k])) r[k] = r[k].replace(" ", "T").replace(/\+00$/, "Z");
   return rows as T[];
+}
+export async function q<T = any>(query: SQL): Promise<T[]> {
+  // Cloudflare Hyperdrive caches read-only queries for up to 60s and never invalidates them on
+  // writes, so a SELECT right after an UPDATE could return the previous row (settings, profile
+  // privacy, follow state, counts all bounced back to the old value). A real volatile function
+  // in the statement marks it uncacheable, so every read here is live.
+  const fresh = sql`select _fresh.* from (${query}) as _fresh where random() >= 0`;
+  const rows = (await db.execute(fresh)).rows as Record<string, any>[];
+  return fixRows<T>(rows);
+}
+/** For writes that RETURN rows (INSERT/UPDATE ... RETURNING): never wrapped as a sub-select, never cached. */
+export async function w1<T = any>(query: SQL): Promise<T | undefined> {
+  const rows = (await db.execute(query)).rows as Record<string, any>[];
+  return fixRows<T>(rows)[0];
 }
 export async function q1<T = any>(query: SQL): Promise<T | undefined> {
   return (await q<T>(query))[0];

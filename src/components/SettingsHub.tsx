@@ -96,6 +96,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
   const [settings, setSettings] = useState<UserSettings>(() => normalize(me.settings));
   const settingsRef = useRef(settings);
   const pendingSettings = useRef(0);
+  const settingsSeq = useRef(0);
   const settingsQueue = useRef<Promise<boolean>>(Promise.resolve(true));
   const [accent] = useState(accentHex);
   const [cf, setCf] = useState<UserLite[] | null>(null);
@@ -153,18 +154,41 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef(0);
+  const closingRef = useRef(false);
+  const closeHubRef = useRef<() => void>(() => {});
   useEffect(() => {
-    const key = pushBackLayer(() => onCloseRef.current());
+    const key = pushBackLayer(() => closeHubRef.current());
     layerKeys.current = [key];
     const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      window.clearTimeout(closeTimer.current);
       document.body.style.overflow = oldOverflow;
       const keys = layerKeys.current;
       layerKeys.current = [];
       keys.forEach((k) => closeBackLayer(k));
     };
   }, []);
+
+  const closeHub = () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    const keys = layerKeys.current;
+    layerKeys.current = [];
+    keys.forEach((k) => closeBackLayer(k));
+    setClosing(true);
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => {
+      closingRef.current = false;
+      setClosing(false);
+      onCloseRef.current();
+    }, 220);
+  };
+  useEffect(() => {
+    closeHubRef.current = closeHub;
+  });
 
   const pushScreen = (next: string) => {
     let key = "";
@@ -188,7 +212,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
     } else {
       keys.pop();
       if (key) closeBackLayer(key);
-      onClose();
+      closeHub();
     }
   };
   const goBackRef = useRef(goBack);
@@ -204,15 +228,9 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const closeHub = () => {
-    const keys = layerKeys.current;
-    layerKeys.current = [];
-    keys.forEach((k) => closeBackLayer(k));
-    onClose();
-  };
 
   // Settings saves are queued so a rapid tap (Close Friends -> Everyone) cannot let an
-  // older response overwrite the latest choice.
+  // older response overwrite the latest choice; only the newest request's answer is applied.
   const patchSettings = (patch: Partial<UserSettings>): Promise<boolean> => {
     const previous = settingsRef.current;
     const optimistic = { ...previous, ...patch };
@@ -220,11 +238,12 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
     setSettings(optimistic);
     patchMe({ settings: optimistic });
     pendingSettings.current += 1;
+    const seq = ++settingsSeq.current;
     const run = async (): Promise<boolean> => {
       try {
         const d = await api<{ settings: UserSettings }>("/me/settings", { method: "PATCH", body: patch });
         pendingSettings.current = Math.max(0, pendingSettings.current - 1);
-        if (pendingSettings.current === 0) {
+        if (seq === settingsSeq.current) {
           const next = normalize(d.settings);
           settingsRef.current = next;
           setSettings(next);
@@ -233,7 +252,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
         return true;
       } catch (e) {
         pendingSettings.current = Math.max(0, pendingSettings.current - 1);
-        if (pendingSettings.current === 0) {
+        if (seq === settingsSeq.current) {
           settingsRef.current = previous;
           setSettings(previous);
           patchMe({ settings: previous });
@@ -247,25 +266,33 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
     return nextPromise;
   };
 
+  const privateSeq = useRef(0);
+  const hideLikesSeq = useRef(0);
   const setPrivate = async (v: boolean) => {
+    const seq = ++privateSeq.current;
     patchMe({ isPrivate: v });
     try {
       const d = await api<{ me: typeof me }>("/me", { method: "PATCH", body: { isPrivate: v } });
-      patchMe(d.me);
+      if (seq !== privateSeq.current) return;
+      patchMe({ isPrivate: d.me.isPrivate });
       toast(v ? "Your account is now private" : "Your account is now public");
     } catch (e) {
+      if (seq !== privateSeq.current) return;
       patchMe({ isPrivate: !v });
       toast((e as Error).message);
     }
   };
 
   const setHideLikes = async (v: boolean) => {
+    const seq = ++hideLikesSeq.current;
     patchMe({ hideLikes: v });
     try {
       const d = await api<{ me: typeof me }>("/me", { method: "PATCH", body: { hideLikes: v } });
-      patchMe(d.me);
+      if (seq !== hideLikesSeq.current) return;
+      patchMe({ hideLikes: d.me.hideLikes });
       toast(v ? "Like counts are now hidden" : "Like counts are now visible");
     } catch (e) {
+      if (seq !== hideLikesSeq.current) return;
       patchMe({ hideLikes: !v });
       toast((e as Error).message);
     }
@@ -553,7 +580,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
   );
 
   return (
-    <div className="hub-ov" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={"hub-ov open" + (closing ? " closing" : "")} onMouseDown={(e) => e.target === e.currentTarget && closeHub()}>
       <div className="hub" role="dialog" aria-modal="true" aria-label={title}>
         <div className="sh-head">
           <button className="sh-back" aria-label="Back" onClick={goBack}><Icon n="back" /></button>

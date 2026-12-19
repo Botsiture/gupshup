@@ -2,7 +2,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { conversations, highlightStories, highlightStoryViews, highlights, messageReactions, messages, reports, stories, storyViews } from "@/db/schema";
-import { HttpError, canViewPost, notify, q, q1, relOf, storyAudienceOk, userRow, userSettings, visible } from "./q";
+import { HttpError, canViewPost, notify, q, q1, relOf, storyAudienceOk, userRow, userSettings, visible, w1 } from "./q";
 import { route } from "./registry";
 
 /* ---------------- stories (vibes) ---------------- */
@@ -294,7 +294,7 @@ route("GET", "/notes", async (c) => {
 route("POST", "/notes", async (c) => {
   const text = String(c.body.text ?? "").trim();
   if (!text || text.length > 60) throw new HttpError(400, "A note must contain 1–60 characters.");
-  const note = await q1(sql`
+  const note = await w1(sql`
     insert into notes (user_id, text, created_at, expires_at)
     values (${c.me.id}, ${text}, now(), now() + interval '24 hours')
     on conflict (user_id) do update
@@ -529,7 +529,7 @@ route("POST", "/chats/:id/calls", async (c) => {
   `);
   if (active) throw new HttpError(409, "A call is already in progress.");
   const mode = c.body.mode === "video" ? "video" : "audio";
-  const call = await q1(sql`
+  const call = await w1(sql`
     insert into call_sessions (conversation_id, caller_id, callee_id, mode, status)
     values (${chatId}, ${c.me.id}, ${chat.other}, ${mode}, 'ringing')
     returning id, caller_id as "callerId", callee_id as "calleeId", mode, status

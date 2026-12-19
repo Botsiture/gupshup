@@ -304,6 +304,8 @@ export type GatherOptions = {
   above?: number
   /** The blur of the ring around the point, in CSS px (default `GATHER.haze`): a toast asks for a wider one. */
   haze?: number
+  /** How far apart the colours are read at the crest, in CSS px (default `GATHER.split`). `0` keeps the wave neutral (no colour fringe). */
+  split?: number
 }
 
 /** Where the page is, one frame of it: how far in, how soft the ring around the point is, where the crest is (CSS px from the point) and how strong. */
@@ -408,7 +410,7 @@ function play(
   const hazePx = (options.haze ?? GATHER.haze) * scale
   gl.uniform2f(at.uLean, pull, GATHER.falloff)
   gl.uniform4f(at.uWave, options.haze ?? GATHER.haze, GATHER.crest, GATHER.trough, GATHER.wake)
-  gl.uniform1f(at.uSplit, GATHER.split)
+  gl.uniform1f(at.uSplit, options.split ?? GATHER.split)
   // What is left as it is, is followed for as long as the picture is taken: a button that was
   // pressed changes its size as its label does (GlassActionButton), and the page must not cover it.
   const keepRadius = options.keep ? parseFloat(getComputedStyle(options.keep).borderTopLeftRadius) || 0 : 0

@@ -35,6 +35,7 @@ export type App = {
   muted: boolean;
   toggleMute: () => void;
   openSettings: (screen?: string) => void;
+  hubOpen: boolean;
 };
 
 export const AppCtx = createContext<App | null>(null);

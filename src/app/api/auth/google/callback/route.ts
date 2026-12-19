@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { hashPw, startSession } from "@/server/auth";
@@ -51,16 +51,16 @@ export async function GET(request: Request) {
   }
 
   const email = profile.email.trim().toLowerCase();
-  let user = await db.select({ id: users.id }).from(users).where(eq(users.googleId, profile.sub)).limit(1).then(rows => rows[0]);
+  let user = await db.select({ id: users.id }).from(users).where(and(eq(users.googleId, profile.sub), sql`random() >= 0`)).limit(1).then(rows => rows[0]);
   if (!user) {
-    user = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email}`).limit(1).then(rows => rows[0]);
+    user = await db.select({ id: users.id }).from(users).where(and(sql`lower(${users.email}) = ${email}`, sql`random() >= 0`)).limit(1).then(rows => rows[0]);
     if (user) {
       await db.update(users).set({ googleId: profile.sub, email }).where(eq(users.id, user.id));
     } else {
       const base = (email.split("@")[0].toLowerCase().replace(/[^a-z0-9_.]/g, "").replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "").slice(0, 18) || "pixora");
       let username = base;
       let suffix = 1;
-      while (await db.select({ id: users.id }).from(users).where(eq(users.username, username)).limit(1).then(rows => rows[0])) {
+      while (await db.select({ id: users.id }).from(users).where(and(eq(users.username, username), sql`random() >= 0`)).limit(1).then(rows => rows[0])) {
         username = `${base.slice(0, 18)}${suffix++}`;
       }
       const [created] = await db.insert(users).values({

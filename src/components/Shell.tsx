@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/client";
+import { markNav, tabOrder } from "@/lib/navTransition";
 import type { Counts, MeDTO, StoryGroup } from "@/lib/types";
 import { AppCtx, type App, type SettingsSummary } from "./app";
 import { Liquid } from "./Liquid";
@@ -181,29 +182,6 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     document.querySelectorAll<HTMLVideoElement>(".clips video").forEach((video) => video.pause());
   }, [overlayOpen, pathname]);
 
-  // Sliding page transitions for tab switches and swipes (mobile).
-  const prevPathRef = useRef<string | null>(null);
-  useEffect(() => {
-    const order = (p: string) =>
-      p === "/" ? 0
-        : p.startsWith("/explore") || p.startsWith("/tag") ? 1
-          : p.startsWith("/clips") ? 2
-            : p.startsWith("/messages") ? 3
-              : p === "/" + meUsername ? 4 : -1;
-    const prev = prevPathRef.current;
-    prevPathRef.current = pathname;
-    if (prev === null || prev === pathname) return;
-    const a = order(prev);
-    const b = order(pathname);
-    if (a < 0 || b < 0 || a === b) return;
-    const root = document.documentElement;
-    root.dataset.navDir = b > a ? "next" : "prev";
-    const timer = window.setTimeout(() => {
-      if (root.dataset.navDir) delete root.dataset.navDir;
-    }, 560);
-    return () => window.clearTimeout(timer);
-  }, [pathname, meUsername]);
-
   // Main-tab horizontal swipe with the page following the finger, plus pull-to-refresh.
   useEffect(() => {
     const view = viewRef.current;
@@ -377,12 +355,10 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
           }
           window.clearTimeout(resetTimer);
           resetTimer = window.setTimeout(() => {
-            document.documentElement.dataset.navDir = direction > 0 ? "next" : "prev";
+            // The page already followed the finger and slid out; let the next one settle in place.
+            markNav(routes[nextIndex], "none");
             router.push(routes[nextIndex]);
             clearPage(pageEl());
-            window.setTimeout(() => {
-              if (document.documentElement.dataset.navDir) delete document.documentElement.dataset.navDir;
-            }, 560);
           }, 150);
           return;
         }
@@ -487,8 +463,9 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       muted,
       toggleMute: () => setMuted((m) => !m),
       openSettings: (screen = "settings") => setHub({ screen }),
+      hubOpen: hub !== null,
     }),
-    [me, counts, summary, patchSummary, refreshSummary, chatSearch, refreshCounts, toast, muted, openPost, openUsers],
+    [me, counts, summary, patchSummary, refreshSummary, chatSearch, refreshCounts, toast, muted, openPost, openUsers, hub],
   );
 
   const derived =
@@ -558,7 +535,12 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
                 className={"nav" + (active === n.k ? " on" : "") + (n.hideM ? " hide-m" : "")}
                 aria-current={active === n.k ? "page" : undefined}
                 aria-label={n.label}
-                onClick={() => setPending(n.k)}
+                onClick={() => {
+                  const from = tabOrder(pathname, meUsername);
+                  const to = tabOrder(n.href, meUsername);
+                  markNav(n.href, from >= 0 && to >= 0 && from !== to ? (to > from ? "next" : "prev") : "none");
+                  setPending(n.k);
+                }}
               >
                 <Icon n={n.icon} />
                 <span>{n.label}</span>

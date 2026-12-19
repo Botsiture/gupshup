@@ -36,8 +36,8 @@ export default function AuthForm() {
             <button type="button" data-k="login" className={mode === "login" ? "on" : ""} onClick={() => { setMode("login"); setError(""); }}>Log in</button>
             <button type="button" data-k="signup" className={mode === "signup" ? "on" : ""} onClick={() => { setMode("signup"); setError(""); }}>Create account</button>
           </Liquid>
-          <form onSubmit={submit} style={{ marginTop: 18 }}>
-            {mode === "signup" && <label className="f rise">Full name
+          <form key={mode} className="auth-form" onSubmit={submit} style={{ marginTop: 18 }}>
+            {mode === "signup" && <label className="f">Full name
               <input className="inp" autoComplete="name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Your name" maxLength={50} required />
             </label>}
             <label className="f">Email address
@@ -51,6 +51,7 @@ export default function AuthForm() {
               {busy ? "Please wait…" : mode === "login" ? "Log in →" : "Create account →"}
             </button>
           </form>
+          <div className="auth-seq" key={mode + "-more"}>
           <div className="row" style={{ margin: "16px 0 12px", color: "var(--mu)", fontSize: 12 }}>
             <span style={{ flex: 1, height: 1, background: "var(--ln)" }} />OR<span style={{ flex: 1, height: 1, background: "var(--ln)" }} />
           </div>
@@ -61,6 +62,7 @@ export default function AuthForm() {
             Continue with Google
           </a>
           <p className="sub" style={{ textAlign: "center", marginTop: 14, fontSize: 12 }}>By continuing, you agree to use Pixora responsibly.</p>
+          </div>
         </div>
       </div>
     </>

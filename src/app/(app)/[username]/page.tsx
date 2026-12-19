@@ -9,7 +9,7 @@ import { useApp } from "@/components/app";
 import { PostGrid } from "@/components/Grid";
 import { Liquid } from "@/components/Liquid";
 import ProfileMenu from "@/components/ProfileMenu";
-import { Avatar, ConfirmDialog, dispatchFollow, Empty, Icon, Menu, Modal, Rich, Spinner, successPulse, VB } from "@/components/ui";
+import { actionWave, Avatar, ConfirmDialog, dispatchFollow, Empty, Icon, Menu, Modal, Rich, Spinner, VB } from "@/components/ui";
 
 type Profile = {
   id: number;
@@ -201,7 +201,7 @@ export default function ProfilePage() {
     const prevRel = target.rel;
     const prevUser = { ...target };
     const nextRel: Rel = on ? (target.isPrivate ? "pending" : "accepted") : "none";
-    if (on && prevRel === "none") successPulse(button);
+    if (on && prevRel === "none") actionWave(button);
     const delta = (nextRel === "accepted" ? 1 : 0) - (prevRel === "accepted" ? 1 : 0);
     // Optimistic: the button and follower count change on the tap, before the server answers.
     setData((current) =>

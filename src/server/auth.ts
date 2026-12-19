@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { sessions, users } from "@/db/schema";
 
@@ -39,7 +39,7 @@ export async function getViewer(): Promise<Me | null> {
     .select({ u: users })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.token, t), gt(sessions.expiresAt, new Date())))
+    .where(and(eq(sessions.token, t), gt(sessions.expiresAt, new Date()), sql`random() >= 0`))
     .limit(1);
   return r[0]?.u ?? null;
 }

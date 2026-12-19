@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type UIEvent } from "react";
 import { api, timeAgo } from "@/lib/client";
 import type { UserLite } from "@/lib/types";
 import { useApp } from "./app";
-import { Avatar, FollowBtn, Icon, Modal, Spinner, successPulse, VB } from "./ui";
+import { actionWave, Avatar, FollowBtn, Icon, Modal, Spinner, VB } from "./ui";
 
 /* followers / following / likers / story viewers */
 export function UsersModal({ title, url, onClose }: { title: string; url: string; onClose: () => void }) {
@@ -151,10 +151,13 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
     if (!sel.length) return;
     const targets = [...sel];
     const text = note.trim();
+    const rect = button?.getBoundingClientRect();
+    const origin = rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
     // Instant: close the sheet and confirm on the tap; the requests finish in the background.
-    successPulse(button);
     onClose();
     toast(targets.length === 1 ? "Sent to 1 person" : `Sent to ${targets.length} people`);
+    // The neutral page wave runs on the page behind the sheet once it has closed.
+    if (origin) requestAnimationFrame(() => requestAnimationFrame(() => actionWave(origin)));
     window.dispatchEvent(new Event("gs:counts"));
     window.dispatchEvent(new Event("gs:chats"));
     (async () => {
