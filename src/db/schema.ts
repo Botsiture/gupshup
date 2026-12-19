@@ -9,6 +9,7 @@ import {
   index,
   uniqueIndex,
   jsonb,
+  uuid,
 } from "drizzle-orm/pg-core";
 
 const ts = (n: string) => timestamp(n, { withTimezone: true }).notNull().defaultNow();
@@ -92,8 +93,13 @@ export const likes = pgTable(
 
 export const postViews = pgTable(
   "post_views",
-  { postId: pid("post_id"), userId: uid("user_id"), createdAt: ts("created_at") },
-  (t) => [primaryKey({ columns: [t.postId, t.userId] }), index("post_views_user_idx").on(t.userId)],
+  {
+    postId: pid("post_id"),
+    userId: uid("user_id"),
+    sessionId: uuid("session_id").notNull().defaultRandom(),
+    createdAt: ts("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.sessionId] }), index("post_views_user_idx").on(t.userId), index("post_views_post_idx").on(t.postId)],
 );
 
 export const comments = pgTable(

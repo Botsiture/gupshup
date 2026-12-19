@@ -286,7 +286,10 @@ export function PostDetail({ id, onClose, onOpenComments, mode = "comments" }: {
     if (mode !== "post" || post?.kind !== "reel") return;
     let live = true;
     const timer = window.setTimeout(() => {
-      api<{ viewCount: number }>("/posts/" + id + "/view", { method: "POST" })
+      api<{ viewCount: number }>("/posts/" + id + "/view", {
+        method: "POST",
+        body: { sessionId: crypto.randomUUID() },
+      })
         .then((d) => {
           if (!live) return;
           setPost((current) => current ? { ...current, viewCount: d.viewCount } : current);

@@ -135,7 +135,11 @@ route("POST", "/posts/:id/view", async (c) => {
   if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Clip not found.");
   const post = await q1<{ kind: string }>(sql`select kind from posts where id=${id}`);
   if (post?.kind !== "reel") throw new HttpError(400, "Views are only tracked for clips.");
-  await db.insert(postViews).values({ postId: id, userId: c.me.id }).onConflictDoNothing();
+  const sessionId = String(c.body.sessionId ?? "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) {
+    throw new HttpError(400, "Invalid view session.");
+  }
+  await db.insert(postViews).values({ postId: id, userId: c.me.id, sessionId }).onConflictDoNothing();
   const total = await q1<{ n: number }>(sql`select count(*)::int as n from post_views where post_id=${id}`);
   return { viewCount: total?.n ?? 0 };
 });

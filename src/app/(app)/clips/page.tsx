@@ -32,6 +32,8 @@ const Clip = memo(function Clip({
   const [mediaError, setMediaError] = useState(false);
   const [viewCount, setViewCount] = useState(post.viewCount ?? 0);
   const viewReported = useRef(false);
+  const viewSessionId = useRef<string | null>(null);
+  const lastVideoTime = useRef(0);
   const last = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [rel, setRel] = useState(post.rel);
@@ -178,9 +180,16 @@ const Clip = memo(function Clip({
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
             if (bar.current && v.duration) bar.current.style.width = (v.currentTime / v.duration) * 100 + "%";
+            // A loop/replay starts a fresh view session. Opening comments does not reset it.
+            if (v.currentTime + 0.5 < lastVideoTime.current) {
+              viewReported.current = false;
+              viewSessionId.current = null;
+            }
+            lastVideoTime.current = v.currentTime;
             if (active && !paused && v.currentTime >= 2.5 && !viewReported.current) {
               viewReported.current = true;
-              api<{ viewCount: number }>("/posts/" + p.id + "/view", { method: "POST" })
+              const sessionId = viewSessionId.current ?? (viewSessionId.current = crypto.randomUUID());
+              api<{ viewCount: number }>("/posts/" + p.id + "/view", { method: "POST", body: { sessionId } })
                 .then((result) => {
                   setViewCount(result.viewCount);
                   window.dispatchEvent(new Event("gs:views"));
