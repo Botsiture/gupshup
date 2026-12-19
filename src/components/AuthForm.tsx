@@ -28,9 +28,8 @@ export default function AuthForm() {
       <div className="auth">
         <div className="auth-c glass rise">
           <div className="auth-hero">
-            <div className="logo">P</div>
-            <h1>Pixora</h1>
-            <p className="sub">Your social world — photos, stories, clips and messages.</p>
+            <img className="auth-logo" src="/pixora-login-mark.svg" alt="Pixora" width={96} height={96} />
+            <h1 className="auth-wordmark">Pixora</h1>
           </div>
           <Liquid activeKey={mode} className="seg full" label="Authentication">
             <button type="button" data-k="login" className={mode === "login" ? "on" : ""} onClick={() => { setMode("login"); setError(""); }}>Log in</button>
@@ -61,7 +60,7 @@ export default function AuthForm() {
             <svg width="19" height="19" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.75 7.18l7.73 6C44.43 37.98 46.98 31.9 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.55 2.56 10.78z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.44-4.89 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
             Continue with Google
           </a>
-          <p className="sub" style={{ textAlign: "center", marginTop: 14, fontSize: 12 }}>By continuing, you agree to use Pixora responsibly.</p>
+          <p className="auth-privacy"><a href="/privacy">Privacy Policy</a></p>
           </div>
         </div>
       </div>
