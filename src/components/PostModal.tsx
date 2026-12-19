@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, compact, timeAgo } from "@/lib/client";
 import type { CommentDTO, PostDTO } from "@/lib/types";
 import { useApp } from "./app";
@@ -42,6 +42,11 @@ function Detail({ post, onClose, onOpenComments, mode = "comments" }: {
   mode?: "comments" | "post" | "clip-comments";
 }) {
   const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, onClose);
+  const recordReelView = useCallback((sessionId: string) => {
+    api<{ viewCount: number }>("/posts/" + p.id + "/view", { method: "POST", body: { sessionId } })
+      .then(() => window.dispatchEvent(new Event("gs:views")))
+      .catch(() => {});
+  }, [p.id]);
   const [comments, setComments] = useState<CommentDTO[] | null>(null);
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<CommentDTO | null>(null);
@@ -136,7 +141,7 @@ function Detail({ post, onClose, onOpenComments, mode = "comments" }: {
             {!mine && p.rel === "none" && <FollowBtn username={p.username} rel={p.rel} />}
             <button type="button" className="act" aria-label="Options" onClick={openMenu}><Icon n="more" /></button>
           </div>
-          <PostMedia post={p} onLike={() => like(true)} fill />
+          <PostMedia post={p} onLike={() => like(true)} onView={recordReelView} fill />
         </>
       )}
       <div className="pd-r">
@@ -282,23 +287,6 @@ export function PostDetail({ id, onClose, onOpenComments, mode = "comments" }: {
       .catch((e) => setErr(e.message));
   }, [id]);
 
-  useEffect(() => {
-    if (mode !== "post" || post?.kind !== "reel") return;
-    let live = true;
-    const timer = window.setTimeout(() => {
-      api<{ viewCount: number }>("/posts/" + id + "/view", {
-        method: "POST",
-        body: { sessionId: crypto.randomUUID() },
-      })
-        .then((d) => {
-          if (!live) return;
-          setPost((current) => current ? { ...current, viewCount: d.viewCount } : current);
-          window.dispatchEvent(new Event("gs:views"));
-        })
-        .catch(() => {});
-    }, 2500);
-    return () => { live = false; window.clearTimeout(timer); };
-  }, [id, mode, post?.kind]);
   if (err)
     return (
       <div className="empty">

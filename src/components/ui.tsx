@@ -543,8 +543,11 @@ export function FollowBtn({ username, rel, onChange, big }: { username: string; 
 }
 
 /* ---------- video that plays only while on screen ---------- */
-export function AutoVideo({ src, filter, className, threshold = 0.6 }: { src: string; filter?: string; className?: string; threshold?: number }) {
+export function AutoVideo({ src, filter, className, threshold = 0.6, onView }: { src: string; filter?: string; className?: string; threshold?: number; onView?: (sessionId: string) => void }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const viewReported = useRef(false);
+  const viewSessionId = useRef<string | null>(null);
+  const lastVideoTime = useRef(0);
   const { muted } = useApp();
   useEffect(() => {
     const v = ref.current;
@@ -593,6 +596,19 @@ export function AutoVideo({ src, filter, className, threshold = 0.6 }: { src: st
       loop
       playsInline
       preload="none"
+      onTimeUpdate={(event) => {
+        const video = event.currentTarget;
+        if (video.currentTime + 0.5 < lastVideoTime.current) {
+          viewReported.current = false;
+          viewSessionId.current = null;
+        }
+        lastVideoTime.current = video.currentTime;
+        if (onView && !video.paused && !document.hidden && video.currentTime >= 2.5 && !viewReported.current) {
+          viewReported.current = true;
+          const sessionId = viewSessionId.current ?? (viewSessionId.current = crypto.randomUUID());
+          onView(sessionId);
+        }
+      }}
       style={filter && filter !== "none" ? { filter: FILTERS[filter]?.css } : undefined}
     />
   );

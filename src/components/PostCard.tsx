@@ -7,7 +7,7 @@ import { useApp } from "./app";
 import { AutoVideo, Avatar, ConfirmDialog, dispatchFollow, Icon, Menu, Modal, Rich, VB } from "./ui";
 
 /* ---------- carousel (native scroll-snap = buttery on touch) ---------- */
-export function PostMedia({ post, onLike, fill }: { post: PostDTO; onLike: () => void; fill?: boolean }) {
+export function PostMedia({ post, onLike, fill, onView }: { post: PostDTO; onLike: () => void; fill?: boolean; onView?: (sessionId: string) => void }) {
   const car = useRef<HTMLDivElement>(null);
   const [idx, setIdx] = useState(0);
   const [burst, setBurst] = useState(0);
@@ -45,7 +45,7 @@ export function PostMedia({ post, onLike, fill }: { post: PostDTO; onLike: () =>
       <div className="car" ref={car} onScroll={onScroll}>
         {post.media.map((m, i) =>
           m.type === "video" ? (
-            <AutoVideo key={i} src={m.url} filter={post.filter} />
+            <AutoVideo key={i} src={m.url} filter={post.filter} onView={onView} />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img key={i} src={m.url} alt={`Post by ${post.username}`} loading="lazy" decoding="async" draggable={false} style={st} />
