@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { and, eq, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { blocks, closeFriends, follows, reports, users } from "@/db/schema";
+import { blocks, closeFriends, favorites, follows, mutes, reports, users } from "@/db/schema";
 import { checkPw, endSession, hashPw, startSession } from "./auth";
-import { HttpError, counts, listPosts, meInfo, notify, q, q1, relOf, userRow, visible } from "./q";
+import { HttpError, counts, listPosts, meInfo, notify, q, q1, relOf, storyAudienceOk, userRow, userSettings, visible } from "./q";
 import { route } from "./registry";
 
 const USERNAME = /^[a-z0-9_.]{3,24}$/;
@@ -86,6 +86,106 @@ route("PATCH", "/me", async (c) => {
   return meInfo(c.me.id);
 });
 
+route("PATCH", "/me/settings", async (c) => {
+  const b = c.body && typeof c.body === "object" ? c.body : {};
+  const next: Record<string, unknown> = {};
+  for (const key of ["allowComments", "allowTags", "allowStoryReplies", "allowSharing", "notifyLikes", "notifyComments", "notifyFollows", "notifyStoryLikes"] as const) {
+    if (typeof b[key] === "boolean") next[key] = b[key];
+  }
+  if (b.storyAudience === "everyone" || b.storyAudience === "close_friends") next.storyAudience = b.storyAudience;
+  if (Array.isArray(b.mutedWords)) {
+    next.mutedWords = [...new Set(b.mutedWords.map((w: unknown) => String(w).trim().toLowerCase()).filter((w: string) => w.length >= 2 && w.length <= 30))].slice(0, 20);
+  }
+  if (Object.keys(next).length) {
+    await db.execute(sql`update users set settings = coalesce(settings, '{}'::jsonb) || ${JSON.stringify(next)}::jsonb where id=${c.me.id}`);
+  }
+  const settings = await userSettings(c.me.id);
+  return { settings };
+});
+
+/* ---------------- settings & activity ---------------- */
+route("GET", "/settings/summary", async (c) => {
+  const v = c.me.id;
+  const row = await q1(sql`
+    select
+      (select count(*) from close_friends where user_id=${v})::int as "closeFriends",
+      (select count(*) from blocks where blocker_id=${v})::int as blocked,
+      (select count(*) from mutes where user_id=${v})::int as muted,
+      (select count(*) from favorites where user_id=${v})::int as favorites,
+      (select count(*) from saves where user_id=${v})::int as saved,
+      (select count(*) from stories where user_id=${v})::int as archived,
+      (select count(*) from highlights where user_id=${v})::int as highlights,
+      (select count(*) from follows where following_id=${v} and status='pending')::int as requests,
+      (select count(*) from notifications where user_id=${v} and not read)::int as notifications
+  `);
+  return row;
+});
+
+route("GET", "/close-friends", async (c) => {
+  const v = c.me.id;
+  const items = await q(sql`
+    select ${userRow(v)}, cf.created_at as "addedAt"
+    from close_friends cf join users u on u.id=cf.friend_id
+    where cf.user_id=${v} order by cf.created_at desc
+  `);
+  return { items };
+});
+
+route("GET", "/mutes", async (c) => {
+  const v = c.me.id;
+  const items = await q(sql`
+    select ${userRow(v)}, mu.created_at as "mutedAt"
+    from mutes mu join users u on u.id=mu.muted_id
+    where mu.user_id=${v} order by mu.created_at desc
+  `);
+  return { items };
+});
+
+route("GET", "/favorites", async (c) => {
+  const v = c.me.id;
+  const items = await q(sql`
+    select ${userRow(v)}, fav.created_at as "favoritedAt"
+    from favorites fav join users u on u.id=fav.favorite_id
+    where fav.user_id=${v} order by fav.created_at desc
+  `);
+  return { items };
+});
+
+route("GET", "/me/export", async (c) => {
+  const v = c.me.id;
+  const [user] = await q(sql`select username, name, bio, website, created_at as "createdAt" from users where id=${v}`);
+  const posts_ = await q(sql`
+    select p.id, p.kind, p.caption, left(coalesce(p.location,''), 80) as location, p.created_at as "createdAt",
+      coalesce((select json_agg(json_build_object('url', m.url, 'type', m.type) order by m.position) from post_media m where m.post_id=p.id), '[]'::json) as media
+    from posts p where p.user_id=${v} order by p.id desc
+  `);
+  const stories_ = await q(sql`select id, type, text, url, created_at as "createdAt" from stories where user_id=${v} order by id desc`);
+  const comments_ = await q(sql`select c.id, c.post_id as "postId", c.body, c.created_at as "createdAt" from comments c where c.user_id=${v} order by c.id desc`);
+  const following = await q(sql`select u.username from follows f join users u on u.id=f.following_id where f.follower_id=${v} and f.status='accepted'`);
+  const followers = await q(sql`select u.username from follows f join users u on u.id=f.follower_id where f.following_id=${v} and f.status='accepted'`);
+  return { exportedAt: new Date().toISOString(), user, posts: posts_, stories: stories_, comments: comments_, following, followers };
+});
+
+route("POST", "/users/:username/mute", async (c) => {
+  const me = c.me.id;
+  const target = await q1<{ id: number }>(sql`select id from users where username=${c.params.username.toLowerCase()}`);
+  if (!target || target.id === me) throw new HttpError(404, "Account not found.");
+  const on = c.body.on !== false;
+  if (on) await db.insert(mutes).values({ userId: me, mutedId: target.id }).onConflictDoNothing();
+  else await db.delete(mutes).where(and(eq(mutes.userId, me), eq(mutes.mutedId, target.id)));
+  return { muted: on };
+});
+
+route("POST", "/users/:username/favorite", async (c) => {
+  const me = c.me.id;
+  const target = await q1<{ id: number }>(sql`select id from users where username=${c.params.username.toLowerCase()}`);
+  if (!target || target.id === me) throw new HttpError(404, "Account not found.");
+  const on = c.body.on !== false;
+  if (on) await db.insert(favorites).values({ userId: me, favoriteId: target.id }).onConflictDoNothing();
+  else await db.delete(favorites).where(and(eq(favorites.userId, me), eq(favorites.favoriteId, target.id)));
+  return { favorite: on };
+});
+
 route("POST", "/me/password", async (c) => {
   if (!checkPw(String(c.body.current || ""), c.me.passwordHash)) throw new HttpError(400, "Current password is incorrect.");
   const n = String(c.body.next || "");
@@ -134,8 +234,10 @@ route("GET", "/users/:username", async (c) => {
       exists(select 1 from follows f where f.follower_id=u.id and f.following_id=${v} and f.status='accepted') as "followsMe",
       exists(select 1 from blocks b where b.blocker_id=${v} and b.blocked_id=u.id) as blocked,
       exists(select 1 from close_friends cf where cf.user_id=${v} and cf.friend_id=u.id) as "isCloseFriend",
-      exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now()) as "hasStory",
-      exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now() and not exists(select 1 from story_views sv where sv.story_id=s.id and sv.user_id=${v})) as "storyUnseen"
+      exists(select 1 from mutes m where m.user_id=${v} and m.muted_id=u.id) as "isMuted",
+      exists(select 1 from favorites fav where fav.user_id=${v} and fav.favorite_id=u.id) as "isFavorite",
+      exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now() and ${storyAudienceOk(v)}) as "hasStory",
+      exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now() and ${storyAudienceOk(v)} and not exists(select 1 from story_views sv where sv.story_id=s.id and sv.user_id=${v})) as "storyUnseen"
     from users u where u.username=${c.params.username.toLowerCase()}
       and not exists(select 1 from blocks b where b.blocker_id=u.id and b.blocked_id=${v})`);
   if (!u) throw new HttpError(404, "Account not found.");

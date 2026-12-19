@@ -2,13 +2,15 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { conversations, highlightStories, highlightStoryViews, highlights, messageReactions, messages, reports, stories, storyViews } from "@/db/schema";
-import { HttpError, canViewPost, notify, q, q1, userRow, visible } from "./q";
+import { HttpError, canViewPost, notify, q, q1, storyAudienceOk, userRow, userSettings, visible } from "./q";
 import { route } from "./registry";
 
 /* ---------------- stories (vibes) ---------------- */
 const storyCols = (v: number) => sql`
   s.id, s.url, s.type, s.text, s.bg, s.created_at as "createdAt", s.expires_at as "expiresAt",
   u.id as "userId", u.username, u.name, u.avatar_url as "avatarUrl",
+  exists(select 1 from favorites fav where fav.user_id=${v} and fav.favorite_id=u.id) as favorite,
+  exists(select 1 from close_friends cf where cf.user_id=u.id and cf.friend_id=${v}) as "closeFriend",
   exists(select 1 from story_views sv where sv.story_id=s.id and sv.user_id=${v}) as seen,
   coalesce((select sv.liked from story_views sv where sv.story_id=s.id and sv.user_id=${v}),false) as liked,
   (select count(*) from story_views sv where sv.story_id=s.id)::int as "viewCount"`;
@@ -18,7 +20,7 @@ function group(rows: any[], v: number) {
   for (const r of rows) {
     let g = m.get(r.userId);
     if (!g) {
-      g = { user: { id: r.userId, username: r.username, name: r.name, avatarUrl: r.avatarUrl }, isMe: r.userId === v, stories: [] };
+      g = { user: { id: r.userId, username: r.username, name: r.name, avatarUrl: r.avatarUrl }, isMe: r.userId === v, favorite: !!r.favorite, closeFriend: !!r.closeFriend, stories: [] };
       m.set(r.userId, g);
     }
     g.stories.push({ id: r.id, url: r.url, type: r.type, text: r.text, bg: r.bg, createdAt: r.createdAt, seen: r.seen, liked: r.liked, viewCount: r.viewCount });
@@ -32,12 +34,14 @@ route("GET", "/stories", async (c) => {
     select ${storyCols(v)} from stories s join users u on u.id=s.user_id
     where s.expires_at>now() and (u.id=${v} or exists(select 1 from follows f where f.follower_id=${v} and f.following_id=u.id and f.status='accepted'))
       and not exists(select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${v}))
+      and not exists(select 1 from mutes mu where mu.user_id=${v} and mu.muted_id=u.id)
+      and ${storyAudienceOk(v)}
     order by s.id asc`);
   const groups = group(rows, v);
-  const mine = groups.find((g) => g.isMe) ?? { user: { id: v, username: c.me.username, name: c.me.name, avatarUrl: c.me.avatarUrl }, isMe: true, stories: [], allSeen: true };
+  const mine = groups.find((g) => g.isMe) ?? { user: { id: v, username: c.me.username, name: c.me.name, avatarUrl: c.me.avatarUrl }, isMe: true, favorite: false, closeFriend: false, stories: [], allSeen: true };
   const others = groups
     .filter((g) => !g.isMe)
-    .sort((a, b) => Number(a.allSeen) - Number(b.allSeen) || b.stories[b.stories.length - 1].id - a.stories[a.stories.length - 1].id);
+    .sort((a, b) => Number(b.favorite) - Number(a.favorite) || Number(a.allSeen) - Number(b.allSeen) || b.stories[b.stories.length - 1].id - a.stories[a.stories.length - 1].id);
   return { groups: [mine, ...others] };
 });
 
@@ -50,7 +54,7 @@ route("GET", "/stories/user/:username", async (c) => {
   const v = c.me.id;
   const rows = await q(sql`
     select ${storyCols(v)} from stories s join users u on u.id=s.user_id
-    where s.expires_at>now() and u.username=${c.params.username.toLowerCase()} and ${visible(v)} order by s.id asc`);
+    where s.expires_at>now() and u.username=${c.params.username.toLowerCase()} and ${visible(v)} and ${storyAudienceOk(v)} order by s.id asc`);
   return { groups: group(rows, v) };
 });
 
@@ -87,9 +91,14 @@ route("POST", "/stories/:id/report", async (c) => {
 
 route("POST", "/stories/:id/view", async (c) => {
   const id = Number(c.params.id);
-  const s = await q1(sql`select user_id as u from stories s join users u on u.id=s.user_id where s.id=${id} and ${visible(c.me.id)}`);
-  if (s && s.u !== c.me.id) await db.execute(sql`insert into story_views (story_id, user_id) values (${id}, ${c.me.id}) on conflict do nothing`);
-  return { ok: true };
+  const s = await q1(sql`
+    select s.user_id as u from stories s join users u on u.id=s.user_id
+    where s.id=${id} and s.expires_at>now() and ${visible(c.me.id)} and ${storyAudienceOk(c.me.id)}
+  `);
+  if (s && s.u !== c.me.id) {
+    await db.execute(sql`insert into story_views (story_id, user_id) values (${id}, ${c.me.id}) on conflict do nothing`);
+  }
+  return { ok: true, seen: !!s };
 });
 
 route("POST", "/stories/:id/like", async (c) => {
@@ -105,7 +114,7 @@ route("GET", "/stories/:id/viewers", async (c) => {
   const id = Number(c.params.id);
   const own = await q1(sql`select 1 from stories where id=${id} and user_id=${c.me.id}`);
   if (!own) throw new HttpError(403, "Only the story owner can view this.");
-  const items = await q(sql`select ${userRow(c.me.id)}, sv.liked from story_views sv join users u on u.id=sv.user_id where sv.story_id=${id} order by sv.created_at desc`);
+  const items = await q(sql`select ${userRow(c.me.id)}, sv.liked, sv.created_at as "viewedAt" from story_views sv join users u on u.id=sv.user_id where sv.story_id=${id} order by sv.created_at desc`);
   return { items };
 });
 
@@ -191,6 +200,12 @@ route("POST", "/highlights/:id/stories/:storyId/view", async (c) => {
   if (owner.userId !== c.me.id) {
     await db.insert(highlightStoryViews).values({ highlightId, storyId, userId: c.me.id })
       .onConflictDoNothing();
+    // A highlight keeps a snapshot of an old vibe: seeing it also marks that vibe as seen.
+    await db.execute(sql`
+      insert into story_views (story_id, user_id)
+      select s.id, ${c.me.id} from stories s where s.id=${storyId} and s.user_id<>${c.me.id}
+      on conflict do nothing
+    `);
   }
   return { ok: true };
 });
@@ -309,7 +324,7 @@ route("GET", "/chats", async (c) => {
     select c.id, u.id as "userId", u.username, u.name, u.avatar_url as "avatarUrl", u.is_verified as verified,
       lm.body, lm.kind, lm.sender_id as "lastSender", coalesce(lm.created_at, c.created_at) as "lastAt",
       (select count(*) from messages m where m.conversation_id=c.id and m.sender_id<>${v} and m.read_at is null)::int as unread,
-      exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now()) as "hasStory"
+      exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now() and ${storyAudienceOk(v)}) as "hasStory"
     from conversations c
     join users u on u.id = case when c.user_a=${v} then c.user_b else c.user_a end
     left join lateral (select m.* from messages m where m.conversation_id=c.id order by m.id desc limit 1) lm on true
@@ -383,7 +398,7 @@ route("GET", "/chats/:id/messages", async (c) => {
     ? undefined
     : await q1(sql`
         select ${userRow(v)},
-          exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now()) as "hasStory"
+          exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now() and ${storyAudienceOk(v)}) as "hasStory"
         from users u where u.id=${chat.other}
       `);
   const readReceipts = hasAfter
@@ -423,6 +438,17 @@ route("POST", "/chats/:id/messages", async (c) => {
   if (kind === "text" && !body) throw new HttpError(400, "Please enter a message");
   if ((kind === "image" || kind === "video") && !mediaUrl?.startsWith("/api/media/")) throw new HttpError(400, "Media chahiye");
   if (kind === "post" && (!postId || !(await canViewPost(v, postId)))) throw new HttpError(400, "This post can't be shared");
+  if (kind === "story") {
+    const prefs = await userSettings(m.other);
+    if (prefs.allowStoryReplies === false) throw new HttpError(403, "This account doesn't accept story replies.");
+  }
+  if (kind === "post") {
+    const owner = await q1<{ u: number }>(sql`select user_id as u from posts where id=${postId}`);
+    if (owner && owner.u !== v) {
+      const prefs = await userSettings(owner.u);
+      if (prefs.allowSharing === false) throw new HttpError(403, "This post can't be shared.");
+    }
+  }
   const [row] = await db.insert(messages).values({ conversationId: chatId, senderId: v, kind, body, mediaUrl, postId }).returning();
   // demo accounts reply on their own so the chat feels alive
   const o = await q1(sql`select is_demo as d from users where id=${m.other}`);

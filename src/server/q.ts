@@ -74,6 +74,36 @@ export async function canViewPost(v: number, postId: number) {
   return !!r;
 }
 
+type Settings = {
+  allowComments?: boolean;
+  allowTags?: boolean;
+  allowStoryReplies?: boolean;
+  allowSharing?: boolean;
+  storyAudience?: "everyone" | "close_friends";
+  notifyLikes?: boolean;
+  notifyComments?: boolean;
+  notifyFollows?: boolean;
+  notifyStoryLikes?: boolean;
+  mutedWords?: string[];
+};
+
+const NOTIFY_SETTING: Record<string, keyof Settings> = {
+  like: "notifyLikes",
+  comment_like: "notifyLikes",
+  comment: "notifyComments",
+  reply: "notifyComments",
+  mention: "notifyComments",
+  follow: "notifyFollows",
+  follow_request: "notifyFollows",
+  follow_accept: "notifyFollows",
+  story_like: "notifyStoryLikes",
+};
+
+export async function userSettings(userId: number): Promise<Settings> {
+  const row = await q1<{ settings: Settings | null }>(sql`select coalesce(settings, '{}'::jsonb) as settings from users where id=${userId}`);
+  return row?.settings && typeof row.settings === "object" ? row.settings : {};
+}
+
 export async function notify(
   userId: number,
   actorId: number,
@@ -81,6 +111,11 @@ export async function notify(
   o: { postId?: number; commentId?: number; text?: string } = {},
 ) {
   if (userId === actorId) return;
+  const key = NOTIFY_SETTING[type];
+  if (key) {
+    const prefs = await userSettings(userId);
+    if (prefs[key] === false) return;
+  }
   if (["like", "follow", "story_like", "comment_like"].includes(type)) {
     await db.execute(
       sql`delete from notifications where user_id=${userId} and actor_id=${actorId} and type=${type} and coalesce(post_id,0)=${o.postId ?? 0} and coalesce(comment_id,0)=${o.commentId ?? 0}`,
@@ -102,7 +137,7 @@ export async function mentionNotify(text: string, actorId: number, postId: numbe
   ].slice(0, 10);
   if (!names.length) return;
   const rows = await q<{ id: number }>(
-    sql`select id from users where username in (${sql.join(names.map((n) => sql`${n}`), sql`,`)})`,
+    sql`select id from users where username in (${sql.join(names.map((n) => sql`${n}`), sql`,`)}) and coalesce((settings->>'allowTags')::boolean, true)`,
   );
   for (const r of rows) if (!skip.includes(r.id)) await notify(r.id, actorId, "mention", { postId, commentId, text });
 }
@@ -117,10 +152,27 @@ export async function counts(id: number) {
 export async function meInfo(id: number) {
   const me = await q1(sql`
     select u.id,u.username,u.name,u.bio,u.website,u.avatar_url as "avatarUrl",u.banner_url as "bannerUrl",u.is_private as "isPrivate",
-      u.is_verified as verified,u.hide_likes as "hideLikes",
+      u.is_verified as verified,u.hide_likes as "hideLikes", coalesce(u.settings, '{}'::jsonb) as settings,
       (select count(*) from posts p where p.user_id=u.id)::int as "postCount",
       (select count(*) from follows f where f.following_id=u.id and f.status='accepted')::int as followers,
       (select count(*) from follows f where f.follower_id=u.id and f.status='accepted')::int as following
     from users u where u.id=${id}`);
   return { me, counts: await counts(id) };
 }
+
+/** Feed/explore filters: hidden by a mute, or a word in the viewer's muted words list. */
+export const mutedPostFilter = (v: number) => sql`
+  not exists(select 1 from mutes mu where mu.user_id=${v} and mu.muted_id=p.user_id)
+  and not exists(
+    select 1 from jsonb_array_elements_text(
+      case when jsonb_typeof((select settings->'mutedWords' from users where id=${v})) = 'array'
+        then (select settings->'mutedWords' from users where id=${v}) else '[]'::jsonb end
+    ) as mw(word)
+    where length(trim(mw.word)) > 1 and p.caption ilike '%' || trim(mw.word) || '%'
+  )`;
+
+/** A story (alias s, user alias u) visible to viewer v: not close-friends-only, or viewer is a close friend. */
+export const storyAudienceOk = (v: number) => sql`
+  (coalesce(u.settings->>'storyAudience', 'everyone') <> 'close_friends'
+    or u.id=${v}
+    or exists(select 1 from close_friends cf where cf.user_id=u.id and cf.friend_id=${v}))`;

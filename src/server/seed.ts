@@ -293,10 +293,31 @@ async function run() {
   });
 }
 
+// Tables and columns added after the first deploy are created on demand, so the app
+// works against an existing database without a manual migration step.
+async function ensureSchema() {
+  await db.execute(sql`alter table users add column if not exists settings jsonb not null default '{}'::jsonb`);
+  await db.execute(sql`create table if not exists mutes (
+    user_id integer not null references users(id) on delete cascade,
+    muted_id integer not null references users(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    primary key (user_id, muted_id)
+  )`);
+  await db.execute(sql`create table if not exists favorites (
+    user_id integer not null references users(id) on delete cascade,
+    favorite_id integer not null references users(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    primary key (user_id, favorite_id)
+  )`);
+}
+
 export function ensureSeed(): Promise<void> {
   const g = globalThis as any;
   if (!g.__gsSeed) {
-    g.__gsSeed = run().catch((e) => {
+    g.__gsSeed = (async () => {
+      await ensureSchema();
+      await run();
+    })().catch((e) => {
       g.__gsSeed = null;
       throw e;
     });

@@ -3,7 +3,7 @@ import { and, eq, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { commentLikes, comments, likes, postMedia, posts, saves, postPollVotes } from "@/db/schema";
-import { HttpError, canViewPost, listPosts, mentionNotify, notify, q, q1 } from "./q";
+import { HttpError, canViewPost, listPosts, mentionNotify, mutedPostFilter, notify, q, q1, userSettings } from "./q";
 import { route } from "./registry";
 
 const mediaOk = (u: unknown) => typeof u === "string" && (u.startsWith("/api/media/") || /^https:\/\//.test(u));
@@ -13,9 +13,12 @@ const FILTERS = ["none", "glow", "noir", "warm", "cool", "fade", "pop", "dream"]
 route("GET", "/feed", async (c) => {
   const v = c.me.id;
   const cur = Number(c.query.get("cursor") || 0);
+  const favoritesOnly = c.query.get("favorites") === "1";
   const items = await listPosts(
     v,
-    sql`(p.user_id=${v} or exists(select 1 from follows f where f.follower_id=${v} and f.following_id=p.user_id and f.status='accepted')) and (${cur}=0 or p.id<${cur})`,
+    sql`(p.user_id=${v} or exists(select 1 from follows f where f.follower_id=${v} and f.following_id=p.user_id and f.status='accepted'))
+      and (${cur}=0 or p.id<${cur}) and ${mutedPostFilter(v)}
+      ${favoritesOnly ? sql`and exists(select 1 from favorites fav where fav.user_id=${v} and fav.favorite_id=p.user_id)` : sql``}`,
     sql`p.id desc`,
     8,
   );
@@ -27,7 +30,7 @@ route("GET", "/explore", async (c) => {
   const off = Number(c.query.get("cursor") || 0);
   const items = await listPosts(
     v,
-    sql`p.user_id<>${v}`,
+    sql`p.user_id<>${v} and ${mutedPostFilter(v)}`,
     sql`((select count(*) from likes l2 where l2.post_id=p.id)*3 + (select count(*) from comments c2 where c2.post_id=p.id)*5) desc, p.id desc`,
     18,
     off,
@@ -37,7 +40,7 @@ route("GET", "/explore", async (c) => {
 
 route("GET", "/clips", async (c) => {
   const off = Number(c.query.get("cursor") || 0);
-  const items = await listPosts(c.me.id, sql`p.kind='reel'`, sql`p.id desc`, 6, off);
+  const items = await listPosts(c.me.id, sql`p.kind='reel' and ${mutedPostFilter(c.me.id)}`, sql`p.id desc`, 6, off);
   return { items, next: items.length === 6 ? off + 6 : null };
 });
 
@@ -226,6 +229,10 @@ route("POST", "/posts/:id/comments", async (c) => {
   if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post not found");
   const post = await q1(sql`select user_id as u, comments_off as off from posts where id=${id}`);
   if (post.off) throw new HttpError(403, "Comments are turned off for this post.");
+  if (post.u !== c.me.id) {
+    const owner = await userSettings(post.u);
+    if (owner.allowComments === false) throw new HttpError(403, "Comments are turned off for this account.");
+  }
   let parentId: number | null = null;
   let parentUser: number | null = null;
   if (c.body.parentId) {

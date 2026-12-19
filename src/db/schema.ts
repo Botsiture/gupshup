@@ -13,6 +13,19 @@ import {
 
 const ts = (n: string) => timestamp(n, { withTimezone: true }).notNull().defaultNow();
 
+export type UserSettings = {
+  allowComments?: boolean;
+  allowTags?: boolean;
+  allowStoryReplies?: boolean;
+  allowSharing?: boolean;
+  storyAudience?: "everyone" | "close_friends";
+  notifyLikes?: boolean;
+  notifyComments?: boolean;
+  notifyFollows?: boolean;
+  notifyStoryLikes?: boolean;
+  mutedWords?: string[];
+};
+
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
@@ -28,6 +41,7 @@ export const users = pgTable("users", {
   isVerified: boolean("is_verified").notNull().default(false),
   isDemo: boolean("is_demo").notNull().default(false),
   hideLikes: boolean("hide_likes").notNull().default(false),
+  settings: jsonb("settings").$type<UserSettings>().notNull().default({}),
   createdAt: ts("created_at"),
 });
 
@@ -129,6 +143,18 @@ export const blocks = pgTable(
   "blocks",
   { blockerId: uid("blocker_id"), blockedId: uid("blocked_id"), createdAt: ts("created_at") },
   (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] })],
+);
+
+export const mutes = pgTable(
+  "mutes",
+  { userId: uid("user_id"), mutedId: uid("muted_id"), createdAt: ts("created_at") },
+  (t) => [primaryKey({ columns: [t.userId, t.mutedId] })],
+);
+
+export const favorites = pgTable(
+  "favorites",
+  { userId: uid("user_id"), favoriteId: uid("favorite_id"), createdAt: ts("created_at") },
+  (t) => [primaryKey({ columns: [t.userId, t.favoriteId] })],
 );
 
 export const reports = pgTable("reports", {
