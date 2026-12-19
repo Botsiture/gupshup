@@ -58,7 +58,13 @@ export function PostMedia({ post, onLike, fill }: { post: PostDTO; onLike: () =>
       {n > 1 && (
         <div className="dots">
           {post.media.map((_, i) => (
-            <i key={i} className={i === idx ? "on" : ""} />
+            <button
+              key={i}
+              type="button"
+              className={i === idx ? "on" : ""}
+              aria-label={`Go to slide ${i + 1}`}
+              onClick={(e) => { e.stopPropagation(); car.current?.scrollTo({ left: i * car.current.clientWidth, behavior: "smooth" }); }}
+            />
           ))}
         </div>
       )}

@@ -8,7 +8,19 @@ import { useApp } from "@/components/app";
 import { usePostActions } from "@/components/PostCard";
 import { Avatar, Empty, Icon, Rich, Spinner, VB } from "@/components/ui";
 
-const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved: (id: number) => void }) {
+const Clip = memo(function Clip({
+  post,
+  active,
+  near,
+  paused,
+  onRemoved,
+}: {
+  post: PostDTO;
+  active: boolean;
+  near: boolean;
+  paused: boolean;
+  onRemoved: (id: number) => void;
+}) {
   const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved(post.id));
   const { muted, toggleMute } = app;
   const wrap = useRef<HTMLDivElement>(null);
@@ -20,68 +32,74 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
   const [mediaError, setMediaError] = useState(false);
   const last = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const inView = useRef(false);
   const [rel, setRel] = useState(post.rel);
 
+  // Buffer the active reel and its neighbours ahead of time so a swipe never lands on a
+  // blank first frame. Far-away clips release their buffers.
   useEffect(() => {
     const v = vid.current;
-    const el = wrap.current;
-    const root = el?.closest(".clips");
-    if (!v || !el || !root) return;
-    inView.current = false;
-    const playIfVisible = () => {
-      if (inView.current && !document.hidden && v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-        v.play().catch(() => {});
-      }
+    if (!v) return;
+    if (!near && !active) {
+      v.preload = "none";
+      return;
+    }
+    if (!active && document.documentElement.classList.contains("data-saver")) {
+      v.preload = "none";
+      return;
+    }
+    v.preload = "auto";
+    if (v.readyState === HTMLMediaElement.HAVE_NOTHING) v.load();
+  }, [active, near]);
+
+  // Exactly one reel plays at a time: the active one, only while no sheet/modal covers
+  // it and the tab is visible. Leaving a clip pauses it at once so its audio never bleeds
+  // into the next reel, and resuming after a modal keeps the same frame and position.
+  useEffect(() => {
+    const v = vid.current;
+    if (!v) return;
+    const shouldPlay = active && !paused && !document.hidden;
+    if (!shouldPlay) {
+      if (!v.paused) v.pause();
+      return;
+    }
+    v.preload = "auto";
+    if (v.readyState === HTMLMediaElement.HAVE_NOTHING) v.load();
+    const tryPlay = () => {
+      if (!active || paused || document.hidden) return;
+      if (v.paused) v.play().catch(() => {});
     };
-    // Buffer the adjacent clip before it reaches the snap position.
-    const preloadObserver = new IntersectionObserver(([entry]) => {
-      // Data saver skips buffering the next clip until it is actually on screen.
-      if (document.documentElement.classList.contains("data-saver")) return;
-      if (entry.isIntersecting) {
-        v.preload = "auto";
-        if (v.readyState === HTMLMediaElement.HAVE_NOTHING) v.load();
-      } else if (!inView.current) {
-        v.preload = "none";
-      }
-    }, { root, rootMargin: "100% 0px", threshold: 0 });
-    const playObserver = new IntersectionObserver(
-      ([entry]) => {
-        inView.current = entry.isIntersecting && entry.intersectionRatio >= 0.65;
-        if (inView.current) {
-          v.preload = "auto";
-          if (v.readyState === HTMLMediaElement.HAVE_NOTHING) v.load();
-          playIfVisible();
-        } else {
-          v.pause();
-          if (v.readyState > 0) v.currentTime = 0;
-        }
-      },
-      { root, threshold: [0, 0.65, 1] },
-    );
-    const onReady = () => playIfVisible();
-    const onVisibility = () => {
-      if (document.hidden) v.pause();
-      else playIfVisible();
+    if (v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) tryPlay();
+    const onReady = () => {
+      setBuffering(false);
+      tryPlay();
     };
-    preloadObserver.observe(el);
-    playObserver.observe(el);
     v.addEventListener("canplay", onReady);
     v.addEventListener("loadeddata", onReady);
-    document.addEventListener("visibilitychange", onVisibility);
+    tryPlay();
     return () => {
-      preloadObserver.disconnect();
-      playObserver.disconnect();
       v.removeEventListener("canplay", onReady);
       v.removeEventListener("loadeddata", onReady);
-      document.removeEventListener("visibilitychange", onVisibility);
-      v.pause();
     };
-  }, []);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  }, [active, paused]);
+
+  // Only the active reel can ever make sound; every other reel stays muted.
   useEffect(() => {
-    if (vid.current) vid.current.muted = muted;
-  }, [muted]);
+    const v = vid.current;
+    if (v) v.muted = !active || muted;
+  }, [muted, active]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      const v = vid.current;
+      if (!v) return;
+      if (document.hidden) v.pause();
+      else if (active && !paused) v.play().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [active, paused]);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const tap = () => {
     const v = vid.current;
@@ -121,30 +139,31 @@ const Clip = memo(function Clip({ post, onRemoved }: { post: PostDTO; onRemoved:
 
   const m = p.media[0];
   return (
-    <div className="clip">
+    <div className={"clip" + (active ? " active" : "")}>
       <div className="cv" ref={wrap}>
         <video
           ref={vid}
           src={m?.url}
           loop
           playsInline
-          muted={muted}
-          preload="none"
+          muted={!active || muted}
+          preload={near || active ? "auto" : "none"}
           draggable={false}
           onContextMenu={(e) => e.preventDefault()}
           onClick={tap}
           onPlaying={() => { setBuffering(false); setMediaError(false); }}
+          onLoadedData={() => setBuffering(false)}
           onCanPlay={() => setBuffering(false)}
-          onWaiting={() => setBuffering(true)}
-          onStalled={() => setBuffering(true)}
+          onWaiting={() => { if (active) setBuffering(true); }}
+          onStalled={() => { if (active) setBuffering(true); }}
           onError={() => { setBuffering(false); setMediaError(true); }}
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
             if (bar.current && v.duration) bar.current.style.width = (v.currentTime / v.duration) * 100 + "%";
           }}
         />
-        {buffering && !mediaError && <div className="clip-loading" aria-label="Loading video"><Spinner /></div>}
-        {mediaError && <button className="clip-retry" onClick={() => { const v = vid.current; if (!v) return; setMediaError(false); setBuffering(true); v.load(); v.play().catch(() => setMediaError(true)); }}>Tap to retry video</button>}
+        {active && buffering && !mediaError && <div className="clip-loading" aria-label="Loading video"><Spinner /></div>}
+        {active && mediaError && <button className="clip-retry" onClick={() => { const v = vid.current; if (!v) return; setMediaError(false); setBuffering(true); v.load(); v.play().catch(() => setMediaError(true)); }}>Tap to retry video</button>}
         <div className="shade" />
         <button className="mute" style={{ top: 14, right: 14, bottom: "auto" }} aria-label={muted ? "Sound on" : "Mute"} onClick={toggleMute}>
           <Icon n={muted ? "mute" : "volume"} />
@@ -226,8 +245,65 @@ export default function ClipsPage() {
   const app = useApp();
   const { items, setItems, loading, sentinel, hasMore, reload } = useInfinite<PostDTO>("/clips", ".clips");
   useEvent("gs:posted", reload);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const direction = useRef(1);
+  const lastTop = useRef(0);
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  // Scroll position drives which reel is active. Switching a little earlier in the swipe
+  // direction stops the old reel's audio immediately instead of letting it bleed.
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    let raf = 0;
+    const compute = () => {
+      raf = 0;
+      const h = el.clientHeight || 1;
+      const top = el.scrollTop;
+      if (Math.abs(top - lastTop.current) > 1) direction.current = top > lastTop.current ? 1 : -1;
+      lastTop.current = top;
+      const raw = direction.current > 0
+        ? Math.floor((top + h * 0.72) / h)
+        : Math.floor((top + h * 0.28) / h);
+      const idx = Math.max(0, Math.min(Math.max(0, items.length - 1), raw));
+      setActive((prev) => (prev === idx ? prev : idx));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(compute);
+    };
+    compute();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    const ro = new ResizeObserver(onScroll);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      ro.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [items.length, loading]);
+
+  // Any overlay (share sheet, comments, menu, story) pauses the active reel; closing it
+  // resumes the same reel exactly where it was, never another clip.
+  useEffect(() => {
+    const onOverlay = (event: Event) => setPaused(!!(event as CustomEvent<boolean>).detail);
+    const onVisibility = () => {
+      if (document.hidden) setPaused(true);
+      else setPaused(!!document.querySelector(".ov,.sv,.hub-ov"));
+    };
+    window.addEventListener("gs:overlay", onOverlay);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("gs:overlay", onOverlay);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  const remove = (id: number) => setItems((l) => l.filter((x) => x.id !== id));
+  const safeActive = Math.min(active, Math.max(0, items.length - 1));
+
   return (
-    <div className="clips" style={{ position: "relative" }}>
+    <div className="clips" style={{ position: "relative" }} ref={rootRef}>
       {loading ? (
         <div style={{ height: "100%", display: "grid", placeItems: "center" }}><Spinner /></div>
       ) : items.length === 0 ? (
@@ -237,7 +313,16 @@ export default function ClipsPage() {
           </Empty>
         </div>
       ) : (
-        items.map((p) => <Clip key={p.id} post={p} onRemoved={(id) => setItems((l) => l.filter((x) => x.id !== id))} />)
+        items.map((p, i) => (
+          <Clip
+            key={p.id}
+            post={p}
+            active={i === safeActive}
+            near={Math.abs(i - safeActive) <= 1}
+            paused={paused}
+            onRemoved={remove}
+          />
+        ))
       )}
       {hasMore && <div ref={sentinel} style={{ height: 2 }} />}
     </div>

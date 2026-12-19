@@ -2,7 +2,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { conversations, highlightStories, highlightStoryViews, highlights, messageReactions, messages, reports, stories, storyViews } from "@/db/schema";
-import { HttpError, canViewPost, notify, q, q1, storyAudienceOk, userRow, userSettings, visible } from "./q";
+import { HttpError, canViewPost, notify, q, q1, relOf, storyAudienceOk, userRow, userSettings, visible } from "./q";
 import { route } from "./registry";
 
 /* ---------------- stories (vibes) ---------------- */
@@ -324,6 +324,8 @@ route("GET", "/chats", async (c) => {
     select c.id, u.id as "userId", u.username, u.name, u.avatar_url as "avatarUrl", u.is_verified as verified,
       lm.body, lm.kind, lm.sender_id as "lastSender", coalesce(lm.created_at, c.created_at) as "lastAt",
       (select count(*) from messages m where m.conversation_id=c.id and m.sender_id<>${v} and m.read_at is null)::int as unread,
+      ${relOf(v, sql`u.id`)} as rel,
+      exists(select 1 from follows f where f.follower_id=u.id and f.following_id=${v} and f.status='accepted') as "theyFollow",
       exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now() and ${storyAudienceOk(v)}) as "hasStory"
     from conversations c
     join users u on u.id = case when c.user_a=${v} then c.user_b else c.user_a end
@@ -475,8 +477,10 @@ route("POST", "/messages/:id/react", async (c) => {
   const id = Number(c.params.id);
   const msg = await q1(sql`select m.id from messages m join conversations cv on cv.id=m.conversation_id where m.id=${id} and (cv.user_a=${c.me.id} or cv.user_b=${c.me.id})`);
   if (!msg) throw new HttpError(404, "Message not found");
-  // Reactions are a single "heart" kind, stored as text so older rows keep working.
-  const reaction = c.body.emoji === "heart" ? "heart" : null;
+  // Instagram-style quick reactions: any of the supported emoji (plus legacy "heart").
+  const allowed = new Set(["heart", "❤️", "😂", "😮", "😢", "🔥", "👍", "👎", "🥰", "🙏", "💯"]);
+  const requested = typeof c.body.emoji === "string" ? c.body.emoji : null;
+  const reaction = requested && allowed.has(requested) ? requested : null;
   if (!reaction) await db.delete(messageReactions).where(and(eq(messageReactions.messageId, id), eq(messageReactions.userId, c.me.id)));
   else
     await db.execute(sql`insert into message_reactions (message_id, user_id, emoji) values (${id}, ${c.me.id}, ${reaction}) on conflict (message_id, user_id) do update set emoji=excluded.emoji`);

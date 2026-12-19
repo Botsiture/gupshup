@@ -174,15 +174,109 @@ export const VB = ({ show }: { show?: boolean }) => (show ? <i className="vb" ti
 /* ---------- modal ---------- */
 export function Modal({ children, onClose, width = 520, title, className }: { children: ReactNode; onClose: () => void; width?: number; title?: ReactNode; className?: string }) {
   useBackLayer(true, onClose);
+  const modRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    onCloseRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  }, []);
+  // Mobile bottom sheets follow the finger: pull down to dismiss, spring back if short.
+  useEffect(() => {
+    const el = modRef.current;
+    if (!el || window.innerWidth > 900) return;
+    let startX = 0;
+    let startY = 0;
+    let dy = 0;
+    let active = false;
+    let dragging = false;
+    let scroller: HTMLElement | null = null;
+    let closeTimer = 0;
+    const onStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.("input,textarea,select,[contenteditable='true'],input[type=range]")) return;
+      startX = touch.clientX;
+      startY = touch.clientY;
+      dy = 0;
+      active = true;
+      dragging = false;
+      scroller = null;
+      let node: HTMLElement | null = target;
+      while (node && node !== el) {
+        const overflow = getComputedStyle(node).overflowY;
+        if ((overflow === "auto" || overflow === "scroll") && node.scrollHeight > node.clientHeight + 2) {
+          scroller = node;
+          break;
+        }
+        node = node.parentElement;
+      }
+    };
+    const onMove = (event: TouchEvent) => {
+      if (!active || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const dx = touch.clientX - startX;
+      const ddy = touch.clientY - startY;
+      if (!dragging) {
+        if (Math.abs(ddy) < 8 && Math.abs(dx) < 8) return;
+        if (Math.abs(dx) > Math.abs(ddy) || ddy < 0) {
+          active = false;
+          return;
+        }
+        if (scroller && scroller.scrollTop > 0) {
+          active = false;
+          return;
+        }
+        dragging = true;
+        el.classList.add("dragging");
+        el.parentElement?.classList.add("dragging");
+      }
+      event.preventDefault();
+      dy = Math.max(0, ddy);
+      el.style.transform = `translateY(${dy}px)`;
+    };
+    const onEnd = () => {
+      if (!active) return;
+      active = false;
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove("dragging");
+      el.parentElement?.classList.remove("dragging");
+      const threshold = Math.min(110, (el.offsetHeight || 420) * 0.16);
+      if (dy > threshold) {
+        el.style.transition = "transform .2s ease-out";
+        el.style.transform = "translateY(105%)";
+        window.clearTimeout(closeTimer);
+        closeTimer = window.setTimeout(() => onCloseRef.current(), 150);
+      } else {
+        el.style.transition = "transform .3s cubic-bezier(.22,1,.36,1)";
+        el.style.transform = "";
+        window.setTimeout(() => {
+          el.style.transition = "";
+        }, 320);
+      }
+      dy = 0;
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd, { passive: true });
+    el.addEventListener("touchcancel", onEnd, { passive: true });
+    return () => {
+      window.clearTimeout(closeTimer);
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onEnd);
+    };
+  }, []);
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className={"ov" + (className ? " " + className : "")} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="mod" style={{ "--w": width + "px" } as CSSProperties} role="dialog" aria-modal="true">
+      <div ref={modRef} className="mod" style={{ "--w": width + "px" } as CSSProperties} role="dialog" aria-modal="true">
         {title !== undefined && (
           <div className="mh">
             <span>{title}</span>

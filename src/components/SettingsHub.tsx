@@ -86,6 +86,7 @@ function readSpentToday(): number {
 export default function SettingsHub({ screen: initial, onClose }: { screen: string; onClose: () => void }) {
   const { me, patchMe, toast } = useApp();
   const [stack, setStack] = useState<string[]>([initial]);
+  const [navDir, setNavDir] = useState<"in" | "back" | "none">("none");
   const screen = stack[stack.length - 1];
   const stackRef = useRef(stack);
   useEffect(() => {
@@ -170,9 +171,11 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
     let key = "";
     key = pushBackLayer(() => {
       layerKeys.current = layerKeys.current.filter((k) => k !== key);
+      setNavDir("back");
       setStack((s) => s.slice(0, -1));
     });
     layerKeys.current.push(key);
+    setNavDir("in");
     setStack((s) => [...s, next]);
   };
   const goBack = () => {
@@ -181,6 +184,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
     if (stack.length > 1) {
       keys.pop();
       if (key) closeBackLayer(key);
+      setNavDir("back");
       setStack((s) => s.slice(0, -1));
     } else {
       keys.pop();
@@ -188,6 +192,19 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
       onClose();
     }
   };
+  const goBackRef = useRef(goBack);
+  useEffect(() => {
+    goBackRef.current = goBack;
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      goBackRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const closeHub = () => {
     const keys = layerKeys.current;
     layerKeys.current = [];
@@ -542,7 +559,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
           <button className="sh-back" aria-label="Close" onClick={closeHub}><Icon n="close" /></button>
         </div>
 
-        <div className="sh-body">
+        <div className={"sh-body" + (navDir === "in" ? " sh-enter-in" : navDir === "back" ? " sh-enter-back" : "")} key={screen}>
           {screen === "privacy" && (
             <>
               <p className="sh-note">When your account is private, only people you approve can see your posts, clips and story. They won&apos;t see your content until you accept their follow request.</p>

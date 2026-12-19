@@ -142,7 +142,14 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
             </div>
           )}
           {comments === null ? (
-            <Spinner />
+            <div className="cm-skel" aria-label="Loading comments">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="cm-skel-row" style={{ ["--i" as string]: i }}>
+                  <span className="skel" />
+                  <div><i className="skel" /><i className="skel" /></div>
+                </div>
+              ))}
+            </div>
           ) : p.commentsOff ? (
             <p className="sub" style={{ textAlign: "center", padding: 20 }}>Comments are turned off for this post</p>
           ) : tops.length === 0 ? (
@@ -185,6 +192,25 @@ function Detail({ post, onClose }: { post: PostDTO; onClose?: () => void }) {
             <LikesLine p={p} mine={mine} />
             <div className="sub" style={{ fontSize: 11.5, marginTop: 2 }}>{timeAgo(p.createdAt)} ago</div>
           </div>
+          {!p.commentsOff && (
+            <div className="cm-quick" role="group" aria-label="Quick reactions">
+              {["❤️", "🙌", "🔥", "🥰", "😮", "😢", "👏", "🤩", "😂"].map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  className="cm-quick-btn"
+                  aria-label={`React ${emoji}`}
+                  onClick={() => {
+                    setReplyTo(null);
+                    setText((current) => (current.trim() ? `${current} ${emoji}` : emoji));
+                    input.current?.focus();
+                  }}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
           {!p.commentsOff && (
             <form className="cmtbox" style={{ padding: "0 8px" }} onSubmit={send}>
               <input ref={input} className="inp" placeholder={replyTo ? `Reply to @${replyTo.username}…` : "Write a comment…"} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />

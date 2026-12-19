@@ -19,8 +19,12 @@ import { GlassToaster, toast as glassToast } from "./liquid-glass/glass-toast";
 export default function Shell({ initialMe, initialCounts, children }: { initialMe: MeDTO; initialCounts: Counts; children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const navSwipeStart = useRef<{ x: number; y: number; target: EventTarget | null } | null>(null);
+  const viewRef = useRef<HTMLElement>(null);
+  const [pullY, setPullY] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshingRef = useRef(false);
   const [me, setMe] = useState<MeDTO>(initialMe);
+  const meUsername = initialMe.username;
   const [counts, setCounts] = useState<Counts>(initialCounts);
   const [chatSearch, setChatSearch] = useState("");
   const [pending, setPending] = useState<string | null>(null);
@@ -45,31 +49,6 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   }, []);
 
 
-  const onNavTouchStart = (event: React.TouchEvent<HTMLElement>) => {
-    const touch = event.touches[0];
-    navSwipeStart.current = { x: touch.clientX, y: touch.clientY, target: event.target };
-  };
-  const onNavTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
-    const start = navSwipeStart.current;
-    navSwipeStart.current = null;
-    if (!start || window.innerWidth > 900 || document.querySelector(".chat.open")) return;
-    const target = start.target as Element | null;
-    if (target?.closest("input,textarea,select,button,a,[data-profile-tabs-swipe],[data-swipe-locked],.car,.tray,.clips,.notes-track,.thumbs,.creator-shell,.call-overlay,.live-studio")) return;
-    const end = event.changedTouches[0];
-    const dx = end.clientX - start.x;
-    const dy = end.clientY - start.y;
-    if (Math.abs(dx) < 68 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-    const routes = ["/", "/explore", "/clips", "/messages", "/" + me.username];
-    const current = pathname === "/" ? 0
-      : pathname.startsWith("/explore") || pathname.startsWith("/tag") ? 1
-      : pathname.startsWith("/clips") ? 2
-      : pathname.startsWith("/messages") ? 3
-      : /^\/[^/]+\/?$/.test(pathname) ? 4 : -1;
-    if (current < 0) return;
-    const next = Math.max(0, Math.min(routes.length - 1, current + (dx < 0 ? 1 : -1)));
-    if (next !== current) router.push(routes[next]);
-  };
-
   const refreshCounts = useCallback(() => {
     api<Counts>("/counts")
       .then((next) =>
@@ -81,19 +60,29 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   }, []);
 
   useEffect(() => {
-    const blockMediaMenu = (event: Event) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("img, video")) event.preventDefault();
+    const editable = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      return !!el?.closest?.("input, textarea, select, [contenteditable='true'], [contenteditable='']");
     };
-    const blockMediaDrag = (event: Event) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("img, video")) event.preventDefault();
+    const blockMenu = (event: Event) => {
+      if (editable(event.target)) return;
+      event.preventDefault();
     };
-    document.addEventListener("contextmenu", blockMediaMenu);
-    document.addEventListener("dragstart", blockMediaDrag);
+    const blockDrag = (event: Event) => {
+      if (editable(event.target)) return;
+      event.preventDefault();
+    };
+    const blockSelect = (event: Event) => {
+      if (editable(event.target)) return;
+      event.preventDefault();
+    };
+    document.addEventListener("contextmenu", blockMenu, true);
+    document.addEventListener("dragstart", blockDrag, true);
+    document.addEventListener("selectstart", blockSelect, true);
     return () => {
-      document.removeEventListener("contextmenu", blockMediaMenu);
-      document.removeEventListener("dragstart", blockMediaDrag);
+      document.removeEventListener("contextmenu", blockMenu, true);
+      document.removeEventListener("dragstart", blockDrag, true);
+      document.removeEventListener("selectstart", blockSelect, true);
     };
   }, []);
 
@@ -137,8 +126,8 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       event.keyCode === 175;
     const unmuteReel = (event: KeyboardEvent) => {
       if (!isVolumeUp(event)) return;
-      const videos = Array.from(document.querySelectorAll<HTMLVideoElement>(".clips video"));
-      const video = videos.find((candidate) => {
+      const videos = Array.from(document.querySelectorAll<HTMLVideoElement>(".clips .clip.active video"));
+      const video = videos[0] ?? Array.from(document.querySelectorAll<HTMLVideoElement>(".clips video")).find((candidate) => {
         const rect = candidate.getBoundingClientRect();
         return rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
       });
@@ -156,19 +145,237 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     };
   }, [muted]);
 
+  // Clips play/resume is owned by the Clips page (only the active reel), so a share
+  // sheet or any other overlay never restarts another clip's audio.
   useEffect(() => {
     if (pathname !== "/clips") return;
-    const videos = Array.from(document.querySelectorAll<HTMLVideoElement>(".clips video"));
-    if (overlayOpen) {
-      videos.forEach((video) => video.pause());
-      return;
-    }
-    videos.forEach((video) => {
-      const rect = video.getBoundingClientRect();
-      const visible = rect.bottom > 0 && rect.top < window.innerHeight;
-      if (visible && !document.hidden) video.play().catch(() => {});
-    });
+    if (!overlayOpen) return;
+    document.querySelectorAll<HTMLVideoElement>(".clips video").forEach((video) => video.pause());
   }, [overlayOpen, pathname]);
+
+  // Sliding page transitions for tab switches and swipes (mobile).
+  const prevPathRef = useRef<string | null>(null);
+  useEffect(() => {
+    const order = (p: string) =>
+      p === "/" ? 0
+        : p.startsWith("/explore") || p.startsWith("/tag") ? 1
+          : p.startsWith("/clips") ? 2
+            : p.startsWith("/messages") ? 3
+              : p === "/" + meUsername ? 4 : -1;
+    const prev = prevPathRef.current;
+    prevPathRef.current = pathname;
+    if (prev === null || prev === pathname) return;
+    const a = order(prev);
+    const b = order(pathname);
+    if (a < 0 || b < 0 || a === b) return;
+    const root = document.documentElement;
+    root.dataset.navDir = b > a ? "next" : "prev";
+    const timer = window.setTimeout(() => {
+      if (root.dataset.navDir) delete root.dataset.navDir;
+    }, 560);
+    return () => window.clearTimeout(timer);
+  }, [pathname, meUsername]);
+
+  // Main-tab horizontal swipe with the page following the finger, plus pull-to-refresh.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const routes = ["/", "/explore", "/clips", "/messages", "/" + meUsername];
+    const order = (p: string) =>
+      p === "/" ? 0
+        : p.startsWith("/explore") || p.startsWith("/tag") ? 1
+          : p.startsWith("/clips") ? 2
+            : p.startsWith("/messages") ? 3
+              : /^\/[^/]+\/?$/.test(p) && !["/explore", "/messages", "/activity", "/settings"].includes(p) ? 4 : -1;
+    const blocked = "input,textarea,select,[contenteditable='true'],[data-profile-tabs-swipe],[data-swipe-locked],.tray,.notes-track,.notes-tray,.thumbs,.creator-shell,.call-overlay,.live-studio,.hub-ov,.ov,.sv,.pm-menu,.menu,.search";
+    type Gesture = {
+      startX: number;
+      startY: number;
+      lastX: number;
+      lastY: number;
+      horizontal: boolean | null;
+      eligible: boolean;
+      pullEligible: boolean;
+      carousel: HTMLElement | null;
+      page: HTMLElement | null;
+      width: number;
+      pulling: boolean;
+      pullStart: number;
+    };
+    let g: Gesture | null = null;
+    let resetTimer = 0;
+
+    const pageEl = () => view.querySelector<HTMLElement>(":scope > .page");
+    const clearPage = (page: HTMLElement | null, transition = "") => {
+      if (!page) return;
+      page.style.transition = transition;
+      page.style.transform = "";
+      page.style.opacity = "";
+      page.classList.remove("swiping");
+    };
+
+    const onStart = (event: TouchEvent) => {
+      if (window.innerWidth > 900 || event.touches.length > 1) return;
+      if (document.documentElement.classList.contains("overlay-open")) return;
+      if (document.querySelector(".chat.open")) return;
+      const touch = event.touches[0];
+      const target = event.target as Element | null;
+      const isEditable = !!target?.closest?.("input,textarea,select,[contenteditable='true']");
+      const carousel = target?.closest?.(".car") as HTMLElement | null;
+      const multiCarousel = carousel && carousel.scrollWidth > carousel.clientWidth + 8 ? carousel : null;
+      const allowed = !target?.closest?.(blocked) && !isEditable;
+      g = {
+        startX: touch.clientX,
+        startY: touch.clientY,
+        lastX: touch.clientX,
+        lastY: touch.clientY,
+        horizontal: null,
+        eligible: allowed,
+        pullEligible: allowed,
+        carousel: multiCarousel,
+        page: pageEl(),
+        width: window.innerWidth,
+        pulling: false,
+        pullStart: view.scrollTop,
+      };
+    };
+
+    const onMove = (event: TouchEvent) => {
+      if (!g || event.touches.length > 1) return;
+      const touch = event.touches[0];
+      g.lastX = touch.clientX;
+      g.lastY = touch.clientY;
+      const dx = touch.clientX - g.startX;
+      const dy = touch.clientY - g.startY;
+      if (g.horizontal === null) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        g.horizontal = Math.abs(dx) > Math.abs(dy) * 1.15;
+        if (g.horizontal) {
+          if (!g.eligible) {
+            g = null;
+            return;
+          }
+          // A multi-image carousel scrolls itself while it has room in that direction;
+          // only an outward swipe at its edge switches tabs.
+          const carousel = g.carousel;
+          if (carousel) {
+            const max = carousel.scrollWidth - carousel.clientWidth - 4;
+            const canScroll = dx < 0 ? carousel.scrollLeft < max : carousel.scrollLeft > 4;
+            if (canScroll) {
+              g = null;
+              return;
+            }
+          }
+        }
+        if (!g.horizontal && dy > 0 && g.pullStart <= 0 && g.pullEligible && view.scrollTop <= 0) {
+          g.pulling = true;
+        }
+      }
+      if (g.horizontal) {
+        if (!g.eligible) return;
+        const current = order(pathname);
+        if (current < 0) return;
+        const direction = dx < 0 ? 1 : -1;
+        const nextIndex = current + direction;
+        // Rubber-band at the first and last tab.
+        const offset = nextIndex < 0 || nextIndex >= routes.length ? dx * 0.28 : dx * 0.92;
+        event.preventDefault();
+        const page = g.page ?? pageEl();
+        if (page) {
+          page.style.transition = "none";
+          page.style.transform = `translate3d(${offset}px,0,0)`;
+          page.style.opacity = String(Math.max(0.55, 1 - Math.abs(offset) / (g.width * 1.4)));
+          page.classList.add("swiping");
+        }
+      } else if (g.pulling && !refreshingRef.current) {
+        event.preventDefault();
+        const dist = Math.min(110, Math.max(0, (dy - 8) * 0.5));
+        setPullY(dist);
+        const page = g.page ?? pageEl();
+        if (page) {
+          page.style.transition = "none";
+          page.style.transform = `translate3d(0,${dist}px,0)`;
+          page.classList.add("swiping");
+        }
+      }
+    };
+
+    const onEnd = () => {
+      if (!g) return;
+      const gesture = g;
+      g = null;
+      if (refreshingRef.current) {
+        clearPage(gesture.page ?? pageEl(), "transform .28s cubic-bezier(.22,1,.36,1)");
+        return;
+      }
+      if (gesture.pulling) {
+        const dist = Math.min(110, Math.max(0, (gesture.lastY - gesture.startY - 8) * 0.5));
+        if (dist >= 70) {
+          refreshingRef.current = true;
+          setRefreshing(true);
+          setPullY(46);
+          const page = gesture.page ?? pageEl();
+          if (page) {
+            page.style.transition = "transform .24s cubic-bezier(.22,1,.36,1)";
+            page.style.transform = "translate3d(0,46px,0)";
+            page.classList.remove("swiping");
+          }
+          window.dispatchEvent(new Event("gs:refresh"));
+          window.setTimeout(() => {
+            refreshingRef.current = false;
+            setRefreshing(false);
+            setPullY(0);
+            clearPage(pageEl(), "transform .28s cubic-bezier(.22,1,.36,1)");
+          }, 650);
+        } else {
+          setPullY(0);
+          clearPage(gesture.page ?? pageEl(), "transform .28s cubic-bezier(.22,1,.36,1)");
+        }
+        return;
+      }
+      if (gesture.horizontal && gesture.eligible) {
+        const dx = gesture.lastX - gesture.startX;
+        const current = order(pathname);
+        const direction = dx < 0 ? 1 : -1;
+        const nextIndex = current + direction;
+        const threshold = Math.min(84, gesture.width * 0.2);
+        const page = gesture.page ?? pageEl();
+        if (current >= 0 && nextIndex >= 0 && nextIndex < routes.length && Math.abs(dx) >= threshold) {
+          const out = direction > 0 ? -gesture.width * 0.28 : gesture.width * 0.28;
+          if (page) {
+            page.style.transition = "transform .16s ease-out, opacity .16s ease-out";
+            page.style.transform = `translate3d(${out}px,0,0)`;
+            page.style.opacity = "0.35";
+          }
+          window.clearTimeout(resetTimer);
+          resetTimer = window.setTimeout(() => {
+            document.documentElement.dataset.navDir = direction > 0 ? "next" : "prev";
+            router.push(routes[nextIndex]);
+            clearPage(pageEl());
+            window.setTimeout(() => {
+              if (document.documentElement.dataset.navDir) delete document.documentElement.dataset.navDir;
+            }, 560);
+          }, 150);
+          return;
+        }
+        clearPage(page, "transform .3s cubic-bezier(.22,1,.36,1), opacity .3s");
+        return;
+      }
+      clearPage(gesture.page ?? pageEl());
+    };
+
+    view.addEventListener("touchstart", onStart, { passive: true });
+    view.addEventListener("touchmove", onMove, { passive: false });
+    view.addEventListener("touchend", onEnd, { passive: true });
+    view.addEventListener("touchcancel", onEnd, { passive: true });
+    return () => {
+      window.clearTimeout(resetTimer);
+      view.removeEventListener("touchstart", onStart);
+      view.removeEventListener("touchmove", onMove);
+      view.removeEventListener("touchend", onEnd);
+      view.removeEventListener("touchcancel", onEnd);
+    };
+  }, [pathname, meUsername, router]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -381,7 +588,10 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
               )}
             </header>
           )}
-          <section id="view" aria-live="polite" onTouchStart={onNavTouchStart} onTouchEnd={onNavTouchEnd}>
+          <div className={"ptr" + (refreshing ? " on" : "")} aria-hidden={!refreshing && pullY === 0} style={{ ["--py" as string]: pullY + "px", opacity: Math.min(1, pullY / 56) }}>
+            <span className={refreshing || pullY > 8 ? "ptr-spin" : "ptr-dot"} />
+          </div>
+          <section id="view" aria-live="polite" ref={viewRef}>
             {pathname === "/" && (
               <header className="top glass home-top">
                 <button className="ib lime" aria-label="Create post" onClick={() => setCreate({ tab: "post" })}>

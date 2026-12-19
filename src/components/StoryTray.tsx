@@ -17,6 +17,7 @@ export default function StoryTray() {
   useEffect(load, [load]);
   useEvent("gs:stories", load);
   useEvent("gs:profile", load);
+  useEvent("gs:refresh", load);
 
   if (!groups)
     return (

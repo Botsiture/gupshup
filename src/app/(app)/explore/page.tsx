@@ -2,14 +2,15 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getTrending } from "@/lib/client";
-import { useInfinite } from "@/lib/hooks";
+import { useEvent, useInfinite } from "@/lib/hooks";
 import type { PostDTO } from "@/lib/types";
 import { PostGrid } from "@/components/Grid";
 import { SuggestionStrip } from "@/components/Suggestions";
 import { Empty, Spinner } from "@/components/ui";
 
 export default function ExplorePage() {
-  const { items, loading, sentinel, hasMore } = useInfinite<PostDTO>("/explore");
+  const { items, loading, sentinel, hasMore, reload } = useInfinite<PostDTO>("/explore");
+  useEvent("gs:refresh", reload);
   const [tags, setTags] = useState<{ tag: string; n: number }[]>([]);
   useEffect(() => {
     let alive = true;

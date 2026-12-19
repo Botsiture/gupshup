@@ -267,11 +267,17 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
     return <LiveStudio onClose={onClose} />;
   }
 
+  const goBackStep = () => {
+    if (busy) return;
+    if (step === "camera") onClose();
+    else setStep(step === "details" ? "edit" : "camera");
+  };
+
   return (
-    <Modal onClose={() => !busy && onClose()} width={720} title="Create">
+    <Modal onClose={goBackStep} width={720} title="Create">
       <div className={"creator-shell creator-" + step}>
         <header className="creator-header">
-          <button className="ib" type="button" onClick={() => step === "camera" ? onClose() : setStep(step === "details" ? "edit" : "camera")} aria-label={step === "camera" ? "Close" : "Back"}>
+          <button className="ib" type="button" onClick={goBackStep} aria-label={step === "camera" ? "Close" : "Back"}>
             <Icon n={step === "camera" ? "close" : "back"} />
           </button>
           <b>{step === "camera" ? "Create" : step === "edit" ? (tab === "vibe" ? "Edit story" : tab === "clip" ? "Edit Reel" : "Edit post") : tab === "vibe" ? "Add to story" : "New post"}</b>

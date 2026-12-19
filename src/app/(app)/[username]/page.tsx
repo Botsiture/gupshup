@@ -95,9 +95,11 @@ export default function ProfilePage() {
   const [data, setData] = useState<{ user: Profile; canView: boolean; isMe: boolean; highlights: HL[] } | null>(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("posts");
+  const [tabDir, setTabDir] = useState<"next" | "prev" | "none">("none");
   // A profile tab (Clips / Saved / Tagged) adds a history entry; Back returns to Posts.
   useBackLayer(tab !== "posts", () => setTab("posts"));
-  const profileTouchStart = useRef<{ x: number; y: number } | null>(null);
+  const tabContentRef = useRef<HTMLDivElement>(null);
+  const profileTouch = useRef<{ x: number; y: number; dx: number; horizontal: boolean | null; width: number } | null>(null);
   const [menu, setMenu] = useState(false);
   const [maker, setMaker] = useState(false);
   const [confirmAction, setConfirmAction] = useState<"block" | null>(null);
@@ -126,6 +128,7 @@ export default function ProfilePage() {
   }, [load]);
   useEvent("gs:posted", load);
   useEvent("gs:stories", load);
+  useEvent("gs:refresh", load);
   useEffect(() => {
     // Open the highlight creator when returning from the story "Add to highlights" action.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -303,21 +306,74 @@ export default function ProfilePage() {
   ] as [string, string, string][];
 
 
-  const onProfileTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
-    const touch = event.touches[0];
-    profileTouchStart.current = { x: touch.clientX, y: touch.clientY };
+  const switchTab = (next: string) => {
+    const available = tabs.map(([key]) => key);
+    const from = available.indexOf(tab);
+    const to = available.indexOf(next);
+    if (from === to) return;
+    setTabDir(to > from ? "next" : "prev");
+    setTab(next);
   };
-  const onProfileTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
-    const start = profileTouchStart.current;
-    profileTouchStart.current = null;
-    if (!start) return;
-    const dx = event.changedTouches[0].clientX - start.x;
-    const dy = event.changedTouches[0].clientY - start.y;
-    if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+  const onProfileTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    profileTouch.current = { x: touch.clientX, y: touch.clientY, dx: 0, horizontal: null, width: window.innerWidth };
+  };
+  const onProfileTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = profileTouch.current;
+    if (!start || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (start.horizontal === null) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      start.horizontal = Math.abs(dx) > Math.abs(dy) * 1.15;
+    }
+    if (!start.horizontal) return;
+    start.dx = dx;
     const available = tabs.map(([key]) => key);
     const current = available.indexOf(tab);
-    if (current < 0) return;
-    setTab(available[(current + (dx < 0 ? 1 : available.length - 1)) % available.length]);
+    const direction = dx < 0 ? 1 : -1;
+    const target = current + direction;
+    const edge = target < 0 || target >= available.length;
+    const offset = edge ? dx * 0.25 : dx * 0.95;
+    const el = tabContentRef.current;
+    if (el) {
+      el.style.transition = "none";
+      el.style.transform = `translate3d(${offset}px,0,0)`;
+      el.style.opacity = String(Math.max(0.6, 1 - Math.abs(offset) / (start.width * 1.5)));
+    }
+  };
+  const onProfileTouchEnd = () => {
+    const start = profileTouch.current;
+    profileTouch.current = null;
+    if (!start) return;
+    const el = tabContentRef.current;
+    const reset = (transition = "transform .28s cubic-bezier(.22,1,.36,1), opacity .28s") => {
+      if (!el) return;
+      el.style.transition = transition;
+      el.style.transform = "";
+      el.style.opacity = "";
+    };
+    if (!start.horizontal) return;
+    const available = tabs.map(([key]) => key);
+    const current = available.indexOf(tab);
+    const direction = start.dx < 0 ? 1 : -1;
+    const target = current + direction;
+    if (Math.abs(start.dx) >= 55 && current >= 0 && target >= 0 && target < available.length) {
+      if (el) {
+        el.style.transition = "transform .15s ease-out, opacity .15s";
+        el.style.transform = `translate3d(${direction > 0 ? -start.width * 0.25 : start.width * 0.25}px,0,0)`;
+        el.style.opacity = "0.35";
+      }
+      setTabDir(direction > 0 ? "next" : "prev");
+      window.setTimeout(() => {
+        reset("");
+        setTab(available[target]);
+      }, 120);
+      return;
+    }
+    reset();
   };
 
   return (
@@ -419,33 +475,42 @@ export default function ProfilePage() {
       </div>
 
       {data.canView ? (
-        <div className="profile-tab-swipe" data-profile-tabs-swipe onTouchStart={onProfileTouchStart} onTouchEnd={onProfileTouchEnd}>
+        <div
+          className="profile-tab-swipe"
+          data-profile-tabs-swipe
+          onTouchStart={onProfileTouchStart}
+          onTouchMove={onProfileTouchMove}
+          onTouchEnd={onProfileTouchEnd}
+          onTouchCancel={onProfileTouchEnd}
+        >
           <div className="profile-tabs-wrap">
             <Liquid activeKey={tab} className="seg profile-tabs" label="Profile tabs">
               {tabs.map(([k, l, ic]) => (
-                <button key={k} data-k={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+                <button key={k} data-k={k} className={tab === k ? "on" : ""} onClick={() => switchTab(k)}>
                   <Icon n={ic} />
                   {l}
                 </button>
               ))}
             </Liquid>
           </div>
-          {loading ? (
-            <Spinner />
-          ) : items.length === 0 ? (
-            <div className="lite">
-              <Empty
-                icon={tab === "saved" ? "bookmark" : tab === "clips" ? "play" : tab === "tagged" ? "tag" : "image"}
-                title={tab === "saved" ? "Nothing saved yet" : tab === "tagged" ? "No tagged posts yet" : isMe ? "Share your first post!" : "No posts yet"}
-                sub={tab === "saved" ? "Posts you save will appear here" : undefined}
-              >
-                {isMe && tab !== "saved" && tab !== "tagged" && <button className="btn lime" style={{ marginTop: 12 }} onClick={() => app.openCreate(tab === "clips" ? "clip" : "post")}>Create a post</button>}
-              </Empty>
-            </div>
-          ) : (
-            <PostGrid items={items} />
-          )}
-          {hasMore && <div ref={sentinel}><Spinner /></div>}
+          <div className={"profile-tab-content tab-" + tabDir} key={tab} ref={tabContentRef}>
+            {loading ? (
+              <Spinner />
+            ) : items.length === 0 ? (
+              <div className="lite">
+                <Empty
+                  icon={tab === "saved" ? "bookmark" : tab === "clips" ? "play" : tab === "tagged" ? "tag" : "image"}
+                  title={tab === "saved" ? "Nothing saved yet" : tab === "tagged" ? "No tagged posts yet" : isMe ? "Share your first post!" : "No posts yet"}
+                  sub={tab === "saved" ? "Posts you save will appear here" : undefined}
+                >
+                  {isMe && tab !== "saved" && tab !== "tagged" && <button className="btn lime" style={{ marginTop: 12 }} onClick={() => app.openCreate(tab === "clips" ? "clip" : "post")}>Create a post</button>}
+                </Empty>
+              </div>
+            ) : (
+              <PostGrid items={items} />
+            )}
+            {hasMore && <div ref={sentinel}><Spinner /></div>}
+          </div>
         </div>
       ) : (
         <div className="lite rise" style={{ marginTop: 14 }}>

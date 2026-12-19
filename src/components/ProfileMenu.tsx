@@ -66,10 +66,15 @@ export default function ProfileMenu() {
       const target = event.target as Node | null;
       if (!target) return;
       if (buttonRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      // A settings screen opened from this menu keeps the menu underneath: leave it open
+      // so a single back returns to the menu instead of closing everything.
+      if (document.querySelector(".hub-ov")) return;
       setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      if (document.querySelector(".hub-ov")) return;
+      setOpen(false);
     };
     const onResize = () => place();
     document.addEventListener("pointerdown", onDown, true);
@@ -109,8 +114,8 @@ export default function ProfileMenu() {
     window.location.href = "/login";
   };
 
-  const choose = (action: () => void) => {
-    setOpen(false);
+  const choose = (action: () => void, keepOpen = false) => {
+    if (!keepOpen) setOpen(false);
     action();
   };
 
@@ -127,70 +132,70 @@ export default function ProfileMenu() {
             style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }}
           >
             <div className="pm-scroll">
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("follow"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("follow"), true)}>
                 <Icon n="user-plus" /> Follow and invite friends
               </button>
 
               <div className="pm-group-label">Who can see your content</div>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("privacy"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("privacy"), true)}>
                 <Icon n="lock" /> Profile privacy
                 <span className="pm-val">{me.isPrivate ? "Private" : "Public"}</span>
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("closeFriends"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("closeFriends"), true)}>
                 <Icon n="star" /> Close Friends
                 <span className="pm-val">{summary?.closeFriends ?? 0}</span>
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("blocked"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("blocked"), true)}>
                 <Icon n="block" /> Blocked
                 <span className="pm-val">{summary?.blocked ?? 0}</span>
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("storyPrivacy"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("storyPrivacy"), true)}>
                 <Icon n="eye-off" /> Story privacy
               </button>
 
               <div className="pm-group-label">How others can interact with you</div>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("replies"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("replies"), true)}>
                 <Icon n="chat" /> Messages and story replies
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("tags"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("tags"), true)}>
                 <Icon n="at" /> Tags and mentions
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("comments"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("comments"), true)}>
                 <Icon n="comment" /> Comments
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("sharing"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("sharing"), true)}>
                 <Icon n="send" /> Sharing and reuse
               </button>
 
               <div className="pm-group-label">How you use Pixora</div>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("saved"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("saved"), true)}>
                 <Icon n="bookmark" /> Saved
                 <span className="pm-val">{summary?.saved ?? 0}</span>
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("archive"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("archive"), true)}>
                 <Icon n="archive" /> Archive
                 <span className="pm-val">{summary?.archived ?? 0}</span>
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => router.push("/activity"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => window.setTimeout(() => router.push("/activity"), 50))}>
                 <Icon n="chart" /> Your activity
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("notifications"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("notifications"), true)}>
                 <Icon n="bell" /> Notifications
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("time"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("time"), true)}>
                 <Icon n="clock" /> Time management
               </button>
 
               <div className="pm-group-label">What you see</div>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("favorites"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("favorites"), true)}>
                 <Icon n="star" /> Favorites
                 <span className="pm-val">{summary?.favorites ?? 0}</span>
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("muted"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("muted"), true)}>
                 <Icon n="mute" /> Muted
                 <span className="pm-val">{summary?.muted ?? 0}</span>
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("contentPrefs"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("contentPrefs"), true)}>
                 <Icon n="sliders" /> Content preferences
               </button>
               <button
@@ -205,21 +210,21 @@ export default function ProfileMenu() {
               </button>
 
               <div className="pm-group-label">Your app and media</div>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("device"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("device"), true)}>
                 <Icon n="phone" /> Device permissions
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("archiveDownload"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("archiveDownload"), true)}>
                 <Icon n="download" /> Archiving and downloading
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("accessibility"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("accessibility"), true)}>
                 <Icon n="accessibility" /> Accessibility
               </button>
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("dataUsage"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("dataUsage"), true)}>
                 <Icon n="signal" /> Data usage and media quality
               </button>
 
               <div className="pm-sep" />
-              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => router.push("/settings"))}>
+              <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => window.setTimeout(() => router.push("/settings"), 50))}>
                 <Icon n="settings" /> Settings and privacy
               </button>
               <button type="button" role="menuitem" className={rowCls + " danger"} onClick={() => choose(() => setLogoutOpen(true))}>

@@ -61,6 +61,12 @@ function Row({ n, i, onDone }: { n: NotifDTO; i: number; onDone: (id: number) =>
 
 export default function ActivityPage() {
   const [items, setItems] = useState<NotifDTO[] | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const onRefresh = () => setTick((t) => t + 1);
+    window.addEventListener("gs:refresh", onRefresh);
+    return () => window.removeEventListener("gs:refresh", onRefresh);
+  }, []);
   useEffect(() => {
     let alive = true;
     let readTimer = 0;
@@ -82,7 +88,7 @@ export default function ActivityPage() {
       alive = false;
       window.clearTimeout(readTimer);
     };
-  }, []);
+  }, [tick]);
   const rm = (id: number) => setItems((l) => (l ?? []).filter((x) => x.id !== id));
   const fresh = (items ?? []).filter((x) => !x.read);
   const old = (items ?? []).filter((x) => x.read);

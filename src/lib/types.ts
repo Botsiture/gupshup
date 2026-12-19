@@ -150,6 +150,8 @@ export type ChatDTO = {
   lastAt: string;
   unread: number;
   hasStory: boolean;
+  rel?: Rel;
+  theyFollow?: boolean;
 };
 
 export type NotifDTO = {

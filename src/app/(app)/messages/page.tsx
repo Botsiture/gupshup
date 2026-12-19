@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, compressImage, timeAgo, uploadFile } from "@/lib/client";
 import { useBackLayer } from "@/lib/backStack";
 import type { ChatDTO, MessageDTO, UserLite } from "@/lib/types";
 import { useApp } from "@/components/app";
-import { Avatar, Empty, Icon, Modal, Spinner, VB } from "@/components/ui";
+import { Avatar, Empty, Icon, Menu, Modal, Spinner, VB } from "@/components/ui";
 import CallPanel from "@/components/CallPanel";
+import ProfileMenu from "@/components/ProfileMenu";
 
 const isBig = (t: string) => t.length <= 8 && t.length > 0 && !/[A-Za-z0-9\u0900-\u097F]/.test(t);
 
@@ -57,7 +58,12 @@ function NotesTray() {
     const timer = window.setInterval(() => {
       if (!document.hidden) void load();
     }, 60_000);
-    return () => window.clearInterval(timer);
+    const onRefresh = () => void load();
+    window.addEventListener("gs:refresh", onRefresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("gs:refresh", onRefresh);
+    };
   }, [load]);
 
   const save = async () => {
@@ -90,7 +96,6 @@ function NotesTray() {
   return (
     <>
       <section className="notes-tray" aria-label="Notes">
-        <div className="notes-heading">Notes</div>
         <div className="notes-track">
           <button type="button" className="note-item" onClick={() => { setDraft(mine?.text ?? ""); setEditing(true); }} aria-label="Create or edit your note">
             <span className="note-bubble">{mine?.text ?? "Add a note…"}</span>
@@ -173,14 +178,47 @@ function NewChat({ onPick, onClose }: { onPick: (id: number) => void; onClose: (
   );
 }
 
-function Bubble({ m, mine, tight, onReact, onDelete }: { m: MessageDTO; mine: boolean; tight: boolean; onReact: (e: string | null) => void; onDelete: () => void }) {
-  const liked = !!(m.reactions && m.reactions.length);
+const MSG_REACTIONS = ["❤️", "😂", "😮", "😢", "🔥", "👍", "🙏"];
+const reactionChar = (emoji: string) => (emoji === "heart" ? "❤️" : emoji);
+
+function Bubble({ m, mine, tight, onReact, onDelete, onActions }: { m: MessageDTO; mine: boolean; tight: boolean; onReact: (e: string | null) => void; onDelete: () => void; onActions: () => void }) {
+  const reactions = m.reactions ?? [];
+  const liked = reactions.some((reaction) => reaction.userId !== undefined);
   const media = m.kind === "image" || m.kind === "video" || m.kind === "post";
+  const timer = useRef<number | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const clear = useCallback(() => {
+    if (timer.current !== null) {
+      window.clearTimeout(timer.current);
+      timer.current = null;
+    }
+  }, []);
+  useEffect(() => clear, [clear]);
+  const onTouchStart = (event: React.TouchEvent) => {
+    if (event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    start.current = { x: touch.clientX, y: touch.clientY };
+    clear();
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      onActions();
+    }, 430);
+  };
+  const onTouchMove = (event: React.TouchEvent) => {
+    const from = start.current;
+    if (!from) return;
+    const touch = event.touches[0];
+    if (Math.abs(touch.clientX - from.x) > 9 || Math.abs(touch.clientY - from.y) > 9) clear();
+  };
   return (
     <div className={"mrow" + (mine ? " me" : "")} style={{ marginBottom: liked ? 14 : 0, marginTop: tight ? 0 : 6 }}>
       <div
         className={"mb2" + (media ? " media" : "") + (m.kind === "text" && isBig(m.body) ? " big" : "") + (tight ? " tight" : "")}
         onDoubleClick={() => onReact(liked ? null : "heart")}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={clear}
+        onTouchCancel={clear}
       >
         {m.kind === "image" && m.mediaUrl && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -207,7 +245,13 @@ function Bubble({ m, mine, tight, onReact, onDelete }: { m: MessageDTO; mine: bo
           </div>
         )}
         {m.kind === "text" && <span className="mb2-text">{String(m.body ?? "")}</span>}
-        {liked && <span className="rx"><Icon n="heart" fill size={11} /></span>}
+        {reactions.length > 0 && (
+          <span className="rx" aria-label="Reactions">
+            {reactions.slice(0, 4).map((reaction, i) => (
+              <em key={i}>{reactionChar(reaction.emoji)}</em>
+            ))}
+          </span>
+        )}
       </div>
       <div className="mact">
         <button aria-label="Like message" onClick={() => onReact(liked ? null : "heart")}>
@@ -225,6 +269,16 @@ function Bubble({ m, mine, tight, onReact, onDelete }: { m: MessageDTO; mine: bo
 
 function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => void; onChanged: () => void }) {
   const { me, toast } = useApp();
+  const router = useRouter();
+  const [actionMsg, setActionMsg] = useState<MessageDTO | null>(null);
+  const [chatMenu, setChatMenu] = useState(false);
+  const [chatMuted, setChatMuted] = useState(() => {
+    try {
+      return (JSON.parse(localStorage.getItem("gs-muted-chats") || "[]") as number[]).includes(chatId);
+    } catch {
+      return false;
+    }
+  });
   const cachedThread = threadCache.get(chatId);
   const [msgs, setMsgs] = useState<MessageDTO[] | null>(() => cachedThread?.messages ?? null);
   const [other, setOther] = useState<(UserLite & { hasStory?: boolean }) | null>(() => cachedThread?.other ?? null);
@@ -457,6 +511,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
             </div>
             <Link href={`/${other.username}`} className="btn sm">Profile</Link>
             <CallPanel chatId={chatId} meId={me.id} other={other} />
+            <button className="ib" aria-label="Chat actions" onClick={() => setChatMenu(true)}><Icon n="more" /></button>
           </>
         )}
       </div>
@@ -477,7 +532,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
             const tight = i > 0 && msgs[i - 1].senderId === m.senderId;
             return (
               <div key={m.id}>
-                <Bubble m={m} mine={mine} tight={tight} onReact={(e) => react(m, e)} onDelete={() => del(m)} />
+                <Bubble m={m} mine={mine} tight={tight} onReact={(e) => react(m, e)} onDelete={() => del(m)} onActions={() => setActionMsg(m)} />
                 {lastMine?.id === m.id && <div className="seen">{m.readAt ? `Seen · ${timeAgo(m.readAt)}` : "Sent"}</div>}
               </div>
             );
@@ -493,6 +548,94 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
           <Icon n="send" />
         </button>
       </form>
+      {actionMsg && (
+        <Modal onClose={() => setActionMsg(null)} title="Message" width={380}>
+          <div className="msg-actions">
+            <div className="msg-react-row" role="group" aria-label="React to message">
+              {MSG_REACTIONS.map((emoji) => {
+                const myReaction = actionMsg.reactions?.find((reaction) => reaction.userId === me.id);
+                const mineNow = reactionChar(myReaction?.emoji ?? "") === emoji;
+                return (
+                  <button
+                    key={emoji}
+                    type="button"
+                    className={mineNow ? "on" : ""}
+                    onClick={() => {
+                      react(actionMsg, mineNow ? null : emoji);
+                      setActionMsg(null);
+                    }}
+                  >
+                    {emoji}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="msg-action-list">
+              {actionMsg.senderId === me.id && (
+                <button type="button" className="red" onClick={() => { del(actionMsg); setActionMsg(null); }}>
+                  <Icon n="trash" size={15} /> Unsend message
+                </button>
+              )}
+              {other && (
+                <button type="button" onClick={() => { setActionMsg(null); router.push(`/${other.username}`); }}>
+                  <Icon n="user" size={15} /> View @{other.username}
+                </button>
+              )}
+              {other && actionMsg.senderId !== me.id && (
+                <button
+                  type="button"
+                  className="red"
+                  onClick={() => { setActionMsg(null); router.push(`/${other.username}`); }}
+                >
+                  <Icon n="at" size={15} /> Open chat options
+                </button>
+              )}
+            </div>
+          </div>
+        </Modal>
+      )}
+      {chatMenu && other && (
+        <Menu
+          onClose={() => setChatMenu(false)}
+          items={[
+            { label: "View profile", run: () => router.push(`/${other.username}`) },
+            {
+              label: chatMuted ? "Unmute notifications" : "Mute notifications",
+              run: () => {
+                const next = !chatMuted;
+                setChatMuted(next);
+                try {
+                  const current = JSON.parse(localStorage.getItem("gs-muted-chats") || "[]") as number[];
+                  const updated = next ? Array.from(new Set([...current, chatId])) : current.filter((id) => id !== chatId);
+                  localStorage.setItem("gs-muted-chats", JSON.stringify(updated));
+                } catch {}
+                toast(next ? "Chat muted" : "Chat unmuted");
+              },
+            },
+            {
+              label: "Report account",
+              run: async () => {
+                await api(`/users/${encodeURIComponent(other.username)}/report`, { body: { reason: "message" } }).catch(() => {});
+                toast("Report submitted");
+              },
+            },
+            {
+              label: "Block account",
+              red: true,
+              run: async () => {
+                try {
+                  await api(`/users/${encodeURIComponent(other.username)}/block`, { body: { on: true } });
+                  toast(`@${other.username} blocked`);
+                  window.dispatchEvent(new Event("gs:refresh"));
+                  onBack();
+                } catch (error) {
+                  toast((error as Error).message);
+                }
+              },
+            },
+          ]}
+        />
+      )}
     </>
   );
 }
@@ -504,7 +647,11 @@ function MessagesInner() {
   const [chats, setChats] = useState<ChatDTO[] | null>(null);
   const [active, setActive] = useState<number | null>(null);
   const [newChat, setNewChat] = useState(false);
-  const [q, setQ] = useState("");
+  const [inboxTab, setInboxTab] = useState<"primary" | "requests" | "general">("primary");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<"recent" | "unread" | "name">("recent");
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
 
   // An open conversation is its own history entry, so Back returns to the chat list.
   useBackLayer(active !== null, () => setActive(null));
@@ -532,7 +679,8 @@ function MessagesInner() {
                 if (
                   a.id !== b.id || a.name !== b.name || a.username !== b.username || a.avatarUrl !== b.avatarUrl ||
                   a.verified !== b.verified || a.body !== b.body || a.kind !== b.kind || a.lastSender !== b.lastSender ||
-                  a.lastAt !== b.lastAt || a.unread !== b.unread || a.hasStory !== b.hasStory
+                  a.lastAt !== b.lastAt || a.unread !== b.unread || a.hasStory !== b.hasStory ||
+                  a.rel !== b.rel || a.theyFollow !== b.theyFollow
                 ) {
                   same = false;
                   break;
@@ -551,7 +699,12 @@ function MessagesInner() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadChats();
     const iv = setInterval(() => !document.hidden && loadChats(), 6000);
-    return () => clearInterval(iv);
+    const onRefresh = () => void loadChats();
+    window.addEventListener("gs:refresh", onRefresh);
+    return () => {
+      clearInterval(iv);
+      window.removeEventListener("gs:refresh", onRefresh);
+    };
   }, [loadChats]);
 
   const u = sp.get("u");
@@ -567,19 +720,56 @@ function MessagesInner() {
       .finally(() => router.replace("/messages"));
   }, [u, router, loadChats, openThread]);
 
-  const query = chatSearch.trim().toLowerCase();
-  const list = (chats ?? []).filter((c) =>
-    !query || `${c.name} ${c.username} ${preview(c, me.id)}`.toLowerCase().includes(query),
+  const bucketOf = useCallback(
+    (c: ChatDTO): "primary" | "requests" | "general" => {
+      if (c.rel === "accepted" || c.theyFollow) return "primary";
+      const inbound = c.lastSender !== me.id || c.unread > 0;
+      return inbound ? "requests" : "general";
+    },
+    [me.id],
   );
+
+  const unreadFor = (bucket: "primary" | "requests" | "general") =>
+    (chats ?? []).filter((c) => bucketOf(c) === bucket && c.unread > 0).length;
+
+  const query = chatSearch.trim().toLowerCase();
+  const list = useMemo(() => {
+    let rows = (chats ?? []).filter((c) => bucketOf(c) === inboxTab);
+    if (query) rows = rows.filter((c) => `${c.name} ${c.username} ${preview(c, me.id)}`.toLowerCase().includes(query));
+    if (unreadOnly) rows = rows.filter((c) => c.unread > 0);
+    if (verifiedOnly) rows = rows.filter((c) => c.verified);
+    const sorted = [...rows];
+    if (sortBy === "unread") {
+      sorted.sort((a, b) => (b.unread > 0 ? 1 : 0) - (a.unread > 0 ? 1 : 0) || new Date(b.lastAt).getTime() - new Date(a.lastAt).getTime());
+    } else if (sortBy === "name") {
+      sorted.sort((a, b) => (a.name || a.username).localeCompare(b.name || b.username));
+    } else {
+      sorted.sort((a, b) => new Date(b.lastAt).getTime() - new Date(a.lastAt).getTime());
+    }
+    return sorted;
+  }, [chats, bucketOf, inboxTab, me.id, query, sortBy, unreadOnly, verifiedOnly]);
+
+  const filtersActive = sortBy !== "recent" || unreadOnly || verifiedOnly;
+  const emptyCopy = inboxTab === "requests"
+    ? { title: "No message requests", sub: "Messages from people you don't follow will appear here." }
+    : inboxTab === "general"
+      ? { title: "Nothing in General", sub: "Conversations outside Primary and Requests will show up here." }
+      : { title: "No conversations yet", sub: "Start a conversation with someone." };
 
   return (
     <div className={"chat" + (active ? " open" : "")}>
       <aside className="cl lite rise">
-        <div className="row" style={{ justifyContent: "space-between", padding: "4px 6px 10px" }}>
-          <h1 style={{ fontSize: 20 }}>Pixora</h1>
-          <button className="ib lime" onClick={() => setNewChat(true)} aria-label="New message"><Icon n="edit" /></button>
+        <div className="mhead">
+          <ProfileMenu />
+          <button type="button" className="mhead-user" onClick={() => router.push(`/${me.username}`)} aria-label="Your profile">
+            <span>{me.username}</span>
+            <Icon n="chevron-down" size={16} />
+          </button>
+          <div className="mhead-actions">
+            <button className="ib" onClick={() => router.push("/activity")} aria-label="Your activity"><Icon n="chart" /></button>
+            <button className="ib lime" onClick={() => setNewChat(true)} aria-label="New message"><Icon n="edit" /></button>
+          </div>
         </div>
-        <NotesTray />
         <div className="search chat-search chat-list-search" role="search">
           <Icon n="search" />
           <input
@@ -592,12 +782,57 @@ function MessagesInner() {
           />
           {chatSearch && <button type="button" className="chat-search-clear" aria-label="Clear chat search" onClick={() => setChatSearch("")}><Icon n="x" size={15} /></button>}
         </div>
+        <NotesTray />
+        <div className="inbox-chips" role="tablist" aria-label="Inbox filters">
+          <button
+            type="button"
+            className={"inbox-filter-btn" + (filtersOpen ? " open" : "") + (filtersActive ? " active" : "")}
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+          >
+            <Icon n="sliders" size={13} /> Filters <Icon n="chevron-down" size={11} />
+          </button>
+          {(["primary", "requests", "general"] as const).map((key) => {
+            const label = key === "primary" ? "Primary" : key === "requests" ? "Requests" : "General";
+            const unread = unreadFor(key);
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={inboxTab === key}
+                className={"inbox-chip" + (inboxTab === key ? " on" : "")}
+                onClick={() => setInboxTab(key)}
+              >
+                {key === "primary" && unread > 0 && <i className="chip-dot" />}
+                {label}
+                {unread > 0 && <span className="chip-n">{unread}</span>}
+              </button>
+            );
+          })}
+        </div>
+        {filtersOpen && (
+          <div className="inbox-filter-panel">
+            <div className="ifp-row">
+              <span>Sort by</span>
+              <div className="ifp-opts">
+                {([["recent", "Recent"], ["unread", "Unread"], ["name", "Name"]] as const).map(([key, label]) => (
+                  <button key={key} type="button" className={sortBy === key ? "on" : ""} onClick={() => setSortBy(key)}>{label}</button>
+                ))}
+              </div>
+            </div>
+            <div className="ifp-toggles">
+              <button type="button" className={"ifp-toggle" + (unreadOnly ? " on" : "")} aria-pressed={unreadOnly} onClick={() => setUnreadOnly((v) => !v)}>Unread only</button>
+              <button type="button" className={"ifp-toggle" + (verifiedOnly ? " on" : "")} aria-pressed={verifiedOnly} onClick={() => setVerifiedOnly((v) => !v)}>Verified only</button>
+            </div>
+          </div>
+        )}
         <div className="cl-s">
           {!chats ? (
             <Spinner />
           ) : list.length === 0 ? (
-            <Empty icon="message" title="No conversations yet" sub="Start a conversation with someone.">
-              <button className="btn lime" style={{ marginTop: 12 }} onClick={() => setNewChat(true)}>Send a message</button>
+            <Empty icon={inboxTab === "requests" ? "mail" : "message"} title={emptyCopy.title} sub={emptyCopy.sub}>
+              {inboxTab === "primary" && <button className="btn lime" style={{ marginTop: 12 }} onClick={() => setNewChat(true)}>Send a message</button>}
             </Empty>
           ) : (
             list.map((c, i) => (
@@ -610,15 +845,14 @@ function MessagesInner() {
                   setChats((l) => (l ?? []).map((x) => (x.id === c.id ? { ...x, unread: 0 } : x)));
                 }}
               >
-                <Avatar u={c} size={50} ring={c.hasStory ? "new" : undefined} />
+                <Avatar u={c} size={52} ring={c.hasStory ? "new" : undefined} />
                 <p>
                   <b style={{ fontWeight: c.unread ? 700 : 600 }}>{c.name}<VB show={c.verified} /></b>
-                  <small style={{ color: c.unread ? "var(--tx)" : undefined, fontWeight: c.unread ? 600 : 400 }}>{preview(c, me.id)}</small>
+                  <small style={{ color: c.unread ? "var(--tx)" : undefined, fontWeight: c.unread ? 600 : 400 }}>
+                    {preview(c, me.id)} · {timeAgo(c.lastAt)}
+                  </small>
                 </p>
-                <div style={{ display: "grid", justifyItems: "end", gap: 4 }}>
-                  <small style={{ color: "var(--mu)", fontSize: 11 }}>{timeAgo(c.lastAt)}</small>
-                  {c.unread > 0 && <span className="unr">{c.unread}</span>}
-                </div>
+                {c.unread > 0 && <span className="unr">{c.unread}</span>}
               </div>
             ))
           )}

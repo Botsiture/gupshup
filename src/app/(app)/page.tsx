@@ -58,6 +58,7 @@ export default function FeedPage() {
   const app = useApp();
   const { items, setItems, loading, sentinel, reload, hasMore, error } = useInfinite<PostDTO>("/feed");
   useEvent("gs:posted", reload);
+  useEvent("gs:refresh", reload);
 
   return (
     <div className="feedwrap">
