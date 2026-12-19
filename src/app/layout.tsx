@@ -22,7 +22,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: boot }} />
-        <link rel="stylesheet" href="/pixora.css?v=20261219-feedback-4" />
+        <link rel="stylesheet" href="/pixora.css?v=20261219-brand-final-1" />
       </head>
       <body>{children}</body>
     </html>
