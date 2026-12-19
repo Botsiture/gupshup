@@ -196,7 +196,7 @@ function Detail({ post, onClose, mode = "comments" }: {
               <Icon n="bookmark" />
             </button>
           </div>
-          <div style={{ padding: "0 12px 8px", fontSize: 13.5 }}>
+          <div className="pd-likes-meta" style={{ padding: "0 12px 8px", fontSize: 13.5 }}>
             <LikesLine p={p} mine={mine} />
             <div className="sub" style={{ fontSize: 11.5, marginTop: 2 }}>{timeAgo(p.createdAt)} ago</div>
           </div>

@@ -322,11 +322,13 @@ export default function ClipsPage() {
     const isBlocking = () => !!document.querySelector(".ov:not(.clip-comments-mode),.sv,.hub-ov");
     const onOverlay = (event: Event) => {
       const requested = !!(event as CustomEvent<boolean>).detail;
-      setPaused(requested && isBlocking());
+      // Leave manual play/pause untouched while the reel-comments sheet is open.
+      if (isBlocking()) setPaused(requested);
     };
     const onVisibility = () => {
       if (document.hidden) setPaused(true);
-      else setPaused(isBlocking());
+      else if (isBlocking()) setPaused(true);
+      else if (!document.querySelector(".ov.clip-comments-mode")) setPaused(false);
     };
     window.addEventListener("gs:overlay", onOverlay);
     document.addEventListener("visibilitychange", onVisibility);

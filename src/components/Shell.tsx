@@ -335,7 +335,6 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
           router.push(routes[nextIndex]);
         }
         return;
-        return;
       }
       clearPage(gesture.page ?? pageEl());
     };

@@ -68,3 +68,5 @@
  .ov.clip-comments-mode .pd-r { flex:1;min-width:0;border:0; }
  .ov.clip-comments-mode .pd-f>.pa { display:none!important; }
 }
+
+.ov.clip-comments-mode .pd-likes-meta { display:none!important; }
