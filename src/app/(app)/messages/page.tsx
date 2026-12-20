@@ -243,7 +243,7 @@ function Bubble({ m, mine, tight, onReact, onDelete, onActions }: { m: MessageDT
   return (
     <div className={"mrow" + (mine ? " me" : "")} style={{ marginBottom: liked ? 14 : 0, marginTop: tight ? 0 : 6 }}>
       <div
-        className={"mb2" + (media ? " media" : "") + (m.kind === "text" && isBig(m.body) ? " big" : "") + (tight ? " tight" : "")}
+        className={"mb2" + (media ? " media" : "") + (m.kind === "post" ? " post-share" : "") + (m.kind === "text" && isBig(m.body) ? " big" : "") + (tight ? " tight" : "")}
         onDoubleClick={() => onReact(liked ? null : "heart")}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
@@ -260,7 +260,7 @@ function Bubble({ m, mine, tight, onReact, onDelete, onActions }: { m: MessageDT
             <Link href={"/p/" + m.post.id} className={"shp" + (m.post.kind === "reel" ? " shp-reel" : "")}>
               <span className="shp-media">
                 {m.post.url && (m.post.type === "video" ? <video src={m.post.url + "#t=0.5"} muted playsInline preload="metadata" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={m.post.url} alt="" loading="lazy" decoding="async" />)}
-                {m.post.kind === "reel" && <span className="shp-play"><Icon n="play" fill /></span>}
+                {m.post.kind === "reel" && <span className="shp-play"><Icon n="play" size={20} fill /></span>}
               </span>
               <span className="shp-info">
                 <small><Icon n={m.post.kind === "reel" ? "play" : "image"} size={12} /> {m.post.kind === "reel" ? "Reel" : "Post"}</small>

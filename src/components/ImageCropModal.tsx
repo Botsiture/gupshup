@@ -48,7 +48,7 @@ export default function ImageCropModal({ file, kind, onClose, onSave }: Props) {
     return () => observer.disconnect();
   }, [kind, source]);
 
-  const ratio = kind === "avatar" ? 1 : 4;
+  const ratio = kind === "avatar" ? 1 : 2.8;
   const scale = useMemo(() => {
     if (!natural.width || !natural.height || !stageSize.width || !stageSize.height) return 0;
     return Math.max(stageSize.width / natural.width, stageSize.height / natural.height);
@@ -112,7 +112,17 @@ export default function ImageCropModal({ file, kind, onClose, onSave }: Props) {
         <div
           ref={stage}
           className={"image-crop-stage " + kind}
-          style={{ aspectRatio: String(ratio) }}
+          style={{
+            width: kind === "avatar" ? "min(78vw, 340px)" : "100%",
+            height: "auto",
+            minHeight: kind === "avatar" ? undefined : 100,
+            maxHeight: "48dvh",
+            aspectRatio: String(ratio),
+            overflow: "hidden",
+            position: "relative",
+            margin: "0 auto",
+            touchAction: "none",
+          }}
           onPointerDown={(event) => {
             event.preventDefault();
             event.currentTarget.setPointerCapture(event.pointerId);
@@ -129,9 +139,19 @@ export default function ImageCropModal({ file, kind, onClose, onSave }: Props) {
               alt="Crop preview"
               draggable={false}
               style={{
-                width: imageWidth / zoom,
-                height: imageHeight / zoom,
-                transform: "translate(calc(-50% + " + currentOffset.x + "px), calc(-50% + " + currentOffset.y + "px)) scale(" + zoom + ")",
+                position: "absolute",
+                display: "block",
+                left: "calc(50% + " + currentOffset.x + "px)",
+                top: "calc(50% + " + currentOffset.y + "px)",
+                width: imageWidth,
+                height: imageHeight,
+                maxWidth: "none",
+                maxHeight: "none",
+                objectFit: "fill",
+                transform: "translate(-50%, -50%)",
+                transformOrigin: "center center",
+                pointerEvents: "none",
+                userSelect: "none",
               }}
             />
           )}

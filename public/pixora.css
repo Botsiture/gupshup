@@ -275,3 +275,133 @@
  .image-crop-stage { max-height:48dvh; }
  .image-crop-stage.avatar { width:min(78vw,340px); }
 }
+
+
+/* Correct mobile crop frame: fixed square avatar and responsive wide cover. */
+.image-crop-stage {
+  display:block!important;
+  box-sizing:border-box!important;
+  max-width:100%!important;
+  min-width:0!important;
+}
+.image-crop-stage.avatar {
+  width:min(78vw,340px)!important;
+  height:min(78vw,340px)!important;
+  aspect-ratio:1/1!important;
+}
+.image-crop-stage.cover {
+  width:100%!important;
+  height:auto!important;
+  min-height:100px;
+  aspect-ratio:2.8/1!important;
+  max-height:48dvh;
+}
+.image-crop-stage>img {
+  position:absolute!important;
+  display:block!important;
+  max-width:none!important;
+  max-height:none!important;
+  object-fit:fill!important;
+  margin:0!important;
+}
+
+/* A shared post/Reel is a media attachment, never a neon text bubble. */
+.mrow .mb2.post-share,
+.mrow.me .mb2.post-share {
+  display:block!important;
+  width:fit-content!important;
+  max-width:min(76vw,250px)!important;
+  padding:0!important;
+  color:var(--tx)!important;
+  background:transparent!important;
+  font-weight:400!important;
+  border-radius:16px!important;
+}
+.mrow .mb2.post-share .shp {
+  display:block!important;
+  width:min(230px,68vw)!important;
+  max-width:100%!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+  color:var(--tx)!important;
+  background:#111720!important;
+  border:1px solid #ffffff26!important;
+  border-radius:16px!important;
+  box-shadow:0 5px 18px #0003;
+}
+.mrow .mb2.post-share .shp-media {
+  position:relative!important;
+  display:block!important;
+  width:100%!important;
+  height:auto!important;
+  aspect-ratio:1/1;
+  max-height:300px!important;
+  overflow:hidden!important;
+  background:#080b10!important;
+}
+.mrow .mb2.post-share .shp-reel .shp-media {
+  aspect-ratio:9/16!important;
+  max-height:300px!important;
+}
+.mrow .mb2.post-share .shp-media img,
+.mrow .mb2.post-share .shp-media video {
+  position:absolute!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  max-width:none!important;
+  max-height:none!important;
+  object-fit:cover!important;
+  border-radius:0!important;
+}
+.mrow .mb2.post-share .shp-play {
+  position:absolute!important;
+  left:50%!important;
+  top:50%!important;
+  z-index:2!important;
+  display:grid!important;
+  place-items:center!important;
+  width:42px!important;
+  height:42px!important;
+  min-width:42px!important;
+  min-height:42px!important;
+  padding:0!important;
+  border-radius:50%!important;
+  color:#fff!important;
+  background:#0009!important;
+  border:1px solid #ffffff70!important;
+  transform:translate(-50%,-50%)!important;
+}
+.mrow .mb2.post-share .shp-play svg {
+  display:block!important;
+  width:20px!important;
+  height:20px!important;
+  min-width:20px!important;
+  min-height:20px!important;
+  max-width:20px!important;
+  max-height:20px!important;
+}
+.mrow .mb2.post-share .shp-info {
+  display:grid!important;
+  gap:4px!important;
+  padding:8px 10px!important;
+  color:var(--tx)!important;
+  background:#111720!important;
+  font-size:12px!important;
+  line-height:1.35!important;
+}
+.mrow .mb2.post-share .shp-info>small {
+  color:var(--lime)!important;
+  font-size:10px!important;
+}
+.mrow .mb2.post-share .shp-info>span {
+  color:var(--tx)!important;
+  overflow-wrap:anywhere;
+}
+
+/* Feed posts are consistently square; Reel pages remain portrait. */
+.pm.square:not(.natural) { aspect-ratio:1/1!important; }
+.pm.reel:not(.natural) { aspect-ratio:9/16!important; }
+.profile-card { position:relative;isolation:isolate; }

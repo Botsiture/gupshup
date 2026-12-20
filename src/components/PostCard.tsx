@@ -41,7 +41,7 @@ export function PostMedia({ post, onLike, fill, onView }: { post: PostDTO; onLik
   };
 
   return (
-    <div className={"pm" + (fill ? "" : " natural") + (post.kind === "reel" ? " reel" : " square")} style={fill ? { aspectRatio: "auto", height: "100%" } : undefined} onClick={tap}>
+    <div className={"pm" + (!fill && post.kind === "reel" ? " natural" : "") + (post.kind === "reel" ? " reel" : " square")} style={fill ? { aspectRatio: "auto", height: "100%" } : undefined} onClick={tap}>
       <div className="car" ref={car} onScroll={onScroll}>
         {post.media.map((m, i) =>
           m.type === "video" ? (
