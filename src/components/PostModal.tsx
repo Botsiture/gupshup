@@ -50,6 +50,8 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
   const [busy, setBusy] = useState(false);
   const [sortMode, setSortMode] = useState<"for-you" | "newest">("for-you");
   const [sortOpen, setSortOpen] = useState(false);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const sheetTouchY = useRef<number | null>(null);
   const commentLikeBusy = useRef(new Set<number>());
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -127,7 +129,12 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
   const canDel = (c: CommentDTO) => c.userId === app.me.id || mine;
 
   return (
-    <div className={"pd pd-" + mode}>
+    <div className={"pd pd-" + mode + (sheetExpanded ? " clip-sheet-expanded" : "")}>
+      {mode === "clip-comments" && p.kind === "reel" && (
+        <div className="pd-clip-preview" aria-label="Reel continues playing while comments are open">
+          <PostMedia post={p} onLike={() => like(true)} fill />
+        </div>
+      )}
       {mode === "post" && (
         <div className="pd-topbar">
           <button type="button" className="pd-back" aria-label="Back to profile" onClick={onClose}><Icon n="back" /></button>
@@ -179,7 +186,17 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
       )}
       <div className="pd-r">
         {mode !== "post" && (
-          <div className="ph comment-sheet-head">
+          <div
+            className="ph comment-sheet-head"
+            onTouchStart={(event) => { if (mode === "clip-comments") sheetTouchY.current = event.touches[0]?.clientY ?? null; }}
+            onTouchEnd={(event) => {
+              if (mode !== "clip-comments" || sheetTouchY.current === null) return;
+              const delta = event.changedTouches[0]?.clientY - sheetTouchY.current;
+              if (delta < -35) setSheetExpanded(true);
+              if (delta > 35) setSheetExpanded(false);
+              sheetTouchY.current = null;
+            }}
+          >
             <strong>Comments</strong>
             <button type="button" className={"cm-sort-trigger" + (sortOpen ? " open" : "")} onClick={() => setSortOpen((v) => !v)} aria-expanded={sortOpen}>
               {sortMode === "for-you" ? "For you" : "Newest"} <span aria-hidden="true">⌄</span>
@@ -286,7 +303,7 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
           {mode !== "post" && !p.commentsOff && (
             <form className="cmtbox cm-composer" onSubmit={send}>
               <Avatar u={app.me} size={30} />
-              <input ref={input} className="inp" placeholder={replyTo ? `Reply to @${replyTo.username}…` : "Add a comment…"} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
+              <input ref={input} className="inp" placeholder={replyTo ? `Reply to @${replyTo.username}…` : "Add a comment…"} value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (mode === "clip-comments") setSheetExpanded(true); }} maxLength={1000} />
               {replyTo && (
                 <button type="button" className="xbtn" aria-label="Reply cancel" onClick={() => { setReplyTo(null); setText(""); }}>
                   <Icon n="close" />

@@ -405,3 +405,113 @@
 .pm.square:not(.natural) { aspect-ratio:1/1!important; }
 .pm.reel:not(.natural) { aspect-ratio:9/16!important; }
 .profile-card { position:relative;isolation:isolate; }
+
+
+/* Reel comments follow the Instagram interaction: live Reel preview above a draggable
+   comments sheet, not a comments-only panel floating over a still-playing feed. */
+@media (max-width:900px) {
+  .ov.clip-comments-mode {
+    position:fixed!important;inset:0!important;z-index:1200!important;
+    display:flex!important;align-items:stretch!important;justify-content:center!important;
+    padding:0!important;background:rgba(3,5,8,.96)!important;
+    pointer-events:auto!important;overflow:hidden!important;
+  }
+  .ov.clip-comments-mode .mod {
+    display:flex!important;flex-direction:column!important;
+    width:100%!important;height:100dvh!important;min-height:0!important;
+    max-height:100dvh!important;margin:0!important;padding:0!important;
+    border:0!important;border-radius:0!important;background:#080a0e!important;
+    box-shadow:none!important;overflow:hidden!important;animation:none!important;
+  }
+  .ov.clip-comments-mode .pd.pd-clip-comments {
+    display:flex!important;flex-direction:column!important;
+    width:100%!important;height:100%!important;min-height:0!important;
+    max-height:none!important;overflow:hidden!important;background:#080a0e!important;
+  }
+  .ov.clip-comments-mode .pd-clip-preview {
+    flex:0 0 42dvh;height:42dvh;min-height:0;width:100%;
+    display:flex;align-items:center;justify-content:center;
+    padding:calc(5px + env(safe-area-inset-top)) 0 8px;
+    background:#080a0e;overflow:hidden;
+    transition:flex-basis .24s cubic-bezier(.2,.8,.2,1),height .24s cubic-bezier(.2,.8,.2,1);
+  }
+  .ov.clip-comments-mode .pd-clip-preview>.pm {
+    width:min(62vw,420px)!important;height:100%!important;max-height:100%!important;
+    aspect-ratio:3/4!important;flex:none;border-radius:24px!important;
+    overflow:hidden;background:#000;
+  }
+  .ov.clip-comments-mode .pd-clip-preview .car {
+    width:100%;height:100%;overflow:hidden;
+  }
+  .ov.clip-comments-mode .pd-clip-preview .car>* {
+    width:100%;height:100%;object-fit:cover;background:#000;
+  }
+  .ov.clip-comments-mode .pd-clip-preview .mute {
+    right:10px!important;bottom:10px!important;top:auto!important;z-index:5;
+  }
+  .ov.clip-comments-mode .pd-r {
+    display:flex!important;flex:1 1 auto!important;flex-direction:column!important;
+    min-height:0!important;max-height:none!important;overflow:hidden!important;
+    border:0!important;border-radius:28px 28px 0 0!important;
+    background:#17181d!important;box-shadow:0 -8px 30px #0004;
+  }
+  .ov.clip-comments-mode .pd-r>.ph {
+    display:flex!important;flex:0 0 24px!important;height:24px!important;
+    min-height:24px!important;align-items:center!important;justify-content:center!important;
+    padding:0!important;border:0!important;background:transparent!important;
+    position:relative!important;touch-action:pan-y;cursor:grab;
+  }
+  .ov.clip-comments-mode .pd-r>.ph>* { display:none!important; }
+  .ov.clip-comments-mode .pd-r>.ph:before {
+    content:"";display:block;position:absolute;top:10px;left:50%;
+    transform:translateX(-50%);width:38px;height:4px;border-radius:8px;
+    background:#ffffff70;
+  }
+  .ov.clip-comments-mode .pd-c {
+    display:block!important;flex:1 1 auto!important;min-height:0!important;
+    max-height:none!important;padding:14px 18px 10px!important;
+    overflow-y:auto!important;overscroll-behavior:contain!important;
+    -webkit-overflow-scrolling:touch!important;
+  }
+  .ov.clip-comments-mode .pd-f {
+    display:block!important;flex:none!important;padding:8px 12px calc(10px + env(safe-area-inset-bottom))!important;
+    border-top:1px solid #ffffff12!important;background:#17181d!important;
+  }
+  .ov.clip-comments-mode .pd-f>.pa,
+  .ov.clip-comments-mode .pd-f>.pd-likes-meta { display:none!important; }
+  .ov.clip-comments-mode .cm-quick {
+    padding:7px 2px 10px!important;border:0!important;gap:0!important;
+    justify-content:space-between!important;
+  }
+  .ov.clip-comments-mode .cm-quick-btn {font-size:23px;padding:3px 4px;}
+  .ov.clip-comments-mode .cm-composer {
+    display:flex!important;align-items:center!important;gap:9px!important;
+    min-height:48px!important;padding:4px 0!important;border:0!important;background:transparent!important;
+  }
+  .ov.clip-comments-mode .cm-composer .inp {
+    flex:1!important;min-width:0!important;height:44px!important;
+    border:1px solid #ffffff2b!important;border-radius:24px!important;
+    background:transparent!important;padding:0 14px!important;
+  }
+  .ov.clip-comments-mode .cm-composer .link {flex:none!important;padding:8px!important;}
+  .ov.clip-comments-mode .pd.clip-sheet-expanded .pd-clip-preview {
+    flex-basis:32dvh;height:32dvh;
+  }
+  .ov.clip-comments-mode .pd.clip-sheet-expanded .pd-clip-preview>.pm {
+    width:min(48vw,330px)!important;
+  }
+}
+@media (min-width:901px) {
+  .ov.clip-comments-mode {background:rgba(0,0,0,.82)!important;pointer-events:auto!important;align-items:center!important;justify-content:center!important;}
+  .ov.clip-comments-mode .mod {
+    display:flex;flex-direction:column;width:min(560px,90vw)!important;height:min(82dvh,850px)!important;
+    max-height:90dvh!important;border-radius:26px!important;overflow:hidden;background:#101217!important;
+  }
+  .ov.clip-comments-mode .pd {display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;}
+  .ov.clip-comments-mode .pd-clip-preview {height:40dvh;flex:0 0 40dvh;display:flex;align-items:center;justify-content:center;background:#080a0e;}
+  .ov.clip-comments-mode .pd-clip-preview>.pm {height:100%!important;width:auto!important;aspect-ratio:3/4!important;border-radius:20px;overflow:hidden;}
+  .ov.clip-comments-mode .pd-r {display:flex;flex:1;min-height:0;flex-direction:column;border:0;border-radius:22px 22px 0 0;overflow:hidden;}
+  .ov.clip-comments-mode .pd-r>.ph>* {display:none!important;}
+  .ov.clip-comments-mode .pd-r>.ph:before {content:"";display:block;width:38px;height:4px;margin:10px auto;background:#ffffff70;border-radius:9px;}
+  .ov.clip-comments-mode .pd-f>.pa,.ov.clip-comments-mode .pd-f>.pd-likes-meta {display:none!important;}
+}

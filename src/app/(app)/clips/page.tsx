@@ -333,24 +333,20 @@ export default function ClipsPage() {
     };
   }, [items.length, loading]);
 
-  // Keep the active reel playing beneath the transparent reel-comments sheet.
-  // Other overlays and backgrounding the app still pause playback.
+  // Pause the feed reel while any overlay is open. The reel-comments modal mounts
+  // its own visible preview video, so there is never doubled audio or two active reels.
   useEffect(() => {
-    const isBlocking = () => !!document.querySelector(".ov:not(.clip-comments-mode),.sv,.hub-ov");
-    const onOverlay = (event: Event) => {
-      const requested = !!(event as CustomEvent<boolean>).detail;
-      // Leave manual play/pause untouched while the reel-comments sheet is open.
-      if (isBlocking()) setPaused(requested);
+    const syncOverlayState = () => {
+      const blocking = !!document.querySelector(".ov,.sv,.hub-ov");
+      setPaused(blocking || document.hidden);
     };
-    const onVisibility = () => {
-      if (document.hidden) setPaused(true);
-      else if (isBlocking()) setPaused(true);
-      else if (!document.querySelector(".ov.clip-comments-mode")) setPaused(false);
-    };
-    window.addEventListener("gs:overlay", onOverlay);
+    const observer = new MutationObserver(syncOverlayState);
+    observer.observe(document.body, { childList: true, subtree: true });
+    const onVisibility = () => syncOverlayState();
     document.addEventListener("visibilitychange", onVisibility);
+    syncOverlayState();
     return () => {
-      window.removeEventListener("gs:overlay", onOverlay);
+      observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
