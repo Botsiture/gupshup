@@ -55,10 +55,22 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
   const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    let live = true;
     api<{ items: CommentDTO[] }>(`/posts/${post.id}/comments`)
-      .then((d) => setComments(d.items))
-      .catch(() => setComments([]));
+      .then((d) => { if (live) setComments(d.items); })
+      .catch(() => { if (live) setComments([]); });
+    return () => { live = false; };
   }, [post.id]);
+
+  useEffect(() => {
+    if (mode !== "comments") return;
+    const target = document.querySelector<HTMLElement>('.post[data-post-id="' + post.id + '"]');
+    if (!target) return;
+    target.classList.add("comment-target");
+    const video = target.querySelector("video");
+    if (video && !document.hidden) video.play().catch(() => {});
+    return () => target.classList.remove("comment-target");
+  }, [post.id, mode]);
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,13 +131,38 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
       {mode === "post" && (
         <div className="pd-topbar">
           <button type="button" className="pd-back" aria-label="Back to profile" onClick={onClose}><Icon n="back" /></button>
-          <strong>Posts</strong><span />
+          <strong>{p.kind === "reel" ? "Reels" : "Posts"}</strong><span />
         </div>
       )}
-      {mode === "post" && (
+      {mode === "post" && p.kind === "reel" && (
+        <div className="pd-reel-stage">
+          <PostMedia post={p} onLike={() => like(true)} onView={onView} fill />
+          <div className="pd-reel-rail">
+            <button type="button" className={"pd-reel-action" + (p.liked ? " liked" : "")} aria-label="Like reel" onClick={() => like(!p.liked)}>
+              <Icon n="heart" fill /><span>{compact(p.likeCount)}</span>
+            </button>
+            <button type="button" className="pd-reel-action" aria-label="Comments" onClick={onOpenComments}>
+              <Icon n="comment" /><span>{compact(p.commentCount)}</span>
+            </button>
+            <button type="button" className="pd-reel-action" aria-label="Share reel" onClick={() => app.share(p.id)}><Icon n="send" /></button>
+            <button type="button" className={"pd-reel-action" + (p.saved ? " saved" : "")} aria-label="Save reel" onClick={save}><Icon n="bookmark" /></button>
+            <button type="button" className="pd-reel-action" aria-label="More options" onClick={openMenu}><Icon n="more" /></button>
+          </div>
+          <div className="pd-reel-info">
+            <div className="pd-reel-author">
+              <Link href={"/" + p.username} onClick={onClose}><Avatar u={p} size={32} /></Link>
+              <Link href={"/" + p.username} onClick={onClose}><b>@{p.username}<VB show={p.verified} /></b></Link>
+              {!mine && p.rel === "none" && <FollowBtn username={p.username} rel={p.rel} />}
+            </div>
+            {p.caption && <p><Rich text={p.caption} /></p>}
+            {p.location && <small><Icon n="pin" size={12} /> {p.location}</small>}
+          </div>
+        </div>
+      )}
+      {mode === "post" && p.kind !== "reel" && (
         <>
           <div className="pd-insights-row">
-            <span>{p.kind === "reel" ? compact(p.viewCount ?? 0) + " views" : compact(p.likeCount) + " likes · " + compact(p.commentCount) + " comments"}</span>
+            <span>{compact(p.likeCount)} likes · {compact(p.commentCount)} comments</span>
             <span className="pd-date">{timeAgo(p.createdAt)}</span>
           </div>
           <div className="pd-author-head">
@@ -137,7 +174,7 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
             {!mine && p.rel === "none" && <FollowBtn username={p.username} rel={p.rel} />}
             <button type="button" className="act" aria-label="Options" onClick={openMenu}><Icon n="more" /></button>
           </div>
-          <PostMedia post={p} onLike={() => like(true)} onView={onView} fill />
+          <PostMedia post={p} onLike={() => like(true)} fill />
         </>
       )}
       <div className="pd-r">

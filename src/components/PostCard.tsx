@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { api, compact, FILTERS, timeAgo } from "@/lib/client";
 import type { PostDTO } from "@/lib/types";
 import { useApp } from "./app";
@@ -272,6 +272,11 @@ export function LikesLine({ p, mine }: { p: PostDTO; mine: boolean }) {
 
 export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { post: PostDTO; i?: number; onRemoved?: (id: number) => void }) {
   const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved?.(post.id));
+  const trackReelView = useCallback((sessionId: string) => {
+    api<{ viewCount: number }>("/posts/" + p.id + "/view", { method: "POST", body: { sessionId } })
+      .then(() => window.dispatchEvent(new Event("gs:views")))
+      .catch(() => {});
+  }, [p.id]);
   const [more, setMore] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -299,7 +304,7 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
   };
 
   return (
-    <article className="lite post rise" style={{ ["--i" as string]: i % 3 }}>
+    <article className="lite post rise" data-post-id={p.id} style={{ ["--i" as string]: i % 3 }}>
       <div className="ph">
         <Link href={`/${p.username}`}>
           <Avatar u={p} size={40} />
@@ -314,7 +319,7 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
           <small>
             {p.location ? p.location + " · " : ""}
             {timeAgo(p.createdAt)}
-            {p.kind === "reel" ? " · clip" : ""}
+            
           </small>
         </div>
         {!mine && p.rel === "none" && (
@@ -327,7 +332,7 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
         </button>
       </div>
 
-      <PostMedia post={p} onLike={() => like(true)} />
+      <PostMedia post={p} onLike={() => like(true)} onView={p.kind === "reel" ? trackReelView : undefined} />
 
       <div className="pa">
         <button className={"act" + (p.liked ? " liked" : "")} aria-label="Like" aria-pressed={p.liked} onClick={() => like(!p.liked)}>

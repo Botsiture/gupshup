@@ -371,7 +371,7 @@ route("GET", "/chats/:id/messages", async (c) => {
     m.post_id as "postId", m.read_at as "readAt", m.created_at as "createdAt",
     (select json_agg(json_build_object('emoji',r.emoji,'userId',r.user_id))
       from message_reactions r where r.message_id=m.id) as reactions,
-    (select json_build_object('id',p.id,'username',pu.username,'url',pm.url,'type',pm.type,'caption',left(p.caption,80))
+    (select json_build_object('id',p.id,'username',pu.username,'url',pm.url,'type',pm.type,'kind',p.kind,'caption',left(p.caption,80))
       from posts p join users pu on pu.id=p.user_id
       left join post_media pm on pm.post_id=p.id and pm.position=0
       where p.id=m.post_id) as post

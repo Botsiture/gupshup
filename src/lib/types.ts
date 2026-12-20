@@ -135,7 +135,7 @@ export type MessageDTO = {
   readAt: string | null;
   createdAt: string;
   reactions: { emoji: string; userId: number }[] | null;
-  post: { id: number; username: string; url: string | null; type: string | null; caption: string } | null;
+  post: { id: number; username: string; url: string | null; type: string | null; kind: "post" | "reel"; caption: string } | null;
 };
 
 export type ChatDTO = {

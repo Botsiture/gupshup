@@ -394,6 +394,11 @@ export default function ProfilePage() {
   return (
     <div className="profile-shell">
       <div className="profile-card lite rise">
+        <div
+          className="profile-card-backdrop"
+          aria-hidden="true"
+          style={(u.bannerUrl || u.avatarUrl) ? { backgroundImage: 'url("' + (u.bannerUrl || u.avatarUrl) + '")' } : undefined}
+        />
         <div className="profile-topbar" aria-label="Profile actions">
           {isMe ? (
             <button className="ib lime" aria-label="Create post" onClick={() => app.openCreate("post")}><Icon n="plus" /></button>

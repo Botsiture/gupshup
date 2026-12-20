@@ -257,9 +257,15 @@ function Bubble({ m, mine, tight, onReact, onDelete, onActions }: { m: MessageDT
         {m.kind === "video" && m.mediaUrl && <video src={m.mediaUrl} controls playsInline preload="metadata" />}
         {m.kind === "post" &&
           (m.post ? (
-            <Link href={`/p/${m.post.id}`} className="shp">
-              {m.post.url && (m.post.type === "video" ? <video src={m.post.url + "#t=0.5"} muted preload="metadata" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={m.post.url} alt="" loading="lazy" decoding="async" />)}
-              <div><b>@{m.post.username}</b> {m.post.caption}</div>
+            <Link href={"/p/" + m.post.id} className={"shp" + (m.post.kind === "reel" ? " shp-reel" : "")}>
+              <span className="shp-media">
+                {m.post.url && (m.post.type === "video" ? <video src={m.post.url + "#t=0.5"} muted playsInline preload="metadata" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={m.post.url} alt="" loading="lazy" decoding="async" />)}
+                {m.post.kind === "reel" && <span className="shp-play"><Icon n="play" fill /></span>}
+              </span>
+              <span className="shp-info">
+                <small><Icon n={m.post.kind === "reel" ? "play" : "image"} size={12} /> {m.post.kind === "reel" ? "Reel" : "Post"}</small>
+                <span><b>@{m.post.username}</b> {m.post.caption}</span>
+              </span>
             </Link>
           ) : (
             <i style={{ opacity: 0.7 }}>This post is no longer available</i>

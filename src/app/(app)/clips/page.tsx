@@ -30,7 +30,6 @@ const Clip = memo(function Clip({
   const [burst, setBurst] = useState(0);
   const [buffering, setBuffering] = useState(true);
   const [mediaError, setMediaError] = useState(false);
-  const [viewCount, setViewCount] = useState(post.viewCount ?? 0);
   const viewReported = useRef(false);
   const viewSessionId = useRef<string | null>(null);
   const lastVideoTime = useRef(0);
@@ -190,10 +189,7 @@ const Clip = memo(function Clip({
               viewReported.current = true;
               const sessionId = viewSessionId.current ?? (viewSessionId.current = crypto.randomUUID());
               api<{ viewCount: number }>("/posts/" + p.id + "/view", { method: "POST", body: { sessionId } })
-                .then((result) => {
-                  setViewCount(result.viewCount);
-                  window.dispatchEvent(new Event("gs:views"));
-                })
+                .then(() => window.dispatchEvent(new Event("gs:views")))
                 .catch(() => { viewReported.current = false; });
             }
           }}
@@ -257,7 +253,6 @@ const Clip = memo(function Clip({
           </div>
           {p.caption && <p><Rich text={p.caption} /></p>}
           {p.location && <p style={{ opacity: 0.8, fontSize: 12 }}><Icon n="pin" size={12} style={{ verticalAlign: -1 }} /> {p.location}</p>}
-          <span className="clip-view-count"><Icon n="eye" size={12} /> {compact(viewCount)} views</span>
         </div>
         <div className="rail2">
           <div className="clip-like-action">

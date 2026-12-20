@@ -1,13 +1,21 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
-import { PostDetail } from "@/components/PostModal";
+import { useState } from "react";
+import PostModal, { PostDetail } from "@/components/PostModal";
 
 export default function PostPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const [commentsOpen, setCommentsOpen] = useState(false);
   return (
-    <div className="lite rise" style={{ maxWidth: 1040, margin: "0 auto", overflow: "hidden", borderRadius: 24 }}>
-      <PostDetail id={Number(id)} onClose={() => router.push("/")} />
+    <div className="post-route">
+      <PostDetail
+        id={Number(id)}
+        mode="post"
+        onClose={() => router.back()}
+        onOpenComments={() => setCommentsOpen(true)}
+      />
+      {commentsOpen && <PostModal id={Number(id)} mode="comments" onClose={() => setCommentsOpen(false)} />}
     </div>
   );
 }

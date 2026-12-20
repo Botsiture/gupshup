@@ -5,6 +5,7 @@ import type { MeDTO } from "@/lib/types";
 import { useApp } from "@/components/app";
 import { Avatar, Icon, Modal, VB } from "@/components/ui";
 import { Switch as GlassSwitch } from "@/components/liquid-glass/controls/Switch";
+import ImageCropModal, { type CropKind } from "@/components/ImageCropModal";
 
 const ACCENTS: [string, string, string][] = [
   ["lime", "#c6f432", "Nimbu"],
@@ -39,6 +40,7 @@ export default function SettingsPage() {
   const bannerFile = useRef<HTMLInputElement>(null);
   const [bannerBusy, setBannerBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [cropSelection, setCropSelection] = useState<{ file: File; kind: CropKind } | null>(null);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -141,7 +143,7 @@ export default function SettingsPage() {
           </button>
           {me.bannerUrl && <button className="btn" disabled={bannerBusy} onClick={() => void removeBanner()}>Remove</button>}
         </div>
-        <input ref={bannerFile} type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif" onChange={(e) => { const x = e.target.files?.[0]; if (x) void banner(x); e.target.value = ""; }} />
+        <input ref={bannerFile} type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif" onChange={(e) => { const x = e.target.files?.[0]; if (x) setCropSelection({ file: x, kind: "cover" }); e.target.value = ""; }} />
       </div>
 
       <div className="lite card rise" style={{ ["--i" as string]: 2, marginBottom: 12 }}>
@@ -154,7 +156,7 @@ export default function SettingsPage() {
               <button className="btn sm lime" disabled={photoBusy} onClick={() => file.current?.click()}><Icon n="camera" size={13} style={{ verticalAlign: -2, marginRight: 5 }} />{photoBusy ? "Uploading…" : "Change photo"}</button>
               {me.avatarUrl && <button className="btn sm" onClick={async () => { apply(await api("/me", { method: "PATCH", body: { avatarUrl: null } })); toast("Profile photo removed"); }}>Remove</button>}
             </div>
-            <input ref={file} type="file" hidden accept="image/*" onChange={(e) => { const x = e.target.files?.[0]; if (x) photo(x); e.target.value = ""; }} />
+            <input ref={file} type="file" hidden accept="image/*" onChange={(e) => { const x = e.target.files?.[0]; if (x) setCropSelection({ file: x, kind: "avatar" }); e.target.value = ""; }} />
           </div>
         </div>
         <div className="g" style={{ ["--c" as string]: "1fr 1fr", marginBottom: 0 }}>
@@ -211,6 +213,14 @@ export default function SettingsPage() {
         </div>
       </div>
 
+      {cropSelection && (
+        <ImageCropModal
+          file={cropSelection.file}
+          kind={cropSelection.kind}
+          onClose={() => setCropSelection(null)}
+          onSave={cropSelection.kind === "avatar" ? photo : banner}
+        />
+      )}
       {del && (
         <Modal onClose={() => setDel(false)} title="Delete account?" width={420}>
           <div className="mb">

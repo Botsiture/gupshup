@@ -571,7 +571,9 @@ export function AutoVideo({ src, filter, className, threshold = 0.6, onView }: {
       else playIfVisible();
     };
     const onOverlay = (event: Event) => {
-      if ((event as CustomEvent<boolean>).detail) v.pause();
+      const opening = !!(event as CustomEvent<boolean>).detail;
+      const feedCommentPreview = opening && !!v.closest(".post.comment-target") && !!document.querySelector(".ov.comments-mode");
+      if (opening && !feedCommentPreview) v.pause();
       else playIfVisible();
     };
     io.observe(v);
