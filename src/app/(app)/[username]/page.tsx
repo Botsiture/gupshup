@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, compact, GRADIENTS, timeAgo } from "@/lib/client";
@@ -30,9 +31,11 @@ type Profile = {
   blocked: boolean;
   isMuted: boolean;
   isFavorite: boolean;
+  alertOn: boolean;
   hasStory: boolean;
   storyUnseen: boolean;
 };
+type FollowedBy = { username: string; name: string; avatarUrl: string | null };
 type HL = { id: number; title: string; coverUrl: string; bg: string };
 type Arch = { id: number; url: string; type: string; text: string; bg: string; createdAt: string };
 
@@ -92,7 +95,7 @@ export default function ProfilePage() {
   const app = useApp();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [data, setData] = useState<{ user: Profile; canView: boolean; isMe: boolean; highlights: HL[] } | null>(null);
+  const [data, setData] = useState<{ user: Profile; canView: boolean; isMe: boolean; highlights: HL[]; followedBy: FollowedBy[] } | null>(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("posts");
   // A profile tab (Clips / Saved / Tagged) adds a history entry; Back returns to Posts.
@@ -167,7 +170,13 @@ export default function ProfilePage() {
 
   const u = data?.user;
   const isMe = !!data?.isMe;
-  const path = !u || !data.canView ? null : tab === "saved" ? "/saved" : `/users/${encodeURIComponent(u.username)}/posts?kind=${tab === "clips" ? "reel" : tab === "tagged" ? "tagged" : "all"}`;
+  const path = !u || !data.canView
+    ? null
+    : tab === "saved"
+      ? "/saved"
+      : tab === "reposts"
+        ? `/users/${encodeURIComponent(u.username)}/reposts`
+        : `/users/${encodeURIComponent(u.username)}/posts?kind=${tab === "clips" ? "reel" : tab === "tagged" ? "tagged" : "all"}`;
   const { items, loading, sentinel, hasMore } = useInfinite<PostDTO>(path);
 
   const openStory = async () => {
@@ -324,6 +333,21 @@ export default function ProfilePage() {
       });
   };
 
+  const toggleAlert = () => {
+    if (!u) return;
+    const on = !u.alertOn;
+    setData((current) => (current ? { ...current, user: { ...current.user, alertOn: on } } : current));
+    app.toast(on ? `Post notifications on for @${u.username}` : `Post notifications off for @${u.username}`);
+    api<{ alertOn: boolean }>(`/users/${encodeURIComponent(u.username)}/alert`, { body: { on } })
+      .then((d) => {
+        if (d.alertOn !== on) setData((current) => (current ? { ...current, user: { ...current.user, alertOn: d.alertOn } } : current));
+      })
+      .catch((e) => {
+        setData((current) => (current ? { ...current, user: { ...current.user, alertOn: !on } } : current));
+        app.toast((e as Error).message);
+      });
+  };
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${location.origin}/${un}`);
@@ -358,7 +382,9 @@ export default function ProfilePage() {
   const tabs = [
     ["posts", "Posts", "grid"],
     ["clips", "Clips", "clips"],
-    ...(isMe ? [["saved", "Saved", "bookmark"], ["tagged", "Tagged", "at"]] : []),
+    ["reposts", "Reposts", "repost"],
+    ...(isMe ? [["saved", "Saved", "bookmark"]] : []),
+    ["tagged", "Tagged", "at"],
   ] as [string, string, string][];
 
 
@@ -405,11 +431,24 @@ export default function ProfilePage() {
           ) : (
             <button className="ib" aria-label="Back" onClick={() => router.back()}><Icon n="back" /></button>
           )}
-          {isMe ? (
-            <ProfileMenu />
-          ) : (
-            <button className="ib" aria-label="Profile menu" onClick={() => setMenu(true)}><Icon n="menu" /></button>
-          )}
+          <span aria-hidden="true" />
+          <div className="profile-topbar-right">
+            {!isMe && (
+              <button
+                className={"ib" + (u.alertOn ? " alert-on" : "")}
+                aria-label={u.alertOn ? "Post notifications are on" : "Turn on post notifications"}
+                aria-pressed={u.alertOn}
+                onClick={toggleAlert}
+              >
+                <Icon n="bell" />
+              </button>
+            )}
+            {isMe ? (
+              <ProfileMenu />
+            ) : (
+              <button className="ib" aria-label="Profile menu" onClick={() => setMenu(true)}><Icon n="menu" /></button>
+            )}
+          </div>
         </div>
 
         <div className="profile-cover" style={u.bannerUrl ? { backgroundImage: `linear-gradient(180deg,rgba(5,7,10,.02),rgba(5,7,10,.32)),url("${u.bannerUrl}")` } : undefined}>
@@ -437,6 +476,28 @@ export default function ProfilePage() {
           <div className="profile-bio">
             {u.bio && <p className="bio"><Rich text={u.bio} /></p>}
             {u.website && <a className="link" href={/^https?:/.test(u.website) ? u.website : "https://" + u.website} target="_blank" rel="noopener noreferrer"><Icon n="link" size={13} /> {u.website}</a>}
+          </div>
+        )}
+
+        {/* Instagram: "Followed by X and Y" — accounts you already follow that follow this profile */}
+        {!isMe && data.followedBy.length > 0 && (
+          <div className="profile-followed-by">
+            <span className="pfb-avatars" aria-hidden="true">
+              {data.followedBy.map((f) => (
+                <Link key={f.username} href={`/${f.username}`} tabIndex={-1}>
+                  <Avatar u={f} size={22} />
+                </Link>
+              ))}
+            </span>
+            <span>
+              Followed by{" "}
+              {data.followedBy.map((f, i) => (
+                <span key={f.username}>
+                  {i > 0 ? (i === data.followedBy.length - 1 ? " and " : ", ") : ""}
+                  <Link href={`/${f.username}`}>{f.username}</Link>
+                </span>
+              ))}
+            </span>
           </div>
         )}
 
@@ -519,11 +580,11 @@ export default function ProfilePage() {
             ) : items.length === 0 ? (
               <div className="lite">
                 <Empty
-                  icon={tab === "saved" ? "bookmark" : tab === "clips" ? "play" : tab === "tagged" ? "tag" : "image"}
-                  title={tab === "saved" ? "Nothing saved yet" : tab === "tagged" ? "No tagged posts yet" : isMe ? "Share your first post!" : "No posts yet"}
-                  sub={tab === "saved" ? "Posts you save will appear here" : undefined}
+                  icon={tab === "saved" ? "bookmark" : tab === "clips" ? "play" : tab === "reposts" ? "repost" : tab === "tagged" ? "tag" : "image"}
+                  title={tab === "saved" ? "Nothing saved yet" : tab === "reposts" ? "No reposts yet" : tab === "tagged" ? "No tagged posts yet" : isMe ? "Share your first post!" : "No posts yet"}
+                  sub={tab === "saved" ? "Posts you save will appear here" : tab === "reposts" ? "Posts you repost will appear here" : undefined}
                 >
-                  {isMe && tab !== "saved" && tab !== "tagged" && <button className="btn lime" style={{ marginTop: 12 }} onClick={() => app.openCreate(tab === "clips" ? "clip" : "post")}>Create a post</button>}
+                  {isMe && tab !== "saved" && tab !== "tagged" && tab !== "reposts" && <button className="btn lime" style={{ marginTop: 12 }} onClick={() => app.openCreate(tab === "clips" ? "clip" : "post")}>Create a post</button>}
                 </Empty>
               </div>
             ) : (

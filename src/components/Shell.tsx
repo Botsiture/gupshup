@@ -38,6 +38,17 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const [stories, setStories] = useState<null | { groups: StoryGroup[]; start: number; highlightId?: number; storyId?: number }>(null);
   const [users, setUsers] = useState<null | { title: string; url: string }>(null);
   const [sharing, setSharing] = useState<number | null>(null);
+  const [feedMenu, setFeedMenu] = useState(false);
+  const [feedMode, setFeedMode] = useState<"following" | "favorites">("following");
+  const feedSwitchRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!feedMenu) return;
+    const onDown = (e: PointerEvent) => {
+      if (!feedSwitchRef.current?.contains(e.target as Node)) setFeedMenu(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [feedMenu]);
 
   // Every overlay keeps its own browser-history entry (see lib/backStack.ts), so a single
   // Back press closes just the top layer instead of leaving the app.
@@ -578,7 +589,42 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
                 <button className="ib lime" aria-label="Create post" onClick={() => setCreate({ tab: "post" })}>
                   <Icon n="plus" />
                 </button>
-                <Link href="/" className="top-wordmark" aria-label="Pixora home">Pixora</Link>
+                {/* Instagram's feed switcher: Following vs Favorites */}
+                <div className="feed-switch" ref={feedSwitchRef}>
+                  <button
+                    className="top-wordmark feed-switch-btn"
+                    aria-haspopup="menu"
+                    aria-expanded={feedMenu}
+                    aria-label="Switch feed"
+                    onClick={() => setFeedMenu((v) => !v)}
+                  >
+                    {feedMode === "following" ? "Following" : "Favorites"} <Icon n="chevron-down" size={15} />
+                  </button>
+                  {feedMenu && (
+                    <div className="feed-switch-menu" role="menu" aria-label="Feed">
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={feedMode === "following"}
+                        className={feedMode === "following" ? "on" : ""}
+                        onClick={() => { setFeedMode("following"); setFeedMenu(false); window.dispatchEvent(new CustomEvent("gs:feed-mode", { detail: "following" })); }}
+                      >
+                        <span><b>Following</b><small>Posts from people you follow</small></span>
+                        {feedMode === "following" && <Icon n="check" size={15} />}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={feedMode === "favorites"}
+                        className={feedMode === "favorites" ? "on" : ""}
+                        onClick={() => { setFeedMode("favorites"); setFeedMenu(false); window.dispatchEvent(new CustomEvent("gs:feed-mode", { detail: "favorites" })); }}
+                      >
+                        <span><b>Favorites</b><small>Only your favorited accounts</small></span>
+                        {feedMode === "favorites" && <Icon n="check" size={15} />}
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <Link href="/activity" className="ib" aria-label="Notifications" onClick={() => setPending("activity")}>
                   <Icon n="bell" />
                   {counts.notifications > 0 && <i className="badge">{counts.notifications > 9 ? "9+" : counts.notifications}</i>}

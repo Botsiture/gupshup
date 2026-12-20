@@ -7,8 +7,42 @@ import type { PostDTO } from "@/lib/types";
 import { useApp } from "@/components/app";
 import { PostCard } from "@/components/PostCard";
 import StoryTray from "@/components/StoryTray";
-import { SuggestionList, SuggestionStrip } from "@/components/Suggestions";
-import { Avatar, Empty, Icon, PostSkeleton } from "@/components/ui";
+import { SuggestionList, SuggestionStrip, useSuggestions } from "@/components/Suggestions";
+import { Avatar, Empty, FollowBtn, Icon, PostSkeleton, VB } from "@/components/ui";
+
+/** Instagram's inline "Suggested for you" row at the top of the feed. */
+function FeedSuggest() {
+  const items = useSuggestions(4);
+  const [gone, setGone] = useState(false);
+  if (gone || !items?.length) return null;
+  return (
+    <div className="feed-suggest lite rise">
+      <div className="feed-suggest-head">
+        <b>Suggested for you</b>
+        <button type="button" aria-label="Dismiss suggestions" onClick={() => setGone(true)}>
+          <Icon n="close" size={15} />
+        </button>
+      </div>
+      <div className="feed-suggest-list">
+        {items.map((u) => (
+          <div key={u.id} className="feed-suggest-item">
+            <Link href={`/${u.username}`}>
+              <Avatar u={u} size={44} />
+            </Link>
+            <Link href={`/${u.username}`} className="feed-suggest-meta">
+              <b>
+                {u.username}
+                <VB show={u.verified} />
+              </b>
+              <small>{u.mutual ? `${u.mutual} mutual followers` : u.name}</small>
+            </Link>
+            <FollowBtn username={u.username} rel={u.rel ?? "none"} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function Rail() {
   const { me } = useApp();
@@ -56,7 +90,13 @@ function Rail() {
 
 export default function FeedPage() {
   const app = useApp();
-  const { items, setItems, loading, sentinel, reload, hasMore, error } = useInfinite<PostDTO>("/feed");
+  const [favMode, setFavMode] = useState(false);
+  useEffect(() => {
+    const h = (e: Event) => setFavMode((e as CustomEvent<string>).detail === "favorites");
+    window.addEventListener("gs:feed-mode", h);
+    return () => window.removeEventListener("gs:feed-mode", h);
+  }, []);
+  const { items, setItems, loading, sentinel, reload, hasMore, error } = useInfinite<PostDTO>(favMode ? "/feed?favorites=1" : "/feed");
   useEvent("gs:posted", reload);
   useEvent("gs:refresh", reload);
 
@@ -64,12 +104,17 @@ export default function FeedPage() {
     <div className="feedwrap">
       <div>
         <StoryTray />
+        <FeedSuggest />
         {loading && [0, 1].map((i) => <PostSkeleton key={i} />)}
         {error && <Empty icon="alert" title="Couldn't load your feed" sub={error} />}
         {!loading && !error && items.length === 0 && (
           <div className="lite rise" style={{ padding: 10 }}>
-            <Empty icon="image" title="Your feed is empty" sub="Follow people or share your first post!" />
-            <SuggestionStrip />
+            <Empty
+              icon="image"
+              title={favMode ? "No favorites posts yet" : "Your feed is empty"}
+              sub={favMode ? "Add accounts to Favorites from their profile's Following menu." : "Follow people or share your first post!"}
+            />
+            {!favMode && <SuggestionStrip />}
           </div>
         )}
         {items.map((p, i) => (

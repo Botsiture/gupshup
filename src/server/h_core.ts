@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { and, eq, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { blocks, closeFriends, favorites, follows, mutes, reports, users } from "@/db/schema";
+import { blocks, closeFriends, favorites, follows, mutes, postAlerts, reports, users } from "@/db/schema";
 import { checkPw, endSession, hashPw, startSession } from "./auth";
 import { HttpError, counts, listPosts, meInfo, notify, q, q1, relOf, storyAudienceOk, userRow, userSettings, visible } from "./q";
 import { route } from "./registry";
@@ -236,6 +236,7 @@ route("GET", "/users/:username", async (c) => {
       exists(select 1 from close_friends cf where cf.user_id=${v} and cf.friend_id=u.id) as "isCloseFriend",
       exists(select 1 from mutes m where m.user_id=${v} and m.muted_id=u.id) as "isMuted",
       exists(select 1 from favorites fav where fav.user_id=${v} and fav.favorite_id=u.id) as "isFavorite",
+      exists(select 1 from post_alerts pa where pa.user_id=${v} and pa.target_id=u.id) as "alertOn",
       exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now() and ${storyAudienceOk(v)}) as "hasStory",
       exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now() and ${storyAudienceOk(v)} and not exists(select 1 from story_views sv where sv.story_id=s.id and sv.user_id=${v})) as "storyUnseen"
     from users u where u.username=${c.params.username.toLowerCase()}
@@ -246,7 +247,44 @@ route("GET", "/users/:username", async (c) => {
     ? await q(sql`select h.id, h.title, h.cover_url as "coverUrl", h.cover_bg as bg
         from highlights h where h.user_id=${u.id} order by h.id desc`)
     : [];
-  return { user: u, canView, isMe: u.id === v, highlights };
+  // Instagram's "Followed by X and Y": accounts this viewer already follows that also follow this profile.
+  const followedBy = u.id === v || u.blocked
+    ? []
+    : await q<{ username: string; name: string; avatarUrl: string | null }>(sql`
+        select u2.username, u2.name, u2.avatar_url as "avatarUrl"
+        from follows f join users u2 on u2.id=f.follower_id
+        where f.following_id=${u.id} and f.status='accepted' and u2.id<>${v}
+          and exists(select 1 from follows f2 where f2.follower_id=${v} and f2.following_id=u2.id and f2.status='accepted')
+          and not exists(select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=u2.id) or (b.blocker_id=u2.id and b.blocked_id=${v}))
+        order by f.created_at desc limit 3`);
+  return { user: u, canView, isMe: u.id === v, highlights, followedBy };
+});
+
+/* Instagram: profile bell — get notified when this account posts */
+route("POST", "/users/:username/alert", async (c) => {
+  const me = c.me.id;
+  const t = await q1(sql`select id from users where username=${c.params.username.toLowerCase()}`);
+  if (!t) throw new HttpError(404, "Account not found.");
+  if (c.body.on === false) await db.delete(postAlerts).where(and(eq(postAlerts.userId, me), eq(postAlerts.targetId, t.id)));
+  else await db.insert(postAlerts).values({ userId: me, targetId: t.id }).onConflictDoNothing();
+  return { alertOn: c.body.on !== false };
+});
+
+/* Instagram: the reposts tab on a profile */
+route("GET", "/users/:username/reposts", async (c) => {
+  const v = c.me.id;
+  const u = await q1(sql`select id, is_private as "isPrivate", ${relOf(v, sql`u.id`)} as rel from users u where username=${c.params.username.toLowerCase()}`);
+  if (!u) throw new HttpError(404, "Account not found.");
+  if (u.isPrivate && u.id !== v && u.rel !== "accepted") return { items: [], next: null, locked: true };
+  const off = Number(c.query.get("cursor") || 0);
+  const items = await listPosts(
+    v,
+    sql`exists(select 1 from reposts rp where rp.post_id=p.id and rp.user_id=${u.id})`,
+    sql`p.id desc`,
+    24,
+    off,
+  );
+  return { items, next: items.length === 24 ? off + 24 : null };
 });
 
 route("GET", "/users/:username/posts", async (c) => {
@@ -255,7 +293,6 @@ route("GET", "/users/:username/posts", async (c) => {
   if (!u) throw new HttpError(404, "Account not found.");
   if (u.isPrivate && u.id !== v && u.rel !== "accepted") return { items: [], next: null, locked: true };
   const kind = c.query.get("kind") || "all";
-  if (kind === "tagged" && u.id !== v) return { items: [], next: null };
   const off = Number(c.query.get("cursor") || 0);
   const where =
     kind === "reel"
@@ -263,7 +300,8 @@ route("GET", "/users/:username/posts", async (c) => {
       : kind === "tagged"
         ? sql`p.caption ~* ${"@" + u.username.replace(/\./g, "\\.") + "([^[:alnum:]_.]|$)"} and p.user_id<>${u.id}`
         : sql`p.user_id=${u.id}`;
-  const items = await listPosts(v, where, sql`p.id desc`, 24, off);
+  // Instagram: pinned posts float to the top of the profile grid.
+  const items = await listPosts(v, where, kind === "all" ? sql`p.is_pinned desc, p.id desc` : sql`p.id desc`, 24, off);
   return { items, next: items.length === 24 ? off + 24 : null };
 });
 

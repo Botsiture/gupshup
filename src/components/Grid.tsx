@@ -11,7 +11,12 @@ export const GridTile = memo(function GridTile({ post, cls = "", i = 0, showView
   const css = FILTERS[post.filter]?.css;
   const st = css && css !== "none" ? { filter: css } : undefined;
   return (
-    <button className={"gt rise " + cls} style={{ ["--i" as string]: i % 6 }} onClick={() => openPost(post.id, "post")} aria-label={`${post.username}'s post`}>
+    <button className={"gt rise " + (post.isPinned ? "pinned " : "") + cls} style={{ ["--i" as string]: i % 6 }} onClick={() => openPost(post.id, "post")} aria-label={`${post.username}'s post`}>
+      {post.isPinned && (
+        <span className="pinb" aria-label="Pinned to profile">
+          <Icon n="pin" fill size={14} />
+        </span>
+      )}
       {m?.type === "video" ? (
         <video src={m.url + "#t=0.5"} muted playsInline preload="metadata" style={st} />
       ) : (

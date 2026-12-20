@@ -21,7 +21,7 @@ const Clip = memo(function Clip({
   paused: boolean;
   onRemoved: (id: number) => void;
 }) {
-  const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved(post.id));
+  const { p, like, save, repost, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved(post.id));
   const { muted, toggleMute } = app;
   const wrap = useRef<HTMLDivElement>(null);
   const vid = useRef<HTMLVideoElement>(null);
@@ -215,6 +215,12 @@ const Clip = memo(function Clip({
           </div>
         )}
         <div className="info">
+          {(p.metadata?.audioLabel || p.metadata?.audioUrl) && (
+            <div className="clip-audio" aria-label="Audio">
+              <Icon n="volume" size={12} />
+              <span>{p.metadata?.audioLabel || `Original audio · ${p.username}`}</span>
+            </div>
+          )}
           <div className="row" style={{ gap: 8 }}>
             <Link href={`/${p.username}`}>
               <Avatar u={p} size={34} />
@@ -273,11 +279,17 @@ const Clip = memo(function Clip({
             <Icon n="comment" />
             <span>{compact(p.commentCount)}</span>
           </button>
+          <button className={"act" + (p.reposted ? " reposted" : "")} aria-label="Repost" aria-pressed={p.reposted} onClick={() => void repost()}>
+            <Icon n="repost" />
+            {p.repostCount > 0 && <span>{compact(p.repostCount)}</span>}
+          </button>
           <button className="act" aria-label="Share" onClick={() => app.share(p.id)}>
             <Icon n="send" />
+            {p.shareCount > 0 && <span>{compact(p.shareCount)}</span>}
           </button>
           <button className={"act" + (p.saved ? " saved" : "")} aria-label="Save" onClick={save}>
             <Icon n="bookmark" />
+            {p.saveCount > 0 && <span>{compact(p.saveCount)}</span>}
           </button>
           <button className="act" aria-label="More options" onClick={openMenu}>
             <Icon n="more" />

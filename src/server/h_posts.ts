@@ -2,7 +2,7 @@
 import { and, eq, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { commentLikes, comments, likes, postMedia, posts, saves, postPollVotes, postViews } from "@/db/schema";
+import { commentLikes, comments, likes, postMedia, posts, reposts, saves, postPollVotes, postViews } from "@/db/schema";
 import { HttpError, canViewPost, listPosts, mentionNotify, mutedPostFilter, notify, q, q1, userSettings } from "./q";
 import { route } from "./registry";
 
@@ -16,7 +16,10 @@ route("GET", "/feed", async (c) => {
   const favoritesOnly = c.query.get("favorites") === "1";
   const items = await listPosts(
     v,
-    sql`(p.user_id=${v} or exists(select 1 from follows f where f.follower_id=${v} and f.following_id=p.user_id and f.status='accepted'))
+    // Own + followed authors, plus anything they (or I) reposted — Instagram's feed rule.
+    sql`((p.user_id=${v} or exists(select 1 from follows f where f.follower_id=${v} and f.following_id=p.user_id and f.status='accepted'))
+      or exists(select 1 from reposts rp where rp.post_id=p.id and (rp.user_id=${v}
+        or exists(select 1 from follows f2 where f2.follower_id=${v} and f2.following_id=rp.user_id and f2.status='accepted'))))
       and (${cur}=0 or p.id<${cur}) and ${mutedPostFilter(v)}
       ${favoritesOnly ? sql`and exists(select 1 from favorites fav where fav.user_id=${v} and fav.favorite_id=p.user_id)` : sql``}`,
     sql`p.id desc`,
@@ -148,11 +151,54 @@ route("PATCH", "/posts/:id", async (c) => {
   const id = Number(c.params.id);
   const patch: Partial<typeof posts.$inferInsert> = {};
   if (typeof c.body.caption === "string") patch.caption = c.body.caption.slice(0, 2200);
-  if (typeof c.body.commentsOff === "boolean") patch.commentsOff = c.body.commentsOff;
+  if (typeof c.body.commentsOff === "boolean") {
+    patch.commentsOff = c.body.commentsOff;
+    if (c.body.commentsOff) patch.commentsLimited = false;
+  }
+  if (typeof c.body.commentsLimited === "boolean") {
+    patch.commentsLimited = c.body.commentsLimited;
+    if (c.body.commentsLimited) patch.commentsOff = false;
+  }
   if (typeof c.body.hideLikes === "boolean") patch.hideLikes = c.body.hideLikes;
   const r = await db.update(posts).set(patch).where(and(eq(posts.id, id), eq(posts.userId, c.me.id))).returning({ id: posts.id });
   if (!r.length) throw new HttpError(403, "You don't own this post");
   return { ok: true };
+});
+
+/* Instagram: pin up to 3 posts to the top of your profile grid */
+route("POST", "/posts/:id/pin", async (c) => {
+  const id = Number(c.params.id);
+  const on = c.body.on !== false;
+  const post = await q1(sql`select id, user_id as u, is_pinned as pinned from posts where id=${id}`);
+  if (!post) throw new HttpError(404, "Post not found");
+  if (post.u !== c.me.id) throw new HttpError(403, "You don't own this post");
+  if (on && !post.pinned) {
+    const n = await q1<{ n: number }>(sql`select count(*)::int as n from posts where user_id=${c.me.id} and is_pinned`);
+    if ((n?.n ?? 0) >= 3) throw new HttpError(400, "You can pin up to 3 posts.");
+  }
+  await db.update(posts).set({ isPinned: on }).where(eq(posts.id, id));
+  return { isPinned: on };
+});
+
+/* Instagram: repost someone's post into your followers' feeds */
+route("POST", "/posts/:id/repost", async (c) => {
+  const id = Number(c.params.id);
+  if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post not found");
+  const owner = await q1<{ u: number }>(sql`select user_id as u from posts where id=${id}`);
+  if (owner?.u === c.me.id && c.body.on !== false) throw new HttpError(400, "You can't repost your own post");
+  if (c.body.on === false) await db.delete(reposts).where(and(eq(reposts.postId, id), eq(reposts.userId, c.me.id)));
+  else await db.insert(reposts).values({ postId: id, userId: c.me.id }).onConflictDoNothing();
+  const n = await q1<{ n: number }>(sql`select count(*)::int as n from reposts where post_id=${id}`);
+  return { reposted: c.body.on !== false, repostCount: n?.n ?? 0 };
+});
+
+/* Instagram: share count ticks up when a post is sent or its link copied */
+route("POST", "/posts/:id/share", async (c) => {
+  const id = Number(c.params.id);
+  if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post not found");
+  const r = await db.execute(sql`update posts set share_count = share_count + 1 where id=${id} returning share_count as n`);
+  const n = (r.rows[0] as { n?: number } | undefined)?.n;
+  return { shareCount: n ?? 0 };
 });
 
 route("DELETE", "/posts/:id", async (c) => {
@@ -228,7 +274,9 @@ route("GET", "/posts/:id/comments", async (c) => {
   const id = Number(c.params.id);
   if (!(await canViewPost(v, id))) throw new HttpError(404, "Post not found");
   const items = await q(sql`
-    select c.id, c.parent_id as "parentId", c.body, c.created_at as "createdAt", u.id as "userId", u.username, u.avatar_url as "avatarUrl", u.is_verified as verified,
+    select c.id, c.parent_id as "parentId", c.body, c.media_url as "mediaUrl", c.edited_at as "editedAt",
+      c.created_at as "createdAt", u.id as "userId", u.username, u.avatar_url as "avatarUrl", u.is_verified as verified,
+      c.user_id = (select user_id from posts p2 where p2.id=c.post_id) as "isAuthor",
       (select count(*) from comment_likes cl where cl.comment_id=c.id)::int as "likeCount",
       exists(select 1 from comment_likes cl where cl.comment_id=c.id and cl.user_id=${v}) as liked
     from comments c join users u on u.id=c.user_id where c.post_id=${id}
@@ -240,10 +288,19 @@ route("GET", "/posts/:id/comments", async (c) => {
 route("POST", "/posts/:id/comments", async (c) => {
   const id = Number(c.params.id);
   const body = String(c.body.body || "").trim().slice(0, 1000);
-  if (!body) throw new HttpError(400, "Please enter a comment.");
+  const mediaUrl = typeof c.body.mediaUrl === "string" && mediaOk(c.body.mediaUrl) ? c.body.mediaUrl : null;
+  if (!body && !mediaUrl) throw new HttpError(400, "Please enter a comment.");
   if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post not found");
-  const post = await q1(sql`select user_id as u, comments_off as off from posts where id=${id}`);
+  const post = await q1(sql`select user_id as u, comments_off as off, comments_limited as limited from posts where id=${id}`);
   if (post.off) throw new HttpError(403, "Comments are turned off for this post.");
+  if (post.limited && post.u !== c.me.id) {
+    // Instagram's "limited" comments: only accounts in the author's follow circle can comment.
+    const inCircle = await q1(sql`
+      select 1 from follows where status='accepted' and (
+        (follower_id=${c.me.id} and following_id=${post.u}) or (follower_id=${post.u} and following_id=${c.me.id})
+      ) limit 1`);
+    if (!inCircle) throw new HttpError(403, "Comments on this post have been limited.");
+  }
   if (post.u !== c.me.id) {
     const owner = await userSettings(post.u);
     if (owner.allowComments === false) throw new HttpError(403, "Comments are turned off for this account.");
@@ -257,7 +314,7 @@ route("POST", "/posts/:id/comments", async (c) => {
       parentUser = par.u;
     }
   }
-  const [row] = await db.insert(comments).values({ postId: id, userId: c.me.id, parentId, body }).returning();
+  const [row] = await db.insert(comments).values({ postId: id, userId: c.me.id, parentId, body, mediaUrl }).returning();
   const skip: number[] = [];
   if (parentUser && parentUser !== post.u) {
     await notify(parentUser, c.me.id, "reply", { postId: id, commentId: row.id, text: body });
@@ -271,6 +328,9 @@ route("POST", "/posts/:id/comments", async (c) => {
       id: row.id,
       parentId: row.parentId,
       body: row.body,
+      mediaUrl: row.mediaUrl,
+      editedAt: null,
+      isAuthor: c.me.id === post.u,
       createdAt: row.createdAt,
       userId: c.me.id,
       username: c.me.username,
@@ -278,6 +338,41 @@ route("POST", "/posts/:id/comments", async (c) => {
       verified: c.me.isVerified,
       likeCount: 0,
       liked: false,
+    },
+  };
+});
+
+/* Instagram: edit your own comment (shows an "Edited" badge afterwards) */
+route("PATCH", "/comments/:id", async (c) => {
+  const id = Number(c.params.id);
+  const body = String(c.body.body || "").trim().slice(0, 1000);
+  if (!body) throw new HttpError(400, "Please enter a comment.");
+  const cm = await q1<{ u: number; owner: number; likeCount: number; liked: boolean }>(sql`
+    select c.user_id as u, p.user_id as owner,
+      (select count(*) from comment_likes cl where cl.comment_id=c.id)::int as "likeCount",
+      exists(select 1 from comment_likes cl where cl.comment_id=c.id and cl.user_id=${c.me.id}) as liked
+    from comments c join posts p on p.id=c.post_id where c.id=${id}`);
+  if (!cm) throw new HttpError(404, "Comment not found");
+  if (cm.u !== c.me.id) throw new HttpError(403, "You don't own this comment");
+  const [row] = await db.update(comments)
+    .set({ body, editedAt: new Date() })
+    .where(eq(comments.id, id))
+    .returning();
+  return {
+    comment: {
+      id: row.id,
+      parentId: row.parentId ?? null,
+      body: row.body,
+      mediaUrl: row.mediaUrl,
+      editedAt: row.editedAt,
+      isAuthor: cm.u === cm.owner,
+      createdAt: row.createdAt,
+      userId: c.me.id,
+      username: c.me.username,
+      avatarUrl: c.me.avatarUrl,
+      verified: c.me.isVerified,
+      likeCount: cm.likeCount,
+      liked: cm.liked,
     },
   };
 });

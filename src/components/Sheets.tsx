@@ -147,6 +147,11 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
     api<{ items: UserLite[] }>("/share/targets").then((d) => setItems(d.items)).catch(() => setItems([]));
   }, []);
   const list = (items ?? []).filter((u) => !q || (u.username + u.name).toLowerCase().includes(q.toLowerCase()));
+  const bumpShare = () => {
+    api<{ shareCount: number }>(`/posts/${postId}/share`, { method: "POST" })
+      .then((d) => window.dispatchEvent(new CustomEvent("gs:shared", { detail: { postId, shareCount: d.shareCount } })))
+      .catch(() => {});
+  };
   const send = (button?: HTMLElement | null) => {
     if (!sel.length) return;
     const targets = [...sel];
@@ -155,6 +160,7 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
     const origin = rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
     // Instant: close the sheet and confirm on the tap; the requests finish in the background.
     onClose();
+    bumpShare();
     toast(targets.length === 1 ? "Sent to 1 person" : `Sent to ${targets.length} people`);
     // The neutral page wave runs on the page behind the sheet once it has closed.
     if (origin) requestAnimationFrame(() => requestAnimationFrame(() => actionWave(origin)));
@@ -174,10 +180,30 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
       .catch((e) => toast((e as Error).message));
   };
   const copy = async () => {
+    const url = `${location.origin}/p/${postId}`;
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(`${location.origin}/p/${postId}`);
-      toast("Link copied");
+      await navigator.clipboard.writeText(url);
+      copied = true;
     } catch {
+      // Fallback for browsers/contexts without the async clipboard API.
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      toast("Link copied");
+      bumpShare();
+    } else {
       toast("Couldn't copy the link. Copy it manually: /p/" + postId);
     }
     onClose();

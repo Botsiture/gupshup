@@ -7,23 +7,57 @@ import { useApp } from "./app";
 import { LikesLine, PostMedia, usePostActions } from "./PostCard";
 import { Avatar, FollowBtn, Icon, Modal, Rich, Spinner, VB } from "./ui";
 
-function CommentRow({ c, reply, canDelete, onReply, onLike, onDelete }: { c: CommentDTO; reply?: boolean; canDelete: boolean; onReply: () => void; onLike: () => void; onDelete: () => void }) {
+function CommentRow({ c, reply, canDelete, canEdit, onReply, onLike, onDelete, onSaveEdit }: {
+  c: CommentDTO;
+  reply?: boolean;
+  canDelete: boolean;
+  canEdit: boolean;
+  onReply: () => void;
+  onLike: () => void;
+  onDelete: () => void;
+  onSaveEdit: (id: number, body: string) => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(c.body);
+  const cancel = () => { setDraft(c.body); setEditing(false); };
   return (
     <div className={"cm" + (reply ? " rep" : "")}>
       <Link href={`/${c.username}`}>
         <Avatar u={c} size={reply ? 26 : 32} />
       </Link>
       <div className="b">
-        <div>
-          <Link href={`/${c.username}`}>
-            <b>{c.username}</b>
-          </Link>
-          <VB show={c.verified} /> <Rich text={c.body} />
-        </div>
+        {editing ? (
+          <div className="cm-edit">
+            <input className="inp" value={draft} maxLength={1000} autoFocus aria-label="Edit comment"
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Escape") cancel(); }} />
+            <div className="cm-edit-actions">
+              <button type="button" onClick={cancel}>Cancel</button>
+              <button type="button" className="link" disabled={!draft.trim()}
+                onClick={async () => { await onSaveEdit(c.id, draft.trim()); setEditing(false); }}>Save</button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div>
+              <Link href={`/${c.username}`}>
+                <b>{c.username}</b>
+              </Link>
+              <VB show={c.verified} /> <Rich text={c.body} />
+            </div>
+            {c.mediaUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="cm-media" src={c.mediaUrl} alt="Comment photo" loading="lazy" decoding="async" />
+            )}
+          </>
+        )}
         <small>
           <span>{timeAgo(c.createdAt)}</span>
+          {c.editedAt && <span>Edited</span>}
+          {c.isAuthor && <span className="cm-author-badge">Author</span>}
           {c.likeCount > 0 && <span>{c.likeCount} likes</span>}
           <button onClick={onReply}>Reply</button>
+          {canEdit && !editing && <button onClick={() => { setDraft(c.body); setEditing(true); }}>Edit</button>}
           {canDelete && <button onClick={onDelete}>Delete</button>}
         </small>
       </div>
@@ -42,7 +76,7 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
   onView?: (sessionId: string) => void;
   mode?: "comments" | "post" | "clip-comments";
 }) {
-  const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, onClose);
+  const { p, like, save, repost, mine, openMenu, modals, app } = usePostActions(post, onClose);
   const [comments, setComments] = useState<CommentDTO[] | null>(null);
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<CommentDTO | null>(null);
@@ -55,6 +89,11 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
   const commentLikeBusy = useRef(new Set<number>());
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const [cq, setCq] = useState("");
+  const [pendingMedia, setPendingMedia] = useState<string | null>(null);
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -76,19 +115,55 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!text.trim() || busy) return;
+    if ((!text.trim() && !pendingMedia) || busy || mediaBusy) return;
     setBusy(true);
     try {
-      const d = await api<{ comment: CommentDTO }>(`/posts/${p.id}/comments`, { body: { body: text.trim(), parentId: replyTo?.id } });
+      const d = await api<{ comment: CommentDTO }>(`/posts/${p.id}/comments`, {
+        body: { body: text.trim(), parentId: replyTo?.id, mediaUrl: pendingMedia ?? undefined },
+      });
       setComments((c) => [...(c ?? []), d.comment]);
       if (d.comment.parentId) setOpen((o) => new Set(o).add(d.comment.parentId!));
       setText("");
       setReplyTo(null);
+      setPendingMedia(null);
+      setEmojiOpen(false);
       setTimeout(() => list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }), 50);
     } catch (x) {
       app.toast((x as Error).message);
     }
     setBusy(false);
+  };
+
+  const attachPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (f.size > 8 * 1024 * 1024) {
+      app.toast("Image must be 8 MB or smaller");
+      return;
+    }
+    setMediaBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      const r = await fetch("/api/upload", { method: "POST", body: fd });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Upload failed");
+      setPendingMedia(d.url as string);
+    } catch (x) {
+      app.toast((x as Error).message);
+    }
+    setMediaBusy(false);
+  };
+
+  const saveEdit = async (id: number, body: string) => {
+    try {
+      const d = await api<{ comment: CommentDTO }>(`/comments/${id}`, { method: "PATCH", body: { body } });
+      setComments((l) => (l ?? []).map((x) => (x.id === id ? { ...x, body: d.comment.body, editedAt: d.comment.editedAt } : x)));
+      app.toast("Comment updated");
+    } catch (x) {
+      app.toast((x as Error).message);
+    }
   };
 
   const likeC = async (c: CommentDTO) => {
@@ -127,6 +202,12 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
   });
   const kids = (id: number) => (comments ?? []).filter((c) => c.parentId === id);
   const canDel = (c: CommentDTO) => c.userId === app.me.id || mine;
+  const canEdit = (c: CommentDTO) => c.userId === app.me.id;
+  const needle = cq.trim().toLowerCase();
+  // Instagram's comment search: match usernames and comment text, replies included.
+  const searchMatches = needle
+    ? (comments ?? []).filter((c) => c.username.toLowerCase().includes(needle) || c.body.toLowerCase().includes(needle))
+    : null;
 
   return (
     <div className={"pd pd-" + mode + (sheetExpanded ? " clip-sheet-expanded" : "")}>
@@ -151,11 +232,24 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
             <button type="button" className="pd-reel-action" aria-label="Comments" onClick={onOpenComments}>
               <Icon n="comment" /><span>{compact(p.commentCount)}</span>
             </button>
-            <button type="button" className="pd-reel-action" aria-label="Share reel" onClick={() => app.share(p.id)}><Icon n="send" /></button>
-            <button type="button" className={"pd-reel-action" + (p.saved ? " saved" : "")} aria-label="Save reel" onClick={save}><Icon n="bookmark" /></button>
+            <button type="button" className={"pd-reel-action" + (p.reposted ? " reposted" : "")} aria-label="Repost" onClick={() => void repost()}>
+              <Icon n="repost" />{p.repostCount > 0 && <span>{compact(p.repostCount)}</span>}
+            </button>
+            <button type="button" className="pd-reel-action" aria-label="Share reel" onClick={() => app.share(p.id)}>
+              <Icon n="send" />{p.shareCount > 0 && <span>{compact(p.shareCount)}</span>}
+            </button>
+            <button type="button" className={"pd-reel-action" + (p.saved ? " saved" : "")} aria-label="Save reel" onClick={save}>
+              <Icon n="bookmark" />{p.saveCount > 0 && <span>{compact(p.saveCount)}</span>}
+            </button>
             <button type="button" className="pd-reel-action" aria-label="More options" onClick={openMenu}><Icon n="more" /></button>
           </div>
           <div className="pd-reel-info">
+            {(p.metadata?.audioLabel || p.metadata?.audioUrl) && (
+              <div className="clip-audio" aria-label="Audio">
+                <Icon n="volume" size={12} />
+                <span>{p.metadata?.audioLabel || `Original audio · ${p.username}`}</span>
+              </div>
+            )}
             <div className="pd-reel-author">
               <Link href={"/" + p.username} onClick={onClose}><Avatar u={p} size={32} /></Link>
               <Link href={"/" + p.username} onClick={onClose}><b>@{p.username}<VB show={p.verified} /></b></Link>
@@ -212,9 +306,20 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
             <button type="button" className={sortMode === "newest" ? "on" : ""} onClick={() => { setSortMode("newest"); setSortOpen(false); }}>Newest</button>
           </div>
         )}
+        {mode !== "post" && !p.commentsOff && (
+          <div className="cm-search">
+            <Icon n="search" size={15} />
+            <input value={cq} onChange={(e) => setCq(e.target.value)} placeholder="Search comments…" aria-label="Search comments" maxLength={60} />
+            {cq && (
+              <button type="button" className="xbtn" aria-label="Clear search" onClick={() => setCq("")}>
+                <Icon n="close" size={13} />
+              </button>
+            )}
+          </div>
+        )}
         <div className="pd-c" ref={list}>
-          {p.caption && (
-            <div className="cm">
+          {!cq.trim() && p.caption && (
+            <div className="cm cm-cap">
               <Link href={`/${p.username}`} onClick={onClose}>
                 <Avatar u={p} size={32} />
               </Link>
@@ -237,11 +342,20 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
             </div>
           ) : p.commentsOff ? (
             <p className="sub" style={{ textAlign: "center", padding: 20 }}>Comments are turned off for this post</p>
+          ) : searchMatches ? (
+            searchMatches.length === 0 ? (
+              <p className="sub" style={{ textAlign: "center", padding: "30px 0" }}>No comments found for “{cq.trim()}”</p>
+            ) : (
+              searchMatches.map((c) => (
+                <CommentRow key={c.id} c={c} reply={!!c.parentId} canDelete={canDel(c)} canEdit={canEdit(c)}
+                  onReply={() => reply(c)} onLike={() => likeC(c)} onDelete={() => delC(c)} onSaveEdit={saveEdit} />
+              ))
+            )
           ) : tops.length === 0 ? (
             <p className="sub" style={{ textAlign: "center", padding: "30px 0" }}>No comments yet — start the conversation</p>
           ) : mode === "post" ? (
             <>
-              {tops.slice(0, 2).map((c) => <CommentRow key={c.id} c={c} canDelete={canDel(c)} onReply={() => reply(c)} onLike={() => likeC(c)} onDelete={() => delC(c)} />)}
+              {tops.slice(0, 2).map((c) => <CommentRow key={c.id} c={c} canDelete={canDel(c)} canEdit={canEdit(c)} onReply={() => reply(c)} onLike={() => likeC(c)} onDelete={() => delC(c)} onSaveEdit={saveEdit} />)}
               {p.commentCount > 0 && <button type="button" className="pd-view-comments" onClick={onOpenComments}>View all {compact(p.commentCount)} comments</button>}
             </>
           ) : (
@@ -250,13 +364,13 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
               const isOpen = open.has(c.id);
               return (
                 <div key={c.id}>
-                  <CommentRow c={c} canDelete={canDel(c)} onReply={() => reply(c)} onLike={() => likeC(c)} onDelete={() => delC(c)} />
+                  <CommentRow c={c} canDelete={canDel(c)} canEdit={canEdit(c)} onReply={() => reply(c)} onLike={() => likeC(c)} onDelete={() => delC(c)} onSaveEdit={saveEdit} />
                   {ks.length > 0 && !isOpen && (
                     <button type="button" className="sub rep cm-view-replies" onClick={() => setOpen(new Set(open).add(c.id))}>
                       View {ks.length} {ks.length === 1 ? "reply" : "replies"}
                     </button>
                   )}
-                  {isOpen && ks.map((k) => <CommentRow key={k.id} c={k} reply canDelete={canDel(k)} onReply={() => reply(c)} onLike={() => likeC(k)} onDelete={() => delC(k)} />)}
+                  {isOpen && ks.map((k) => <CommentRow key={k.id} c={k} reply canDelete={canDel(k)} canEdit={canEdit(k)} onReply={() => reply(c)} onLike={() => likeC(k)} onDelete={() => delC(k)} onSaveEdit={saveEdit} />)}
                 </div>
               );
             })
@@ -282,6 +396,9 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
             <LikesLine p={p} mine={mine} />
             <div className="sub" style={{ fontSize: 11.5, marginTop: 2 }}>{timeAgo(p.createdAt)} ago</div>
           </div>
+          {mode !== "post" && !p.commentsOff && p.commentsLimited && (
+            <p className="cm-limited" role="status">Comments on this post have been limited.</p>
+          )}
           {mode !== "post" && !p.commentsOff && (
             <div className="cm-quick" role="group" aria-label="Quick reactions">
               {["❤️", "🙌", "🔥", "🥰", "😮", "😢", "👏", "🤩", "😂"].map((emoji) => (
@@ -301,17 +418,60 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
               ))}
             </div>
           )}
-          {mode !== "post" && !p.commentsOff && (
-            <form className="cmtbox cm-composer" onSubmit={send}>
-              <Avatar u={app.me} size={30} />
-              <input ref={input} className="inp" placeholder={replyTo ? `Reply to @${replyTo.username}…` : "Add a comment…"} value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (mode === "clip-comments") setSheetExpanded(true); }} maxLength={1000} />
-              {replyTo && (
-                <button type="button" className="xbtn" aria-label="Reply cancel" onClick={() => { setReplyTo(null); setText(""); }}>
-                  <Icon n="close" />
+          {mode !== "post" && !p.commentsOff && emojiOpen && (
+            <div className="cm-emoji-pop" role="menu" aria-label="Emoji picker">
+              {["😀", "😂", "🥹", "😍", "🥰", "😎", "🤩", "😭", "🥺", "😅", "😮", "🤯", "❤️", "🔥", "✨", "💯", "👏", "🙌", "🤝", "🙏", "💪", "🎉", "🌈", "☕"].map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  role="menuitem"
+                  aria-label={`Insert ${emoji}`}
+                  onClick={() => {
+                    setText((current) => current + emoji);
+                    setEmojiOpen(false);
+                    input.current?.focus();
+                  }}
+                >
+                  {emoji}
                 </button>
+              ))}
+            </div>
+          )}
+          {mode !== "post" && !p.commentsOff && (
+            <>
+              {(pendingMedia || mediaBusy) && (
+                <div className="cm-media-chip" aria-label="Photo attached to comment">
+                  {mediaBusy ? (
+                    <span className="spin" />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={pendingMedia!} alt="" />
+                  )}
+                  {!mediaBusy && (
+                    <button type="button" aria-label="Remove photo" onClick={() => setPendingMedia(null)}>
+                      <Icon n="close" size={12} />
+                    </button>
+                  )}
+                </div>
               )}
-              <button className="link" disabled={!text.trim() || busy}>Post</button>
-            </form>
+              <form className="cmtbox cm-composer" onSubmit={send}>
+                <Avatar u={app.me} size={30} />
+                <input ref={input} className="inp" placeholder={replyTo ? `Reply to @${replyTo.username}…` : "Add a comment…"} value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (mode === "clip-comments") setSheetExpanded(true); }} maxLength={1000} />
+                {replyTo && (
+                  <button type="button" className="xbtn" aria-label="Reply cancel" onClick={() => { setReplyTo(null); setText(""); }}>
+                    <Icon n="close" />
+                  </button>
+                )}
+                <input ref={fileRef} type="file" accept="image/*" hidden onChange={attachPhoto} tabIndex={-1} aria-hidden="true" />
+                <button type="button" className="cm-tool" aria-label="Add photo" disabled={mediaBusy} onClick={() => fileRef.current?.click()}>
+                  <Icon n="image" size={18} />
+                </button>
+                <button type="button" className={"cm-tool" + (emojiOpen ? " on" : "")} aria-label="Emoji picker" aria-expanded={emojiOpen} onClick={() => setEmojiOpen((v) => !v)}>
+                  <Icon n="smile" size={18} />
+                </button>
+                <button className="link" disabled={!text.trim() && !pendingMedia || busy || mediaBusy}>Post</button>
+              </form>
+            </>
           )}
         </div>
       </div>
