@@ -191,7 +191,8 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
             onTouchStart={(event) => { if (mode === "clip-comments") sheetTouchY.current = event.touches[0]?.clientY ?? null; }}
             onTouchEnd={(event) => {
               if (mode !== "clip-comments" || sheetTouchY.current === null) return;
-              const delta = event.changedTouches[0]?.clientY - sheetTouchY.current;
+              const endY = event.changedTouches[0]?.clientY ?? sheetTouchY.current;
+              const delta = endY - sheetTouchY.current;
               if (delta < -35) setSheetExpanded(true);
               if (delta > 35) setSheetExpanded(false);
               sheetTouchY.current = null;
