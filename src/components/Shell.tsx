@@ -598,7 +598,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
                     aria-label="Switch feed"
                     onClick={() => setFeedMenu((v) => !v)}
                   >
-                    {feedMode === "following" ? "Following" : "Favorites"} <Icon n="chevron-down" size={15} />
+                    Pixora
                   </button>
                   {feedMenu && (
                     <div className="feed-switch-menu" role="menu" aria-label="Feed">

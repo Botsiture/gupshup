@@ -41,7 +41,7 @@ try {
 
   // ---------- 1. feed switcher ----------
   const switchLabel = await text("button[aria-label='Switch feed']");
-  ok("feed switcher button renders in home header", (switchLabel || "").includes("Following"), (switchLabel || "").trim());
+  ok("home header shows Pixora wordmark (tappable feed switcher)", (switchLabel || "").trim() === "Pixora", (switchLabel || "").trim());
   await page.click("button[aria-label='Switch feed']");
   await page.waitForSelector(".feed-switch-menu", { timeout: 5000 });
   ok("feed switcher menu opens with Following + Favorites", (await count(".feed-switch-menu button")) === 2);
@@ -51,11 +51,18 @@ try {
   await favReq;
   ok("switching to Favorites requests favorites feed", true);
   await sleep(800);
-  ok("header label switches to Favorites", ((await text("button[aria-label='Switch feed']")) || "").includes("Favorites"));
   await page.click("button[aria-label='Switch feed']");
+  await page.waitForSelector(".feed-switch-menu", { timeout: 5000 });
+  const favChecked = await page.evaluate(() => document.querySelector(".feed-switch-menu button:nth-child(2)")?.getAttribute("aria-checked"));
+  ok("Favorites marked active in switcher menu", favChecked === "true");
   await page.click(".feed-switch-menu button:nth-child(1)");
-  await sleep(800);
-  ok("switch back to Following works", ((await text("button[aria-label='Switch feed']")) || "").includes("Following"));
+  await sleep(600);
+  await page.click("button[aria-label='Switch feed']");
+  await page.waitForSelector(".feed-switch-menu", { timeout: 5000 });
+  const backChecked = await page.evaluate(() => document.querySelector(".feed-switch-menu button:nth-child(1)")?.getAttribute("aria-checked"));
+  ok("switch back to Following works", backChecked === "true");
+  await page.keyboard.press("Escape");
+  await sleep(300);
 
   // ---------- 2. inline suggested row ----------
   ok("inline 'Suggested for you' row in feed (below stories)", (await count(".feed-suggest")) >= 1);
@@ -220,14 +227,15 @@ try {
     await bell.click(); // restore
     await sleep(700);
   } else ok("bell toggles post alerts (API)", false, "bell not found");
-  // reposts tab content — leo has a seeded repost
-  await page.goto(BASE + "/leo.frames", { waitUntil: "domcontentloaded", timeout: 60000 });
+  // reposts tab content — find whoever actually has a seeded repost
+  const reposter = await api("/api/feed").then((d) => (d.items || []).find((p) => p.repostBy)?.repostBy?.username);
+  await page.goto(BASE + "/" + (reposter || "demo"), { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForSelector(".profile-card", { timeout: 30000 });
   await sleep(1200);
   await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Reposts")?.click());
   await sleep(1600);
   const repostGrid = await page.evaluate(() => document.querySelectorAll(".grid3 .gt, .xp .gt").length);
-  ok("Reposts tab loads reposted posts", repostGrid >= 1, `${repostGrid} tiles`);
+  ok("Reposts tab loads reposted posts", !!reposter && repostGrid >= 1, `reposter=${reposter} tiles=${repostGrid}`);
 
   // ---------- 9. own profile: pins + saved ----------
   await page.goto(BASE + "/demo", { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -265,7 +273,7 @@ try {
   ok("feed API includes share counts", shares.length >= 1, `${shares.length} posts with shares`);
   const alerts = await api("/api/users/tara.moves").catch(() => null);
   ok("alert state exposed on profile API", typeof alerts?.user?.alertOn === "boolean", `alertOn=${alerts?.user?.alertOn}`);
-  const repostsTab = await api("/api/users/leo.frames/reposts").catch(() => null);
+  const repostsTab = reposter ? await api(`/api/users/${reposter}/reposts`).catch(() => null) : null;
   ok("profile reposts API responds with items", Array.isArray(repostsTab?.items) && repostsTab.items.length >= 1, `${repostsTab?.items?.length ?? "?"} items`);
   // comment PATCH (edit own comment) — edit the verification comment then restore
   const comments = await api(`/api/posts/${foodPost}/comments`);
