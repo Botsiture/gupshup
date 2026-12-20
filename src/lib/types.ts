@@ -46,7 +46,10 @@ export type PostDTO = {
   kind: "post" | "reel";
   filter: string;
   commentsOff: boolean;
+  commentsLimited: boolean;
   hideLikes: boolean;
+  isPinned: boolean;
+  shareCount: number;
   metadata?: {
     audience?: "everyone" | "followers";
     externalLink?: string;
@@ -66,6 +69,10 @@ export type PostDTO = {
   likeCount: number;
   commentCount: number;
   viewCount: number;
+  saveCount: number;
+  repostCount: number;
+  reposted: boolean;
+  repostBy?: { username: string; name: string; avatarUrl: string | null } | null;
   liked: boolean;
   saved: boolean;
   rel: Rel;
@@ -76,6 +83,9 @@ export type CommentDTO = {
   id: number;
   parentId: number | null;
   body: string;
+  mediaUrl?: string | null;
+  editedAt?: string | null;
+  isAuthor?: boolean;
   createdAt: string;
   userId: number;
   username: string;

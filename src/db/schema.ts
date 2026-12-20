@@ -64,7 +64,10 @@ export const posts = pgTable(
     location: text("location"),
     filter: text("filter").notNull().default("none"),
     commentsOff: boolean("comments_off").notNull().default(false),
+    commentsLimited: boolean("comments_limited").notNull().default(false),
     hideLikes: boolean("hide_likes").notNull().default(false),
+    isPinned: boolean("is_pinned").notNull().default(false),
+    shareCount: integer("share_count").notNull().default(0),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
     createdAt: ts("created_at"),
   },
@@ -72,6 +75,17 @@ export const posts = pgTable(
 );
 
 const pid = (n: string) => integer(n).notNull().references(() => posts.id, { onDelete: "cascade" });
+
+/** Instagram-style repost: a user shares someone else's post into their followers' feeds. */
+export const reposts = pgTable(
+  "reposts",
+  {
+    userId: uid("user_id"),
+    postId: pid("post_id"),
+    createdAt: ts("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.postId] }), index("reposts_post_idx").on(t.postId)],
+);
 
 export const postMedia = pgTable(
   "post_media",
@@ -109,10 +123,25 @@ export const comments = pgTable(
     postId: pid("post_id"),
     userId: uid("user_id"),
     parentId: integer("parent_id"),
-    body: text("body").notNull(),
+    body: text("body").notNull().default(""),
+    mediaUrl: text("media_url"),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
     createdAt: ts("created_at"),
   },
   (t) => [index("comments_post_idx").on(t.postId, t.id)],
+);
+
+/** Profile bell: notify me when this account posts (Instagram's per-user post alerts). */
+export const postAlerts = pgTable(
+  "post_alerts",
+  {
+    userId: uid("user_id"),
+    targetId: integer("target_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: ts("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.targetId] })],
 );
 
 export const commentLikes = pgTable(
@@ -343,4 +372,38 @@ export const liveSignals = pgTable(
     createdAt: ts("created_at"),
   },
   (t) => [index("live_signals_room_recipient_idx").on(t.roomId, t.recipientId, t.id)],
+);
+
+/* Voice/video calls: raw-SQL routes in h_social.ts depend on these tables. */
+export const callSessions = pgTable(
+  "call_sessions",
+  {
+    id: serial("id").primaryKey(),
+    conversationId: integer("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    callerId: uid("caller_id"),
+    calleeId: uid("callee_id"),
+    mode: text("mode").notNull().default("audio"),
+    status: text("status").notNull().default("ringing"),
+    createdAt: ts("created_at"),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (t) => [index("call_sessions_conv_idx").on(t.conversationId, t.id)],
+);
+
+export const callSignals = pgTable(
+  "call_signals",
+  {
+    id: serial("id").primaryKey(),
+    callId: integer("call_id")
+      .notNull()
+      .references(() => callSessions.id, { onDelete: "cascade" }),
+    senderId: uid("sender_id"),
+    kind: text("kind").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: ts("created_at"),
+  },
+  (t) => [index("call_signals_call_idx").on(t.callId, t.id)],
 );

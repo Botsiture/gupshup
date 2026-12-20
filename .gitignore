@@ -9,6 +9,11 @@ tsconfig.tsbuildinfo
 
 .open-next/
 .wrangler/
+.cloudflaredev/
+
+# Local demo/screenshot artifacts (scripts/local-pg.mjs, rewrite-media.mjs, shots.mjs)
+shots/
+public/local-media/
 .dev.vars*
 !.dev.vars.example
 cloudflare-env.d.ts

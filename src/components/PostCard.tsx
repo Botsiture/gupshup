@@ -144,14 +144,14 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
   };
   const save = async () => {
     const on = !p.saved;
-    setP((x) => ({ ...x, saved: on }));
+    setP((x) => ({ ...x, saved: on, saveCount: Math.max(0, x.saveCount + (on ? 1 : -1)) }));
     app.patchSummary((s) => ({ saved: Math.max(0, (s?.saved ?? 0) + (on ? 1 : -1)) }));
     app.toast(on ? "Added to saved posts" : "Removed from saved posts");
     try {
       await api(`/posts/${p.id}/save`, { body: { on } });
       window.dispatchEvent(new Event("gs:summary"));
     } catch (e) {
-      setP((x) => ({ ...x, saved: !on }));
+      setP((x) => ({ ...x, saved: !on, saveCount: Math.max(0, x.saveCount + (on ? -1 : 1)) }));
       app.patchSummary((s) => ({ saved: Math.max(0, (s?.saved ?? 0) + (on ? -1 : 1)) }));
       app.toast((e as Error).message);
     }
@@ -165,6 +165,38 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
       app.toast((e as Error).message);
     }
   };
+  const repost = async () => {
+    const on = !p.reposted;
+    setP((x) => ({ ...x, reposted: on, repostCount: Math.max(0, x.repostCount + (on ? 1 : -1)) }));
+    if (on) app.toast("Reposted — your followers will see it");
+    try {
+      const d = await api<{ reposted: boolean; repostCount: number }>(`/posts/${p.id}/repost`, { body: { on } });
+      setP((x) => ({ ...x, reposted: d.reposted, repostCount: d.repostCount }));
+      if (d.reposted) window.dispatchEvent(new Event("gs:reposted"));
+    } catch (e) {
+      setP((x) => ({ ...x, reposted: !on, repostCount: Math.max(0, x.repostCount + (on ? -1 : 1)) }));
+      app.toast((e as Error).message);
+    }
+  };
+  const pin = async () => {
+    try {
+      const d = await api<{ isPinned: boolean }>(`/posts/${p.id}/pin`, { body: { on: !p.isPinned } });
+      setP((x) => ({ ...x, isPinned: d.isPinned }));
+      app.toast(d.isPinned ? "Pinned to your profile" : "Unpinned from your profile");
+      window.dispatchEvent(new Event("gs:posted"));
+    } catch (e) {
+      app.toast((e as Error).message);
+    }
+  };
+  // Share sheet reports the fresh count after a send/copy.
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ postId: number; shareCount: number }>).detail;
+      if (d && d.postId === p.id) setP((x) => ({ ...x, shareCount: d.shareCount }));
+    };
+    window.addEventListener("gs:shared", h);
+    return () => window.removeEventListener("gs:shared", h);
+  }, [p.id]);
   const runConfirmation = async () => {
     if (!confirmAction || confirmBusy) return;
     setConfirmBusy(true);
@@ -199,8 +231,10 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
   const items = mine
     ? [
         { label: "Edit caption", run: () => setEdit(true) },
+        { label: p.isPinned ? "Unpin from profile" : "Pin to profile", run: () => void pin() },
         { label: p.hideLikes ? "Show like count" : "Hide like count", run: () => patch({ hideLikes: !p.hideLikes }, p.hideLikes ? "Like counts are now visible" : "Like counts are now hidden") },
-        { label: p.commentsOff ? "Turn comments on" : "Turn comments off", run: () => patch({ commentsOff: !p.commentsOff }, p.commentsOff ? "Comments are now on" : "Comments are now off") },
+        { label: p.commentsOff ? "Turn comments on" : "Turn comments off", run: () => p.commentsOff ? patch({ commentsOff: false }, "Comments are now on") : patch({ commentsOff: true, commentsLimited: false }, "Comments are now off") },
+        { label: p.commentsLimited ? "Open comments to everyone" : "Limit comments", run: () => p.commentsLimited ? patch({ commentsLimited: false }, "Comments are open to everyone again") : patch({ commentsLimited: true, commentsOff: false }, "Comments are limited to your circle") },
         { label: "Copy link", run: copy },
         { label: "Delete", red: true, run: () => setConfirmAction("delete") },
       ]
@@ -256,7 +290,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
       )}
     </>
   );
-  return { p, setP, mine, like, save, openMenu: () => setMenu(true), modals, app };
+  return { p, setP, mine, like, save, repost, openMenu: () => setMenu(true), modals, app };
 }
 
 export function LikesLine({ p, mine }: { p: PostDTO; mine: boolean }) {
@@ -271,7 +305,7 @@ export function LikesLine({ p, mine }: { p: PostDTO; mine: boolean }) {
 }
 
 export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { post: PostDTO; i?: number; onRemoved?: (id: number) => void }) {
-  const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved?.(post.id));
+  const { p, like, save, repost, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved?.(post.id));
   const trackReelView = useCallback((sessionId: string) => {
     api<{ viewCount: number }>("/posts/" + p.id + "/view", { method: "POST", body: { sessionId } })
       .then(() => window.dispatchEvent(new Event("gs:views")))
@@ -305,6 +339,15 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
 
   return (
     <article className="lite post rise" data-post-id={p.id} style={{ ["--i" as string]: i % 3 }}>
+      {p.repostBy && p.repostBy.username.toLowerCase() !== p.username.toLowerCase() && (
+        <div className="repost-head">
+          <Icon n="repost" size={13} />
+          <Link href={`/${p.repostBy.username}`}>
+            <b>{p.repostBy.username.toLowerCase() === app.me.username.toLowerCase() ? "You" : p.repostBy.username}</b>
+          </Link>
+          <span>reposted</span>
+        </div>
+      )}
       <div className="ph">
         <Link href={`/${p.username}`}>
           <Avatar u={p} size={40} />
@@ -340,9 +383,15 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
         </button>
         <button className="act" aria-label="Comments" onClick={() => app.openPost(p.id, "comments")}>
           <Icon n="comment" />
+          {p.commentCount > 0 && <span>{compact(p.commentCount)}</span>}
+        </button>
+        <button className={"act" + (p.reposted ? " reposted" : "")} aria-label="Repost" aria-pressed={p.reposted} onClick={() => void repost()}>
+          <Icon n="repost" />
+          {p.repostCount > 0 && <span>{compact(p.repostCount)}</span>}
         </button>
         <button className="act" aria-label="Share" onClick={() => app.share(p.id)}>
           <Icon n="send" />
+          {p.shareCount > 0 && <span>{compact(p.shareCount)}</span>}
         </button>
         <span style={{ flex: 1 }} />
         <button className={"act" + (p.saved ? " saved" : "")} aria-label="Save" aria-pressed={p.saved} onClick={save}>

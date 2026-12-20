@@ -12,6 +12,7 @@ import {
   notifications,
   postMedia,
   posts,
+  reposts,
   saves,
   stories,
   storyViews,
@@ -118,6 +119,21 @@ const GRAD = [
   "linear-gradient(135deg,#a99bff,#2b1b6a)",
 ];
 
+// Instagram-style audio attribution shown on reels
+const AUDIO = [
+  "Sunset Lover · instrumental",
+  "Aaj ki raat · remix",
+  "Chai time lo-fi",
+  "Dhol bass · trending",
+  "Midnight drive · synth",
+  "Ghar wali beat",
+  "Monsoon mood · acoustic",
+  "Reel special · hot track",
+];
+
+// A local photo comment (file lives in ./uploads, served by /api/media in dev)
+const PHOTO_COMMENT = "/api/media/1766000000000-pixora-f01e46fbd3a59c2bcb49f317dfc09297.jpg";
+
 let seedState = 11;
 const rnd = () => (seedState = (seedState * 16807) % 2147483647) / 2147483647;
 const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
@@ -171,21 +187,48 @@ async function run() {
     const postIds: number[] = [];
     const postUsers: number[] = [];
     const postTimes: number[] = [];
+    const demoPostIds: number[] = [];
     const all = [
-      ...POSTS.map((p) => ({ u: p[0], media: p[1].map((url) => ({ url, type: "image" })), cap: p[2], loc: p[3], h: p[4], kind: "post" })),
-      ...CLIPPOSTS.map((p) => ({ u: p[0], media: [{ url: CLIPS[p[1]], type: "video" }], cap: p[2], loc: p[3], h: p[4], kind: "reel" })),
+      ...POSTS.map((p) => ({ u: p[0], media: p[1].map((url) => ({ url, type: "image" })), cap: p[2], loc: p[3], h: p[4], kind: "post", audio: "" })),
+      ...CLIPPOSTS.map((p) => ({ u: p[0], media: [{ url: CLIPS[p[1]], type: "video" }], cap: p[2], loc: p[3], h: p[4], kind: "reel", audio: AUDIO[p[1] % AUDIO.length] })),
     ];
     all.sort((a, b) => b.h - a.h); // oldest first so ids grow with time
     for (const p of all) {
       const [row] = await tx
         .insert(posts)
-        .values({ userId: id(p.u), kind: p.kind, caption: p.cap, location: p.loc, filter: p.kind === "post" && rnd() < 0.2 ? pick(["glow", "warm", "fade"]) : "none", createdAt: ago(p.h) })
+        .values({
+          userId: id(p.u),
+          kind: p.kind,
+          caption: p.cap,
+          location: p.loc,
+          filter: p.kind === "post" && rnd() < 0.2 ? pick(["glow", "warm", "fade"]) : "none",
+          metadata: p.kind === "reel" ? { audioLabel: p.audio } : {},
+          createdAt: ago(p.h),
+        })
         .returning({ id: posts.id });
       await tx.insert(postMedia).values(p.media.map((m, i) => ({ postId: row.id, url: m.url, type: m.type, position: i })));
       postIds.push(row.id);
       postUsers.push(p.u);
       postTimes.push(p.h);
+      if (p.u === 0) demoPostIds.push(row.id);
     }
+
+    /* --- Instagram feature demos: pins, reposts, limited comments --- */
+    // Pin two of the demo account's posts to the top of their profile grid.
+    if (demoPostIds.length >= 2) {
+      await tx.execute(sql`update posts set is_pinned=true where id in (${demoPostIds[0]}, ${demoPostIds[1]})`);
+    }
+    // Reposts: show up in followers' feeds with an "X reposted" header.
+    // postIds is oldest-first, so the last entry is the newest post (feed top).
+    const newestPost = postIds[postIds.length - 1];
+    await tx.insert(reposts).values([
+      { userId: id(9), postId: newestPost, createdAt: ago(3) },
+      { userId: id(7), postId: postIds[0], createdAt: ago(6) },
+      { userId: id(3), postId: postIds[15], createdAt: ago(11) },
+    ]);
+    // One post limits comments to the author's follow circle (shows the notice).
+    const repostOf = (u: number) => postIds[postUsers.indexOf(u)];
+    await tx.execute(sql`update posts set comments_limited=true where id=${repostOf(2)}`);
 
     // likes + comments
     const likeRows: { userId: number; postId: number; createdAt: Date }[] = [];
@@ -206,6 +249,14 @@ async function run() {
       return { postId: c.postId, userId: id(postUsers[pi]), parentId: c.id, body: pick(["Thanks yaar!", "Haha shukriya", "Pakka chalenge", "Aap log best ho"]), createdAt: ago(0.05) };
     });
     await tx.insert(comments).values(replies);
+    // Instagram-style photo comment on the demo account's food post, marked as edited.
+    const [photoRow] = await tx
+      .insert(comments)
+      .values([
+        { postId: postIds[0], userId: id(7), parentId: null, body: "Recipe drop karo na, bahut achhi lag rahi hai 😍", mediaUrl: PHOTO_COMMENT, createdAt: ago(65) },
+      ])
+      .returning({ id: comments.id });
+    await tx.execute(sql`update comments set edited_at = created_at + interval '5 minutes' where id=${photoRow.id}`);
     await tx.insert(saves).values([postIds[1], postIds[4], postIds[16]].map((p) => ({ userId: id(0), postId: p })));
 
     // stories (vibes)
