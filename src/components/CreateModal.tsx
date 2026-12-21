@@ -52,6 +52,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
   const [overlayText, setOverlayText] = useState("");
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [cropMode, setCropMode] = useState<"cover" | "contain">("cover");
+  const [postSize, setPostSize] = useState<"1:1" | "4:5">("1:1");
   const [textMode, setTextMode] = useState(false);
   const [bg, setBg] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -105,6 +106,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
     setOverlayText("");
     setAudioFile(null);
     setCropMode("cover");
+    setPostSize("1:1");
     setTextMode(false);
     setTagged([]);
     setSelected(0);
@@ -233,6 +235,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
         taggedUsernames: tagged.map((user) => user.username),
         audioUrl,
         audioLabel: audioFile?.name ?? "",
+        ...(tab === "post" ? { aspect: postSize } : {}),
       };
       await api("/posts", {
         body: {
@@ -257,13 +260,14 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
     } catch (error) {
       setErr((error as Error).message || "Upload failed. Try again.");
       setBusy(false);
+      setProg(0);
     }
   };
 
   const ready = tab === "live" || (tab === "vibe" && textMode ? !!caption.trim() : files.length > 0);
   const current = files[selected];
   const mediaFilter = FILTERS[filter]?.css ?? "none";
-  const previewAspect = tab === "post" ? "1 / 1" : "9 / 16";
+  const previewAspect = tab === "post" ? (postSize === "4:5" ? "4 / 5" : "1 / 1") : "9 / 16";
 
   if (tab === "live") {
     return <LiveStudio onClose={onClose} />;
@@ -291,7 +295,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
             <div className="creator-camera-preview">
               {tab === "vibe" ? <div className="creator-story-placeholder"><Icon n="camera" size={46} /><b>Share a moment</b><small>Stories disappear after 24 hours.</small></div> :
                tab === "clip" ? <div className="creator-story-placeholder"><Icon n="clips" size={46} /><b>Create a Reel</b><small>Select a vertical video from your gallery.</small></div> :
-               <div className="creator-story-placeholder"><Icon n="image" size={46} /><b>Create a post</b><small>Select up to 10 photos or videos. Posts use a uniform square frame.</small></div>}
+               <div className="creator-story-placeholder"><Icon n="image" size={46} /><b>Create a post</b><small>Select up to 10 photos or videos. Choose a 1:1 or 4:5 size.</small></div>}
             </div>
             <button className="creator-open-gallery" type="button" onClick={() => input.current?.click()}><Icon n="image" /> Open gallery</button>
             {tab === "vibe" && <button className="btn" type="button" onClick={() => { setTextMode(true); setStep("edit"); }}>Create text-only story</button>}
@@ -323,6 +327,15 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
                 </div>
               ) : null}
             </div>
+            {tab === "post" && (
+              <div className="creator-size-row">
+                <span className="creator-ratio"><Icon n="crop" size={14} /> Post size</span>
+                <div className="creator-size-pick" role="group" aria-label="Post size">
+                  <button type="button" className={postSize === "1:1" ? "on" : ""} aria-pressed={postSize === "1:1"} onClick={() => setPostSize("1:1")}>1:1</button>
+                  <button type="button" className={postSize === "4:5" ? "on" : ""} aria-pressed={postSize === "4:5"} onClick={() => setPostSize("4:5")}>4:5</button>
+                </div>
+              </div>
+            )}
             {files.length > 1 && (
               <div className="creator-thumbnails">
                 {files.map((file, index) => <button type="button" key={file.url} className={selected === index ? "on" : ""} onClick={() => setSelected(index)}>
@@ -341,7 +354,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
               onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = ""; }}
             />
             <div className="creator-tools">
-              {tab !== "vibe" && <span className="creator-ratio"><Icon n="crop" size={14} /> {tab === "post" ? "1:1 square" : "9:16 vertical"}</span>}
+              {tab === "clip" && <span className="creator-ratio"><Icon n="crop" size={14} /> 9:16 vertical</span>}
               {tab === "post" && <button type="button" className={"creator-fit-button" + (cropMode === "contain" ? " on" : "")} onClick={() => setCropMode(cropMode === "cover" ? "contain" : "cover")}><Icon n="crop" /> {cropMode === "cover" ? "Crop" : "Fit"}</button>}
               {Object.entries(FILTERS).map(([key, value]) => <button key={key} type="button" className={filter === key ? "on" : ""} onClick={() => setFilter(key)}><span style={{ backgroundImage: current ? "url(" + current.url + ")" : undefined, filter: value.css }} />{value.label}</button>)}
             </div>
@@ -359,7 +372,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
           <div className="creator-details">
             <div className="creator-detail-preview">
               {current && (current.type === "video" ? <video src={current.url} muted playsInline /> : <img src={current.url} alt="" />)}
-              <span>{tab === "vibe" ? "Story · 24 hours" : tab === "clip" ? "Reel · Clips" : "Post · 1:1 square"}</span>
+              <span>{tab === "vibe" ? "Story · 24 hours" : tab === "clip" ? "Reel · Clips" : "Post · " + (postSize === "4:5" ? "4:5 portrait" : "1:1 square")}</span>
             </div>
             <div className="creator-detail-fields">
               <label className="creator-field"><b>{tab === "vibe" ? "Add a caption" : "Write a caption"}</b><textarea value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Write a caption… #hashtags and @mentions" maxLength={tab === "vibe" ? 280 : 2200} /></label>

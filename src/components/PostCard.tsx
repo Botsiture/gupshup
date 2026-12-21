@@ -16,6 +16,8 @@ export function PostMedia({ post, onLike, fill, onView, onOpenReel }: { post: Po
   const scrollRaf = useRef(0);
   const { muted, toggleMute } = useApp();
   const n = post.media.length;
+  const isReel = post.kind === "reel";
+  const portrait = !isReel && post.metadata?.aspect === "4:5";
   const css = FILTERS[post.filter]?.css;
   const st = css && css !== "none" ? { filter: css } : undefined;
 
@@ -50,7 +52,7 @@ export function PostMedia({ post, onLike, fill, onView, onOpenReel }: { post: Po
   };
 
   return (
-    <div className={"pm" + (!fill && post.kind === "reel" ? " natural" : "") + (post.kind === "reel" ? " reel" : " square")} style={fill ? { aspectRatio: "auto", height: "100%" } : undefined} onClick={tap}>
+    <div className={"pm" + (!fill ? " natural" : "") + (isReel ? " reel" : portrait ? " portrait" : " square")} style={fill ? { aspectRatio: "auto", height: "100%" } : undefined} onClick={tap}>
       <div className="car" ref={car} onScroll={onScroll}>
         {post.media.map((m, i) =>
           m.type === "video" ? (
@@ -350,8 +352,13 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved, onOpenR
             {p.kind === "reel" ? "Reel · " : ""}
             {p.location ? p.location + " · " : ""}
             {timeAgo(p.createdAt)}
-            {p.kind === "reel" ? " · " + compact(p.viewCount ?? 0) + " views" : ""}
           </small>
+          {(p.metadata?.audioLabel || p.metadata?.audioUrl) && (
+            <small className="post-head-audio">
+              <Icon n="volume" size={12} />
+              <span>{p.metadata?.audioLabel || `Original audio · ${p.username}`}</span>
+            </small>
+          )}
         </div>
         {!mine && p.rel === "none" && (
           <button className="link" onClick={async () => { const d = await api<{ rel: PostDTO["rel"] }>(`/users/${p.username}/follow`, { body: { on: true } }).catch(() => null); if (d) app.toast(d.rel === "pending" ? "Follow request sent" : `You are now following @${p.username}`); }}>
@@ -417,7 +424,6 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved, onOpenR
           </div>
         )}
         {p.metadata?.externalLink && <a className="post-external-link" href={p.metadata.externalLink} target="_blank" rel="noreferrer">Open link <Icon n="link" size={12} /></a>}
-        {p.metadata?.audioLabel && <div className="post-audio-label"><Icon n="volume" size={12} /> {p.metadata.audioLabel}</div>}
         {long && !more && (
           <button className="mu" onClick={() => setMore(true)}>
             See more…
