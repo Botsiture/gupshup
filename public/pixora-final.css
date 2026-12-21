@@ -84,10 +84,79 @@ body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv .mute{top:14px
 .grid3.reels-grid .gt .view-count{left:6px;bottom:6px;padding:3px 6px;font-size:10.5px}
 @media(max-width:760px){.grid3.reels-grid{gap:2px}.grid3.reels-grid .gt{border-radius:5px}}
 
-/* Feed Reels keep a portrait 4:5 card; the full 9:16 reel opens in the Reels viewer. */
-.pm.natural.reel{aspect-ratio:4/5!important;max-height:min(72dvh,780px)!important}
+/* Feed Reels show at their full 9:16 size, the same framing as the Reels feed. */
+.pm.natural.reel{aspect-ratio:9/16!important;max-height:none!important}
 .clip-view-count{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:5px;color:rgba(255,255,255,.82);font-size:11.5px;font-weight:600}
 .clip-view-count svg{fill:none;stroke:currentColor}
 
 /* Post detail: solid full-screen background so the tab bar never peeks through. */
 @media(max-width:900px){.ov.post-mode{background:#05070a!important}}
+
+/* ===== Instagram-style post view, 2 post sizes, full-size reels, Reel comment bar, views only on profile, blended profile banner ===== */
+
+/* 1:1 and 4:5 post sizes */
+.pm.natural.portrait{width:100%;min-height:0;height:auto!important;aspect-ratio:4/5!important;max-height:min(82dvh,900px)}
+.pm.natural.portrait .car{align-items:stretch;width:100%;height:100%!important}
+.pm.natural.portrait .car>img,.pm.natural.portrait .car>video{flex:0 0 100%;width:100%;min-width:100%;object-fit:cover!important;object-position:center;height:100%!important;max-height:none!important}
+.creator-edit{overflow-x:hidden!important}
+.creator-size-row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.creator-size-pick{display:inline-flex;align-items:center;gap:4px;flex:none;padding:3px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:rgba(255,255,255,.06)}
+.creator-size-pick button{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:52px;min-height:32px;padding:4px 14px;border-radius:999px;background:transparent;color:var(--mu);font-size:12px;font-weight:750}
+.creator-size-pick button.on{background:var(--lime);color:#111}
+
+/* Post view opened from profile, explore, saved, tag or a link: Instagram post layout. */
+.pd.pd-post{display:flex!important;flex-direction:column!important;width:100%;height:auto!important;max-height:none!important;overflow:visible!important;background:transparent}
+.pd.pd-post>.pd-topbar{position:sticky;top:0;z-index:9;flex:none;background:rgba(5,7,10,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.pd.pd-post-photo>.pd-author-head{order:1;border-bottom:0;padding:8px 14px 10px}
+.pd.pd-post-photo>.pd-author-head .pd-author-copy small{display:flex;align-items:center;gap:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pd.pd-post-photo>.pd-author-head .pd-audio-line svg{flex:none;fill:none;stroke:currentColor}
+.pd.pd-post-photo>.pd-author-head .pd-audio-line span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pd.pd-post-photo>.pm{order:2;flex:none;width:100%;height:auto!important;max-height:none!important;background:#05070b}
+.pd.pd-post-photo>.pd-r{order:3;display:flex!important;flex-direction:column;flex:none;width:100%;min-height:0;max-height:none!important;border:0!important;border-radius:0;background:transparent;overflow:visible!important;box-shadow:none}
+.pd.pd-post-photo>.pd-r>.pd-f{order:1;border:0;background:transparent;padding:0 0 2px}
+.pd.pd-post-photo>.pd-r>.pd-f .pa{padding:8px 10px 2px}
+.pd.pd-post-photo>.pd-r>.pd-f .pd-likes-meta{padding:2px 14px 4px!important;font-size:13.5px;font-weight:600}
+.pd.pd-post-photo>.pd-r>.pd-c{order:2;flex:none;min-height:0;max-height:none!important;overflow:visible!important;padding:4px 14px 24px!important}
+.pd.pd-post-photo .cm-cap.post-cap{padding:0 0 6px;border-bottom:0;margin-bottom:8px;gap:0}
+.pd.pd-post-photo .cm-cap.post-cap>a{display:none}
+.pd.pd-post-photo .cm-cap.post-cap small{display:none}
+.pd.pd-post-photo .pd-view-comments{margin-left:0}
+.pd.pd-post-photo .pd-post-date{padding:10px 0 0;color:var(--mu);font-size:12px}
+.ov.post-mode{background:#05070a!important}
+.ov.post-mode .mod{background:#05070a!important}
+.ov.post-mode .pd.pd-post{height:100%!important;max-height:100dvh!important;overflow-y:auto!important;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;max-width:640px;margin:0 auto}
+.ov.post-mode .pd.pd-post-photo>.pm{height:auto!important;max-height:none!important}
+.post-route{overflow:visible!important}
+.post-route .pd.pd-post{min-height:calc(100dvh - 180px);max-width:640px;margin:0 auto}
+
+/* Feed post header audio title (like Instagram shows under the username). */
+.ph .post-head-audio{display:flex;align-items:center;gap:4px;color:var(--mu);font-size:11.5px;min-width:0}
+.ph .post-head-audio span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ph .post-head-audio svg{flex:none;fill:none;stroke:currentColor}
+
+/* Reels opened outside the Reels feed: comment bar replaces the bottom tab bar. */
+.rv-commentbar{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:9;display:flex;align-items:center;gap:6px;min-height:46px;padding:5px 6px 5px 14px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(14,16,22,.86);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.rv-commentbar input{flex:1;min-width:0;height:36px;border:0;outline:0;background:transparent;color:#fff;font-size:13px}
+.rv-commentbar input::placeholder{color:rgba(255,255,255,.72)}
+.rv-commentbar .rv-quick{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-size:18px;line-height:1;transition:transform .15s ease,background .15s ease}
+.rv-commentbar .rv-quick:active{transform:scale(1.15);background:rgba(255,255,255,.1)}
+.rv-commentbar .rv-more{color:#fff;font-size:22px;font-weight:500;background:rgba(255,255,255,.12)}
+.rv-commentbar .rv-send{flex:none;padding:7px 12px;border-radius:999px;background:var(--lime);color:#111;font-size:12px;font-weight:750}
+.rv-commentbar .rv-send:disabled{opacity:.5}
+.rv-info{bottom:calc(76px + env(safe-area-inset-bottom))}
+.rv-rail{bottom:calc(80px + env(safe-area-inset-bottom))}
+.rv-shade{height:62%}
+
+/* Shared posts and reels in chat keep their original size. */
+.mrow .mb2.post-share .shp.shp-reel,.mrow .mb2.post-share .shp.shp-45{width:min(210px,64vw)!important}
+.mrow .mb2.post-share .shp.shp-reel .shp-media{aspect-ratio:9/16!important;width:100%!important;height:auto!important;max-height:none!important;position:relative!important;display:block!important;overflow:hidden!important;background:#000}
+.mrow .mb2.post-share .shp.shp-45 .shp-media{aspect-ratio:4/5!important;width:100%!important;height:auto!important;max-height:none!important;position:relative!important;display:block!important;overflow:hidden!important;background:#000}
+.mrow .mb2.post-share .shp.shp-reel .shp-media img,.mrow .mb2.post-share .shp.shp-reel .shp-media video,
+.mrow .mb2.post-share .shp.shp-45 .shp-media img,.mrow .mb2.post-share .shp.shp-45 .shp-media video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border-radius:0!important;object-fit:cover!important}
+
+/* Profile banner blends into the page background, like Instagram. */
+.profile-card.lite{background:transparent!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-radius:0;overflow:visible}
+.profile-card .profile-cover{height:clamp(180px,44vw,260px);border-radius:26px 26px 0 0;-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 50%,rgba(0,0,0,.78) 68%,rgba(0,0,0,.34) 85%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,#000 50%,rgba(0,0,0,.78) 68%,rgba(0,0,0,.34) 85%,transparent 100%)}
+.profile-card .profile-cover::after{display:none}
+.profile-card-backdrop{display:none!important}
+.profile-card .profile-identity{margin-top:-66px}
