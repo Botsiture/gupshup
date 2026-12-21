@@ -70,9 +70,6 @@ export type PostDTO = {
   commentCount: number;
   viewCount: number;
   saveCount: number;
-  repostCount: number;
-  reposted: boolean;
-  repostBy?: { username: string; name: string; avatarUrl: string | null } | null;
   liked: boolean;
   saved: boolean;
   rel: Rel;

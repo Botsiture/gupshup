@@ -21,7 +21,7 @@ const Clip = memo(function Clip({
   paused: boolean;
   onRemoved: (id: number) => void;
 }) {
-  const { p, like, save, repost, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved(post.id));
+  const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved(post.id));
   const { muted, toggleMute } = app;
   const wrap = useRef<HTMLDivElement>(null);
   const vid = useRef<HTMLVideoElement>(null);
@@ -278,10 +278,6 @@ const Clip = memo(function Clip({
           <button className="act" aria-label="Comments" onClick={() => app.openPost(p.id, "clip-comments")}>
             <Icon n="comment" />
             <span>{compact(p.commentCount)}</span>
-          </button>
-          <button className={"act" + (p.reposted ? " reposted" : "")} aria-label="Repost" aria-pressed={p.reposted} onClick={() => void repost()}>
-            <Icon n="repost" />
-            {p.repostCount > 0 && <span>{compact(p.repostCount)}</span>}
           </button>
           <button className="act" aria-label="Share" onClick={() => app.share(p.id)}>
             <Icon n="send" />

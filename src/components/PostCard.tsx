@@ -165,19 +165,6 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
       app.toast((e as Error).message);
     }
   };
-  const repost = async () => {
-    const on = !p.reposted;
-    setP((x) => ({ ...x, reposted: on, repostCount: Math.max(0, x.repostCount + (on ? 1 : -1)) }));
-    if (on) app.toast("Reposted — your followers will see it");
-    try {
-      const d = await api<{ reposted: boolean; repostCount: number }>(`/posts/${p.id}/repost`, { body: { on } });
-      setP((x) => ({ ...x, reposted: d.reposted, repostCount: d.repostCount }));
-      if (d.reposted) window.dispatchEvent(new Event("gs:reposted"));
-    } catch (e) {
-      setP((x) => ({ ...x, reposted: !on, repostCount: Math.max(0, x.repostCount + (on ? -1 : 1)) }));
-      app.toast((e as Error).message);
-    }
-  };
   const pin = async () => {
     try {
       const d = await api<{ isPinned: boolean }>(`/posts/${p.id}/pin`, { body: { on: !p.isPinned } });
@@ -290,7 +277,7 @@ export function usePostActions(initial: PostDTO, onDeleted?: () => void) {
       )}
     </>
   );
-  return { p, setP, mine, like, save, repost, openMenu: () => setMenu(true), modals, app };
+  return { p, setP, mine, like, save, openMenu: () => setMenu(true), modals, app };
 }
 
 export function LikesLine({ p, mine }: { p: PostDTO; mine: boolean }) {
@@ -305,7 +292,7 @@ export function LikesLine({ p, mine }: { p: PostDTO; mine: boolean }) {
 }
 
 export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { post: PostDTO; i?: number; onRemoved?: (id: number) => void }) {
-  const { p, like, save, repost, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved?.(post.id));
+  const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved?.(post.id));
   const trackReelView = useCallback((sessionId: string) => {
     api<{ viewCount: number }>("/posts/" + p.id + "/view", { method: "POST", body: { sessionId } })
       .then(() => window.dispatchEvent(new Event("gs:views")))
@@ -339,15 +326,6 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
 
   return (
     <article className="lite post rise" data-post-id={p.id} style={{ ["--i" as string]: i % 3 }}>
-      {p.repostBy && p.repostBy.username.toLowerCase() !== p.username.toLowerCase() && (
-        <div className="repost-head">
-          <Icon n="repost" size={13} />
-          <Link href={`/${p.repostBy.username}`}>
-            <b>{p.repostBy.username.toLowerCase() === app.me.username.toLowerCase() ? "You" : p.repostBy.username}</b>
-          </Link>
-          <span>reposted</span>
-        </div>
-      )}
       <div className="ph">
         <Link href={`/${p.username}`}>
           <Avatar u={p} size={40} />
@@ -384,10 +362,6 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
         <button className="act" aria-label="Comments" onClick={() => app.openPost(p.id, "comments")}>
           <Icon n="comment" />
           {p.commentCount > 0 && <span>{compact(p.commentCount)}</span>}
-        </button>
-        <button className={"act" + (p.reposted ? " reposted" : "")} aria-label="Repost" aria-pressed={p.reposted} onClick={() => void repost()}>
-          <Icon n="repost" />
-          {p.repostCount > 0 && <span>{compact(p.repostCount)}</span>}
         </button>
         <button className="act" aria-label="Share" onClick={() => app.share(p.id)}>
           <Icon n="send" />
