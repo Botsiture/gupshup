@@ -257,7 +257,7 @@ function Bubble({ m, mine, tight, onReact, onDelete, onActions }: { m: MessageDT
         {m.kind === "video" && m.mediaUrl && <video src={m.mediaUrl} controls playsInline preload="metadata" />}
         {m.kind === "post" &&
           (m.post ? (
-            <Link href={"/p/" + m.post.id} className={"shp" + (m.post.kind === "reel" ? " shp-reel" : "")}>
+            <Link href={"/p/" + m.post.id} className={"shp" + (m.post.kind === "reel" ? " shp-reel" : m.post.aspect === "4:5" ? " shp-45" : "")}>
               <span className="shp-media">
                 {m.post.url && (m.post.type === "video" ? <video src={m.post.url + "#t=0.5"} muted playsInline preload="metadata" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={m.post.url} alt="" loading="lazy" decoding="async" />)}
                 {m.post.kind === "reel" && <span className="shp-play"><Icon n="play" size={20} fill /></span>}
