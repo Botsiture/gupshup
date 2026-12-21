@@ -585,7 +585,7 @@ export default function ProfilePage() {
                 </Empty>
               </div>
             ) : (
-              <PostGrid items={items} showViews={tab === "clips"} />
+              <PostGrid items={items} showViews={tab === "clips"} reelGrid={tab === "clips"} />
             )}
             {hasMore && <div ref={sentinel}><Spinner /></div>}
           </div>
