@@ -30,11 +30,18 @@ async function collectCss(dir) {
 const cssFiles = await collectCss(cssDir);
 if (!cssFiles.length) throw new Error("Next.js CSS output is missing");
 const css = (await Promise.all(cssFiles.map(file => readFile(file, "utf8")))).join("\n");
-await writeFile(path.join(output, "pixora.css"), css, "utf8");
+// Next's compiled CSS only contains imported files. The hand-written Pixora
+// styles live in public/pixora.css, so keep them in the published fallback
+// stylesheet instead of overwriting them with the compiled CSS alone.
+const sourcePublicCss = await readFile(path.join(publicDir, "pixora.css"), "utf8");
+const customMarker = "/* Auth branding and legal link */";
+const customStart = sourcePublicCss.indexOf(customMarker);
+const publishedCss = css + "\n" + (customStart >= 0 ? sourcePublicCss.slice(customStart) : "");
+await writeFile(path.join(output, "pixora.css"), publishedCss, "utf8");
 // Pages runs the OpenNext worker in advanced mode. Its ASSETS binding points
 // at .open-next/assets, so publish the fallback stylesheet there as well.
 // Writing only to the Pages output root leaves the worker unable to resolve it.
-await writeFile(path.join(assets, "pixora.css"), css, "utf8");
+await writeFile(path.join(assets, "pixora.css"), publishedCss, "utf8");
 
 await writeFile(
   path.join(output, "_worker.js"),
