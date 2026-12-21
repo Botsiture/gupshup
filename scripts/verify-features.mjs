@@ -68,31 +68,13 @@ try {
   ok("inline 'Suggested for you' row in feed (below stories)", (await count(".feed-suggest")) >= 1);
   ok("suggested row has follow buttons", (await count(".feed-suggest .btn, .feed-suggest button")) >= 3);
 
-  // ---------- 3. repost header on feed ----------
-  const head = await page.evaluate(() => document.querySelector(".repost-head")?.textContent || "");
-  ok("feed first card shows 'X reposted' header", /reposted/.test(head), head.trim().slice(0, 40));
-
-  // ---------- 4. repost action toggle ----------
-  const rb = await page.$("button[aria-label='Repost']");
-  const pressedBefore = rb ? await rb.evaluate((b) => b.getAttribute("aria-pressed")) : null;
-  const cntBefore = rb ? await rb.evaluate((b) => b.parentElement?.textContent || "") : "";
-  ok("repost button exists with aria-pressed", rb !== null, `pressed=${pressedBefore} row=${cntBefore.trim().slice(0, 20)}`);
-  if (rb && pressedBefore !== "true") {
-    await rb.click();
-    await sleep(1200);
-    const after = await page.evaluate(() => {
-      const b = document.querySelector("button[aria-label='Repost']");
-      return { pressed: b?.getAttribute("aria-pressed"), row: b?.parentElement?.textContent || "" };
-    });
-    ok("repost click -> active state + count increments", after.pressed === "true" && /2/.test(after.row), `pressed=${after.pressed} row=${after.row.trim().slice(0, 20)}`);
-    // undo to keep DB at seed state
-    await page.evaluate(() => document.querySelector("button[aria-label='Repost']")?.click());
-    await sleep(1000);
-    const undone = await page.evaluate(() => document.querySelector("button[aria-label='Repost']")?.getAttribute("aria-pressed"));
-    ok("repost undo restores state", undone === "false");
-  } else if (rb) {
-    ok("repost already active (count visible)", /2/.test(cntBefore), cntBefore.trim().slice(0, 20));
-  }
+  // ---------- 3+4. repost feature fully removed from feed ----------
+  const repostUi = await page.evaluate(() => ({
+    head: !!document.querySelector(".repost-head"),
+    btn: !!document.querySelector("button[aria-label='Repost']"),
+  }));
+  ok("feed has no repost header (feature removed)", !repostUi.head);
+  ok("feed has no repost button (feature removed)", !repostUi.btn);
 
   // ---------- 5. share sheet + share count ----------
   const sb = await page.$("button[aria-label='Share']");
@@ -212,8 +194,8 @@ try {
   ok("post-notification bell on other profiles", (await count("button[aria-label='Notify me about posts'], .profile-topbar-right button")) >= 1);
   const followedBy = await page.evaluate(() => document.body.innerText.includes("Followed by"));
   ok("'Followed by X and Y' row", followedBy);
-  const tabs = await page.evaluate(() => [...document.querySelectorAll(".profile-tab, [role='tab'], .tabs button, .profile-tabs button, button")].map((b) => b.textContent.trim()).filter((t) => ["Posts", "Clips", "Reposts", "Tagged", "Saved"].includes(t)));
-  ok("other profile has Reposts + Tagged tabs", tabs.includes("Reposts") && tabs.includes("Tagged"), tabs.join(","));
+  const tabs = await page.evaluate(() => [...document.querySelectorAll(".profile-tab, [role='tab'], .tabs button, .profile-tabs button, button")].map((b) => b.textContent.trim()).filter((t) => ["Posts", "Clips", "Tagged", "Saved"].includes(t)));
+  ok("other profile has Posts/Clips/Tagged tabs (no Reposts)", tabs.includes("Posts") && tabs.includes("Clips") && tabs.includes("Tagged") && !tabs.includes("Reposts"), tabs.join(","));
   // bell toggle round trip (alertOn lives on the profile payload)
   const prof0 = await api("/api/users/aisha.explores");
   const alertBefore = prof0?.user?.alertOn;
@@ -227,22 +209,13 @@ try {
     await bell.click(); // restore
     await sleep(700);
   } else ok("bell toggles post alerts (API)", false, "bell not found");
-  // reposts tab content — find whoever actually has a seeded repost
-  const reposter = await api("/api/feed").then((d) => (d.items || []).find((p) => p.repostBy)?.repostBy?.username);
-  await page.goto(BASE + "/" + (reposter || "demo"), { waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.waitForSelector(".profile-card", { timeout: 30000 });
-  await sleep(1200);
-  await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Reposts")?.click());
-  await sleep(1600);
-  const repostGrid = await page.evaluate(() => document.querySelectorAll(".grid3 .gt, .xp .gt").length);
-  ok("Reposts tab loads reposted posts", !!reposter && repostGrid >= 1, `reposter=${reposter} tiles=${repostGrid}`);
-
   // ---------- 9. own profile: pins + saved ----------
   await page.goto(BASE + "/demo", { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForSelector(".profile-card", { timeout: 30000 });
   await sleep(1200);
-  const ownTabs = await page.evaluate(() => [...document.querySelectorAll("button")].map((b) => b.textContent.trim()).filter((t) => ["Posts", "Clips", "Reposts", "Saved", "Tagged"].includes(t)));
+  const ownTabs = await page.evaluate(() => [...document.querySelectorAll("button")].map((b) => b.textContent.trim()).filter((t) => ["Posts", "Clips", "Saved", "Tagged"].includes(t)));
   ok("own profile has Saved tab", ownTabs.includes("Saved"), ownTabs.join(","));
+  ok("own profile has no Reposts tab (feature removed)", !ownTabs.includes("Reposts"), ownTabs.join(","));
   const pinned = await count(".grid3 .gt.pinned, .xp .gt.pinned");
   ok("pinned posts show pin badge on grid", pinned >= 1, `${pinned} pinned tiles`);
   const firstPinned = await page.evaluate(() => {
@@ -251,12 +224,12 @@ try {
   });
   ok("pinned posts sort to top of grid", firstPinned);
 
-  // ---------- 10. clips: rail repost + audio ----------
+  // ---------- 10. clips: rail (no repost) + audio ----------
   await page.goto(BASE + "/clips", { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForSelector(".clips .clip.active video", { timeout: 30000 });
   await sleep(1800);
   const railRepost = await page.evaluate(() => !!document.querySelector(".rail2 button[aria-label='Repost'], button[aria-label='Repost']"));
-  ok("reel rail has repost button", railRepost);
+  ok("reel rail has no repost button (feature removed)", !railRepost);
   const audioLine = await page.evaluate(() => {
     const els = [...document.querySelectorAll(".clip-audio, [class*='audio']")];
     return els.some((e) => e.offsetParent && (e.textContent || "").trim().length > 0);
@@ -265,16 +238,14 @@ try {
 
   // ---------- 11. API-level checks ----------
   const feed = await api("/api/feed");
-  const withRepostBy = (feed.items || []).filter((p) => p.repostBy);
-  ok("feed API includes repostBy (header data)", withRepostBy.length >= 1, `${withRepostBy.length} posts`);
-  const repostCounts = (feed.items || []).filter((p) => (p.repostCount || 0) > 0);
-  ok("feed API includes repost counts", repostCounts.length >= 1);
+  const repostLeaks = (feed.items || []).filter((p) => "repostBy" in p || "repostCount" in p || "reposted" in p);
+  ok("feed API has no repost fields (removed)", repostLeaks.length === 0, `${repostLeaks.length} leaks`);
   const shares = (feed.items || []).filter((p) => (p.shareCount || 0) > 0);
   ok("feed API includes share counts", shares.length >= 1, `${shares.length} posts with shares`);
   const alerts = await api("/api/users/tara.moves").catch(() => null);
   ok("alert state exposed on profile API", typeof alerts?.user?.alertOn === "boolean", `alertOn=${alerts?.user?.alertOn}`);
-  const repostsTab = reposter ? await api(`/api/users/${reposter}/reposts`).catch(() => null) : null;
-  ok("profile reposts API responds with items", Array.isArray(repostsTab?.items) && repostsTab.items.length >= 1, `${repostsTab?.items?.length ?? "?"} items`);
+  const repostRoute = await fetch(BASE + "/api/users/demo/reposts").catch(() => null);
+  ok("reposts API route is gone (404)", repostRoute !== null && repostRoute.status === 404, `status=${repostRoute?.status}`);
   // comment PATCH (edit own comment) — edit the verification comment then restore
   const comments = await api(`/api/posts/${foodPost}/comments`);
   const mine = (comments.items || []).find((c) => c.username === "demo" && c.body.includes("Verification comment"));

@@ -76,17 +76,6 @@ export const posts = pgTable(
 
 const pid = (n: string) => integer(n).notNull().references(() => posts.id, { onDelete: "cascade" });
 
-/** Instagram-style repost: a user shares someone else's post into their followers' feeds. */
-export const reposts = pgTable(
-  "reposts",
-  {
-    userId: uid("user_id"),
-    postId: pid("post_id"),
-    createdAt: ts("created_at"),
-  },
-  (t) => [primaryKey({ columns: [t.userId, t.postId] }), index("reposts_post_idx").on(t.postId)],
-);
-
 export const postMedia = pgTable(
   "post_media",
   {

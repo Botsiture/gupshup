@@ -76,7 +76,7 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
   onView?: (sessionId: string) => void;
   mode?: "comments" | "post" | "clip-comments";
 }) {
-  const { p, like, save, repost, mine, openMenu, modals, app } = usePostActions(post, onClose);
+  const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, onClose);
   const [comments, setComments] = useState<CommentDTO[] | null>(null);
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<CommentDTO | null>(null);
@@ -231,9 +231,6 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
             </button>
             <button type="button" className="pd-reel-action" aria-label="Comments" onClick={onOpenComments}>
               <Icon n="comment" /><span>{compact(p.commentCount)}</span>
-            </button>
-            <button type="button" className={"pd-reel-action" + (p.reposted ? " reposted" : "")} aria-label="Repost" onClick={() => void repost()}>
-              <Icon n="repost" />{p.repostCount > 0 && <span>{compact(p.repostCount)}</span>}
             </button>
             <button type="button" className="pd-reel-action" aria-label="Share reel" onClick={() => app.share(p.id)}>
               <Icon n="send" />{p.shareCount > 0 && <span>{compact(p.shareCount)}</span>}

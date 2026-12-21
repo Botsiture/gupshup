@@ -12,7 +12,6 @@ import {
   notifications,
   postMedia,
   posts,
-  reposts,
   saves,
   stories,
   storyViews,
@@ -213,22 +212,14 @@ async function run() {
       if (p.u === 0) demoPostIds.push(row.id);
     }
 
-    /* --- Instagram feature demos: pins, reposts, limited comments --- */
+    /* --- Instagram feature demos: pins, limited comments --- */
     // Pin two of the demo account's posts to the top of their profile grid.
     if (demoPostIds.length >= 2) {
       await tx.execute(sql`update posts set is_pinned=true where id in (${demoPostIds[0]}, ${demoPostIds[1]})`);
     }
-    // Reposts: show up in followers' feeds with an "X reposted" header.
-    // postIds is oldest-first, so the last entry is the newest post (feed top).
-    const newestPost = postIds[postIds.length - 1];
-    await tx.insert(reposts).values([
-      { userId: id(9), postId: newestPost, createdAt: ago(3) },
-      { userId: id(7), postId: postIds[0], createdAt: ago(6) },
-      { userId: id(3), postId: postIds[15], createdAt: ago(11) },
-    ]);
     // One post limits comments to the author's follow circle (shows the notice).
-    const repostOf = (u: number) => postIds[postUsers.indexOf(u)];
-    await tx.execute(sql`update posts set comments_limited=true where id=${repostOf(2)}`);
+    const firstPostOf = (u: number) => postIds[postUsers.indexOf(u)];
+    await tx.execute(sql`update posts set comments_limited=true where id=${firstPostOf(2)}`);
 
     // likes + comments
     const likeRows: { userId: number; postId: number; createdAt: Date }[] = [];

@@ -2,7 +2,7 @@
 import { and, eq, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { commentLikes, comments, likes, postMedia, posts, reposts, saves, postPollVotes, postViews } from "@/db/schema";
+import { commentLikes, comments, likes, postMedia, posts, saves, postPollVotes, postViews } from "@/db/schema";
 import { HttpError, canViewPost, listPosts, mentionNotify, mutedPostFilter, notify, q, q1, userSettings } from "./q";
 import { route } from "./registry";
 
@@ -16,10 +16,8 @@ route("GET", "/feed", async (c) => {
   const favoritesOnly = c.query.get("favorites") === "1";
   const items = await listPosts(
     v,
-    // Own + followed authors, plus anything they (or I) reposted — Instagram's feed rule.
-    sql`((p.user_id=${v} or exists(select 1 from follows f where f.follower_id=${v} and f.following_id=p.user_id and f.status='accepted'))
-      or exists(select 1 from reposts rp where rp.post_id=p.id and (rp.user_id=${v}
-        or exists(select 1 from follows f2 where f2.follower_id=${v} and f2.following_id=rp.user_id and f2.status='accepted'))))
+    // Own + followed authors (Instagram's feed rule; reposts were removed from Pixora).
+    sql`((p.user_id=${v} or exists(select 1 from follows f where f.follower_id=${v} and f.following_id=p.user_id and f.status='accepted')))
       and (${cur}=0 or p.id<${cur}) and ${mutedPostFilter(v)}
       ${favoritesOnly ? sql`and exists(select 1 from favorites fav where fav.user_id=${v} and fav.favorite_id=p.user_id)` : sql``}`,
     sql`p.id desc`,
@@ -178,18 +176,6 @@ route("POST", "/posts/:id/pin", async (c) => {
   }
   await db.update(posts).set({ isPinned: on }).where(eq(posts.id, id));
   return { isPinned: on };
-});
-
-/* Instagram: repost someone's post into your followers' feeds */
-route("POST", "/posts/:id/repost", async (c) => {
-  const id = Number(c.params.id);
-  if (!(await canViewPost(c.me.id, id))) throw new HttpError(404, "Post not found");
-  const owner = await q1<{ u: number }>(sql`select user_id as u from posts where id=${id}`);
-  if (owner?.u === c.me.id && c.body.on !== false) throw new HttpError(400, "You can't repost your own post");
-  if (c.body.on === false) await db.delete(reposts).where(and(eq(reposts.postId, id), eq(reposts.userId, c.me.id)));
-  else await db.insert(reposts).values({ postId: id, userId: c.me.id }).onConflictDoNothing();
-  const n = await q1<{ n: number }>(sql`select count(*)::int as n from reposts where post_id=${id}`);
-  return { reposted: c.body.on !== false, repostCount: n?.n ?? 0 };
 });
 
 /* Instagram: share count ticks up when a post is sent or its link copied */

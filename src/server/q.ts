@@ -63,15 +63,8 @@ export function listPosts(v: number, where: SQL, order: SQL, limit: number, offs
       (select count(*) from comments c where c.post_id=p.id)::int as "commentCount",
       (select count(*) from post_views pv where pv.post_id=p.id)::int as "viewCount",
       (select count(*) from saves s2 where s2.post_id=p.id)::int as "saveCount",
-      (select count(*) from reposts rp where rp.post_id=p.id)::int as "repostCount",
       exists(select 1 from likes l where l.post_id=p.id and l.user_id=${v}) as liked,
       exists(select 1 from saves s where s.post_id=p.id and s.user_id=${v}) as saved,
-      exists(select 1 from reposts rp2 where rp2.post_id=p.id and rp2.user_id=${v}) as reposted,
-      (select json_build_object('username', ru.username, 'name', ru.name, 'avatarUrl', ru.avatar_url)
-        from reposts rp3 join users ru on ru.id=rp3.user_id
-        where rp3.post_id=p.id
-          and (rp3.user_id=${v} or exists(select 1 from follows f3 where f3.follower_id=${v} and f3.following_id=rp3.user_id and f3.status='accepted'))
-        order by rp3.created_at desc limit 1) as "repostBy",
       ${relOf(v, sql`u.id`)} as rel,
       coalesce((select json_agg(json_build_object('url',m.url,'type',m.type) order by m.position) from post_media m where m.post_id=p.id),'[]'::json) as media
     from posts p join users u on u.id=p.user_id

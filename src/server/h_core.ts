@@ -270,23 +270,6 @@ route("POST", "/users/:username/alert", async (c) => {
   return { alertOn: c.body.on !== false };
 });
 
-/* Instagram: the reposts tab on a profile */
-route("GET", "/users/:username/reposts", async (c) => {
-  const v = c.me.id;
-  const u = await q1(sql`select id, is_private as "isPrivate", ${relOf(v, sql`u.id`)} as rel from users u where username=${c.params.username.toLowerCase()}`);
-  if (!u) throw new HttpError(404, "Account not found.");
-  if (u.isPrivate && u.id !== v && u.rel !== "accepted") return { items: [], next: null, locked: true };
-  const off = Number(c.query.get("cursor") || 0);
-  const items = await listPosts(
-    v,
-    sql`exists(select 1 from reposts rp where rp.post_id=p.id and rp.user_id=${u.id})`,
-    sql`p.id desc`,
-    24,
-    off,
-  );
-  return { items, next: items.length === 24 ? off + 24 : null };
-});
-
 route("GET", "/users/:username/posts", async (c) => {
   const v = c.me.id;
   const u = await q1(sql`select id, username, is_private as "isPrivate", ${relOf(v, sql`u.id`)} as rel from users u where username=${c.params.username.toLowerCase()}`);
