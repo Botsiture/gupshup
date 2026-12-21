@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext } from "react";
-import type { Counts, MeDTO, StoryGroup } from "@/lib/types";
+import type { Counts, MeDTO, PostDTO, StoryGroup } from "@/lib/types";
 
 export type SettingsSummary = {
   closeFriends: number;
@@ -28,6 +28,7 @@ export type App = {
   refreshCounts: () => void;
   toast: (m: string) => void;
   openPost: (id: number, mode?: "comments" | "post" | "clip-comments") => void;
+  openReel: (posts: PostDTO[], index: number) => void;
   openCreate: (tab?: "post" | "vibe" | "clip") => void;
   openStories: (groups: StoryGroup[], start: number, highlightId?: number, storyId?: number) => void;
   openUsers: (title: string, url: string) => void;

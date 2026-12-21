@@ -3,13 +3,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/client";
-import type { Counts, MeDTO, StoryGroup } from "@/lib/types";
+import type { Counts, MeDTO, PostDTO, StoryGroup } from "@/lib/types";
 import { AppCtx, type App, type SettingsSummary } from "./app";
 import { Liquid } from "./Liquid";
 import Search from "./Search";
 import { Avatar, Icon } from "./ui";
 import { ShareSheet, UsersModal } from "./Sheets";
 import PostModal from "./PostModal";
+import ReelViewer from "./ReelViewer";
 import CreateModal from "./CreateModal";
 import StoryViewer from "./StoryViewer";
 import CallNotifier from "./CallNotifier";
@@ -34,6 +35,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const [postId, setPostId] = useState<number | null>(null);
   const [commentsPostId, setCommentsPostId] = useState<number | null>(null);
   const [postMode, setPostMode] = useState<"comments" | "post" | "clip-comments">("comments");
+  const [reels, setReels] = useState<{ posts: PostDTO[]; index: number } | null>(null);
   const [create, setCreate] = useState<null | { tab: "post" | "vibe" | "clip" }>(null);
   const [stories, setStories] = useState<null | { groups: StoryGroup[]; start: number; highlightId?: number; storyId?: number }>(null);
   const [users, setUsers] = useState<null | { title: string; url: string }>(null);
@@ -56,6 +58,11 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     setCommentsPostId(null);
     setPostMode(mode);
     setPostId(id);
+  }, []);
+
+  const openReel = useCallback((posts: PostDTO[], index: number) => {
+    if (!posts.length) return;
+    setReels({ posts, index: Math.max(0, Math.min(posts.length - 1, index)) });
   }, []);
 
   const openUsers = useCallback((title: string, url: string) => {
@@ -144,12 +151,13 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     setPending(null);
     setPostId(null);
     setCommentsPostId(null);
+    setReels(null);
     setUsers(null);
     setSharing(null);
     setChatSearch("");
   }, [pathname]);
 
-  const overlayOpen = postId !== null || commentsPostId !== null || users !== null || create !== null || stories !== null || sharing !== null || hub !== null;
+  const overlayOpen = postId !== null || commentsPostId !== null || reels !== null || users !== null || create !== null || stories !== null || sharing !== null || hub !== null;
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("gs:overlay", { detail: overlayOpen }));
     document.documentElement.classList.toggle("overlay-open", overlayOpen);
@@ -440,6 +448,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       refreshCounts,
       toast,
       openPost,
+      openReel,
       openCreate: (tab = "post") => setCreate({ tab }),
       openStories: (groups, start, highlightId, storyId) => setStories({ groups, start, highlightId, storyId }),
       openUsers,
@@ -449,7 +458,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       openSettings: (screen = "settings") => setHub({ screen }),
       hubOpen: hub !== null,
     }),
-    [me, counts, summary, patchSummary, refreshSummary, chatSearch, refreshCounts, toast, muted, openPost, openUsers, hub],
+    [me, counts, summary, patchSummary, refreshSummary, chatSearch, refreshCounts, toast, muted, openPost, openReel, openUsers, hub],
   );
 
   const derived =
@@ -636,6 +645,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         </main>
       </div>
 
+      {reels && <ReelViewer posts={reels.posts} start={reels.index} onClose={() => setReels(null)} />}
       {postId !== null && <PostModal id={postId} mode={postMode} onClose={() => { setPostId(null); setCommentsPostId(null); }} onOpenComments={postMode === "post" ? () => setCommentsPostId(postId) : undefined} />}
       {commentsPostId !== null && <PostModal id={commentsPostId} mode="comments" onClose={() => setCommentsPostId(null)} />}
       {create && <CreateModal tab={create.tab} onClose={() => setCreate(null)} />}

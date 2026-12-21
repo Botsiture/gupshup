@@ -5,13 +5,14 @@ import type { PostDTO } from "@/lib/types";
 import { useApp } from "./app";
 import { Icon } from "./ui";
 
-export const GridTile = memo(function GridTile({ post, cls = "", i = 0, showViews = false }: { post: PostDTO; cls?: string; i?: number; showViews?: boolean }) {
+export const GridTile = memo(function GridTile({ post, cls = "", i = 0, showViews = false, onOpen }: { post: PostDTO; cls?: string; i?: number; showViews?: boolean; onOpen?: () => void }) {
   const { openPost } = useApp();
+  const navigate = onOpen ?? (() => openPost(post.id, "post"));
   const m = post.media[0];
   const css = FILTERS[post.filter]?.css;
   const st = css && css !== "none" ? { filter: css } : undefined;
   return (
-    <button className={"gt rise " + (post.isPinned ? "pinned " : "") + cls} style={{ ["--i" as string]: i % 6 }} onClick={() => openPost(post.id, "post")} aria-label={`${post.username}'s post`}>
+    <button className={"gt rise " + (post.isPinned ? "pinned " : "") + cls} style={{ ["--i" as string]: i % 6 }} onClick={navigate} aria-label={`${post.username}'s ${post.kind === "reel" ? "reel" : "post"}`}>
       {post.isPinned && (
         <span className="pinb" aria-label="Pinned to profile">
           <Icon n="pin" fill size={14} />
@@ -41,11 +42,25 @@ export const GridTile = memo(function GridTile({ post, cls = "", i = 0, showView
   );
 });
 
-export function PostGrid({ items, mosaic, showViews = false }: { items: PostDTO[]; mosaic?: boolean; showViews?: boolean }) {
+export function PostGrid({ items, mosaic, showViews = false, reelGrid = false }: { items: PostDTO[]; mosaic?: boolean; showViews?: boolean; reelGrid?: boolean }) {
+  const app = useApp();
+  const open = (p: PostDTO) => {
+    if (p.kind === "reel") {
+      const reels = items.filter((x) => x.kind === "reel");
+      app.openReel(reels, Math.max(0, reels.findIndex((x) => x.id === p.id)));
+    } else app.openPost(p.id, "post");
+  };
   return (
-    <div className={mosaic ? "xp" : "grid3"}>
+    <div className={(mosaic ? "xp" : "grid3") + (reelGrid ? " reels-grid" : "")}>
       {items.map((p, i) => (
-        <GridTile key={p.id} post={p} i={i} showViews={showViews} cls={mosaic ? (i % 9 === 0 ? "big" : i % 9 === 5 ? "tall" : "") : ""} />
+        <GridTile
+          key={p.id}
+          post={p}
+          i={i}
+          showViews={showViews}
+          onOpen={() => open(p)}
+          cls={mosaic ? (i % 9 === 0 ? "big" : i % 9 === 5 ? "tall" : "") : ""}
+        />
       ))}
     </div>
   );
