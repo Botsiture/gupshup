@@ -33,6 +33,9 @@ function ReelItem({
   const viewReported = useRef(false);
   const viewSessionId = useRef<string | null>(null);
   const lastVideoTime = useRef(0);
+  const commentInput = useRef<HTMLInputElement>(null);
+  const [comment, setComment] = useState("");
+  const [commentBusy, setCommentBusy] = useState(false);
   const lastTap = useRef(0);
   const tapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -127,6 +130,21 @@ function ReelItem({
         flash("pause");
       }
     }, 300);
+  };
+
+  const sendComment = async (raw: string) => {
+    const text = raw.trim();
+    if (!text || commentBusy || p.commentsOff) return;
+    setCommentBusy(true);
+    try {
+      await api(`/posts/${p.id}/comments`, { body: { body: text } });
+      setP((x) => ({ ...x, commentCount: x.commentCount + 1 }));
+      setComment((current) => (current.trim() === text ? "" : current));
+      window.dispatchEvent(new Event("gs:comments"));
+    } catch (e) {
+      app.toast((e as Error).message);
+    }
+    setCommentBusy(false);
   };
 
   const m = p.media.find((x) => x.type === "video") ?? p.media[0];
@@ -262,11 +280,36 @@ function ReelItem({
           </div>
         )}
         <div className="rv-views">
-          <Icon n="eye" size={13} />
-          <span>{compact(p.viewCount ?? 0)} views · {timeAgo(p.createdAt)}</span>
+          <span>{timeAgo(p.createdAt)}</span>
           {p.location && <><span>·</span><span>{p.location}</span></>}
         </div>
       </div>
+      {!p.commentsOff && (
+        <form
+          className="rv-commentbar"
+          onSubmit={(e) => { e.preventDefault(); void sendComment(comment); }}
+        >
+          <input
+            ref={commentInput}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Add a comment…"
+            aria-label="Add a comment"
+            maxLength={1000}
+            enterKeyHint="send"
+          />
+          {comment.trim() ? (
+            <button type="submit" className="rv-send" disabled={commentBusy}>Post</button>
+          ) : (
+            <>
+              <button type="button" className="rv-quick" aria-label="Comment ❤️" onClick={() => void sendComment("❤️")}>❤️</button>
+              <button type="button" className="rv-quick" aria-label="Comment 😂" onClick={() => void sendComment("😂")}>😂</button>
+              <button type="button" className="rv-quick" aria-label="Comment 😮" onClick={() => void sendComment("😮")}>😮</button>
+              <button type="button" className="rv-quick rv-more" aria-label="Open comments" onClick={() => app.openPost(p.id, "clip-comments")}>+</button>
+            </>
+          )}
+        </form>
+      )}
       <div className="rv-prog"><i ref={bar} /></div>
       {modals}
     </div>

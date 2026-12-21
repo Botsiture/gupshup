@@ -215,12 +215,6 @@ const Clip = memo(function Clip({
           </div>
         )}
         <div className="info">
-          {(p.metadata?.audioLabel || p.metadata?.audioUrl) && (
-            <div className="clip-audio" aria-label="Audio">
-              <Icon n="volume" size={12} />
-              <span>{p.metadata?.audioLabel || `Original audio · ${p.username}`}</span>
-            </div>
-          )}
           <div className="row" style={{ gap: 8 }}>
             <Link href={`/${p.username}`}>
               <Avatar u={p} size={34} />
@@ -258,11 +252,14 @@ const Clip = memo(function Clip({
             )}
           </div>
           {p.caption && <p><Rich text={p.caption} /></p>}
+          {(p.metadata?.audioLabel || p.metadata?.audioUrl || m?.type === "video") && (
+            <div className="clip-audio" aria-label="Audio">
+              <Icon n="volume" size={12} />
+              <span>{p.metadata?.audioLabel || `Original audio · ${p.username}`}</span>
+            </div>
+          )}
           {p.location && <p style={{ opacity: 0.8, fontSize: 12 }}><Icon n="pin" size={12} style={{ verticalAlign: -1 }} /> {p.location}</p>}
-          <div className="clip-view-count" aria-label={`${p.viewCount ?? 0} views`}>
-            <Icon n="eye" size={13} /> {compact(p.viewCount ?? 0)} views
-            <span aria-hidden="true">·</span> {new Date(p.createdAt).toLocaleDateString()}
-          </div>
+          <div className="clip-view-count clip-date">{new Date(p.createdAt).toLocaleDateString()}</div>
         </div>
         <div className="rail2">
           <div className="clip-like-action">
@@ -345,8 +342,8 @@ export default function ClipsPage() {
     };
   }, [items.length, loading]);
 
-  // Pause the feed reel while any overlay is open. The reel-comments sheet does not
-  // block playback; every other overlay pauses the reel behind it.
+  // Pause the feed reel while any overlay is open. The reel-comments modal mounts
+  // its own visible preview video, so there is never doubled audio or two active reels.
   useEffect(() => {
     const syncOverlayState = () => {
       // The reel comments sheet floats above the playing reel and must not pause it.
