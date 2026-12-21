@@ -208,7 +208,7 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
     : null;
 
   return (
-    <div className={"pd pd-" + mode + (mode === "clip-comments" ? " pd-clip-comments" : "")}>
+    <div className={"pd pd-" + mode + (mode === "post" ? (p.kind === "reel" ? " pd-post-reel" : " pd-post-photo") : "") + (mode === "clip-comments" ? " pd-clip-comments" : "")}>
       {mode === "post" && (
         <div className="pd-topbar">
           <button type="button" className="pd-back" aria-label="Back to profile" onClick={onClose}><Icon n="back" /></button>
@@ -234,38 +234,38 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
             <button type="button" className="pd-reel-action" aria-label="More options" onClick={openMenu}><Icon n="more" /></button>
           </div>
           <div className="pd-reel-info">
-            {(p.metadata?.audioLabel || p.metadata?.audioUrl) && (
-              <div className="clip-audio" aria-label="Audio">
-                <Icon n="volume" size={12} />
-                <span>{p.metadata?.audioLabel || `Original audio · ${p.username}`}</span>
-              </div>
-            )}
             <div className="pd-reel-author">
               <Link href={"/" + p.username} onClick={onClose}><Avatar u={p} size={32} /></Link>
               <Link href={"/" + p.username} onClick={onClose}><b>@{p.username}<VB show={p.verified} /></b></Link>
               {!mine && p.rel === "none" && <FollowBtn username={p.username} rel={p.rel} />}
             </div>
             {p.caption && <p><Rich text={p.caption} /></p>}
+            {(p.metadata?.audioLabel || p.metadata?.audioUrl || p.media.some((m) => m.type === "video")) && (
+              <div className="clip-audio" aria-label="Audio">
+                <Icon n="volume" size={12} />
+                <span>{p.metadata?.audioLabel || `Original audio · ${p.username}`}</span>
+              </div>
+            )}
             {p.location && <small><Icon n="pin" size={12} /> {p.location}</small>}
           </div>
         </div>
       )}
       {mode === "post" && p.kind !== "reel" && (
         <>
-          <div className="pd-insights-row">
-            <span>{compact(p.likeCount)} likes · {compact(p.commentCount)} comments</span>
-            <span className="pd-date">{timeAgo(p.createdAt)}</span>
-          </div>
           <div className="pd-author-head">
             <Link href={"/" + p.username} onClick={onClose}><Avatar u={p} size={38} /></Link>
             <div className="pd-author-copy">
               <Link href={"/" + p.username} onClick={onClose}><b>{p.username}<VB show={p.verified} /></b></Link>
-              <small>{p.location ?? timeAgo(p.createdAt)}</small>
+              {(p.metadata?.audioLabel || p.metadata?.audioUrl) ? (
+                <small className="pd-audio-line"><Icon n="volume" size={12} /><span>{p.metadata?.audioLabel || `Original audio · ${p.username}`}</span></small>
+              ) : (
+                <small>{p.location ?? timeAgo(p.createdAt)}</small>
+              )}
             </div>
             {!mine && p.rel === "none" && <FollowBtn username={p.username} rel={p.rel} />}
             <button type="button" className="act" aria-label="Options" onClick={openMenu}><Icon n="more" /></button>
           </div>
-          <PostMedia post={p} onLike={() => like(true)} fill />
+          <PostMedia post={p} onLike={() => like(true)} />
         </>
       )}
       <div className="pd-r">
@@ -298,7 +298,7 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
         )}
         <div className="pd-c" ref={list}>
           {!cq.trim() && p.caption && (
-            <div className="cm cm-cap">
+            <div className={"cm cm-cap" + (mode === "post" ? " post-cap" : "")}>
               <Link href={`/${p.username}`} onClick={onClose}>
                 <Avatar u={p} size={32} />
               </Link>
@@ -354,6 +354,11 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
               );
             })
           )}
+          {mode === "post" && (
+            <div className="pd-post-date sub">
+              {new Date(p.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
+            </div>
+          )}
         </div>
         <div className="pd-f">
           <div className="pa" style={{ paddingTop: 0 }}>
@@ -373,7 +378,7 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
           </div>
           <div className="pd-likes-meta" style={{ padding: "0 12px 8px", fontSize: 13.5 }}>
             <LikesLine p={p} mine={mine} />
-            <div className="sub" style={{ fontSize: 11.5, marginTop: 2 }}>{timeAgo(p.createdAt)} ago</div>
+            {mode !== "post" && <div className="sub" style={{ fontSize: 11.5, marginTop: 2 }}>{timeAgo(p.createdAt)} ago</div>}
           </div>
           {mode !== "post" && !p.commentsOff && p.commentsLimited && (
             <p className="cm-limited" role="status">Comments on this post have been limited.</p>

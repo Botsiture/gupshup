@@ -84,6 +84,7 @@ route("POST", "/posts", async (c) => {
     pollOptions: pollOptions.length >= 2 ? pollOptions : [],
     audioLabel: typeof rawMetadata.audioLabel === "string" ? rawMetadata.audioLabel.slice(0, 80) : "",
     audioUrl: typeof rawMetadata.audioUrl === "string" && mediaOk(rawMetadata.audioUrl) ? rawMetadata.audioUrl : "",
+    ...(kind === "post" ? { aspect: rawMetadata.aspect === "4:5" ? "4:5" : "1:1" } : {}),
   };
   const [p] = await db
     .insert(posts)
