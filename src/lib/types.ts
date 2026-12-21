@@ -62,6 +62,7 @@ export type PostDTO = {
     taggedUsernames?: string[];
     audioLabel?: string;
     audioUrl?: string;
+    aspect?: "1:1" | "4:5";
   };
   pollCounts?: number[];
   myPollVote?: number | null;
@@ -142,7 +143,7 @@ export type MessageDTO = {
   readAt: string | null;
   createdAt: string;
   reactions: { emoji: string; userId: number }[] | null;
-  post: { id: number; username: string; url: string | null; type: string | null; kind: "post" | "reel"; caption: string } | null;
+  post: { id: number; username: string; url: string | null; type: string | null; kind: "post" | "reel"; caption: string; aspect?: string | null } | null;
 };
 
 export type ChatDTO = {
