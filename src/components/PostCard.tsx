@@ -7,18 +7,22 @@ import { useApp } from "./app";
 import { AutoVideo, Avatar, ConfirmDialog, dispatchFollow, Icon, Menu, Modal, Rich, VB } from "./ui";
 
 /* ---------- carousel (native scroll-snap = buttery on touch) ---------- */
-export function PostMedia({ post, onLike, fill, onView }: { post: PostDTO; onLike: () => void; fill?: boolean; onView?: (sessionId: string) => void }) {
+export function PostMedia({ post, onLike, fill, onView, onOpenReel }: { post: PostDTO; onLike: () => void; fill?: boolean; onView?: (sessionId: string) => void; onOpenReel?: () => void }) {
   const car = useRef<HTMLDivElement>(null);
   const [idx, setIdx] = useState(0);
   const [burst, setBurst] = useState(0);
   const last = useRef(0);
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const scrollRaf = useRef(0);
   const { muted, toggleMute } = useApp();
   const n = post.media.length;
   const css = FILTERS[post.filter]?.css;
   const st = css && css !== "none" ? { filter: css } : undefined;
 
-  useEffect(() => () => cancelAnimationFrame(scrollRaf.current), []);
+  useEffect(() => () => {
+    cancelAnimationFrame(scrollRaf.current);
+    clearTimeout(tapTimer.current);
+  }, []);
   const onScroll = () => {
     if (scrollRaf.current) return;
     // Swipe fires scroll events far faster than the UI needs; sample once per frame.
@@ -33,11 +37,16 @@ export function PostMedia({ post, onLike, fill, onView }: { post: PostDTO; onLik
   const go = (d: number) => car.current?.scrollTo({ left: (idx + d) * car.current.clientWidth, behavior: "smooth" });
   const tap = () => {
     const now = Date.now();
+    clearTimeout(tapTimer.current);
     if (now - last.current < 320) {
       onLike();
       setBurst((b) => b + 1);
       last.current = 0;
-    } else last.current = now;
+      return;
+    }
+    last.current = now;
+    // A single tap on a Reel in the feed opens the full-screen Reel viewer.
+    if (onOpenReel) tapTimer.current = setTimeout(() => onOpenReel(), 280);
   };
 
   return (
@@ -291,7 +300,7 @@ export function LikesLine({ p, mine }: { p: PostDTO; mine: boolean }) {
   );
 }
 
-export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { post: PostDTO; i?: number; onRemoved?: (id: number) => void }) {
+export const PostCard = memo(function PostCard({ post, i = 0, onRemoved, onOpenReel }: { post: PostDTO; i?: number; onRemoved?: (id: number) => void; onOpenReel?: () => void }) {
   const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved?.(post.id));
   const trackReelView = useCallback((sessionId: string) => {
     api<{ viewCount: number }>("/posts/" + p.id + "/view", { method: "POST", body: { sessionId } })
@@ -338,9 +347,10 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
             </b>
           </Link>
           <small>
+            {p.kind === "reel" ? "Reel · " : ""}
             {p.location ? p.location + " · " : ""}
             {timeAgo(p.createdAt)}
-            
+            {p.kind === "reel" ? " · " + compact(p.viewCount ?? 0) + " views" : ""}
           </small>
         </div>
         {!mine && p.rel === "none" && (
@@ -353,7 +363,7 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved }: { pos
         </button>
       </div>
 
-      <PostMedia post={p} onLike={() => like(true)} onView={p.kind === "reel" ? trackReelView : undefined} />
+      <PostMedia post={p} onLike={() => like(true)} onView={p.kind === "reel" ? trackReelView : undefined} onOpenReel={p.kind === "reel" ? onOpenReel : undefined} />
 
       <div className="pa">
         <button className={"act" + (p.liked ? " liked" : "")} aria-label="Like" aria-pressed={p.liked} onClick={() => like(!p.liked)}>

@@ -97,6 +97,7 @@ export default function FeedPage() {
     return () => window.removeEventListener("gs:feed-mode", h);
   }, []);
   const { items, setItems, loading, sentinel, reload, hasMore, error } = useInfinite<PostDTO>(favMode ? "/feed?favorites=1" : "/feed");
+  const reels = items.filter((x) => x.kind === "reel");
   useEvent("gs:posted", reload);
   useEvent("gs:refresh", reload);
 
@@ -118,7 +119,13 @@ export default function FeedPage() {
           </div>
         )}
         {items.map((p, i) => (
-          <PostCard key={p.id} post={p} i={i} onRemoved={(id) => setItems((l) => l.filter((x) => x.id !== id))} />
+          <PostCard
+            key={p.id}
+            post={p}
+            i={i}
+            onOpenReel={p.kind === "reel" ? () => app.openReel(reels, reels.findIndex((x) => x.id === p.id)) : undefined}
+            onRemoved={(id) => setItems((l) => l.filter((x) => x.id !== id))}
+          />
         ))}
         {hasMore && (
           <div ref={sentinel}>
