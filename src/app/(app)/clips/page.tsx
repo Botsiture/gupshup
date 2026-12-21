@@ -259,6 +259,10 @@ const Clip = memo(function Clip({
           </div>
           {p.caption && <p><Rich text={p.caption} /></p>}
           {p.location && <p style={{ opacity: 0.8, fontSize: 12 }}><Icon n="pin" size={12} style={{ verticalAlign: -1 }} /> {p.location}</p>}
+          <div className="clip-view-count" aria-label={`${p.viewCount ?? 0} views`}>
+            <Icon n="eye" size={13} /> {compact(p.viewCount ?? 0)} views
+            <span aria-hidden="true">·</span> {new Date(p.createdAt).toLocaleDateString()}
+          </div>
         </div>
         <div className="rail2">
           <div className="clip-like-action">
@@ -341,11 +345,12 @@ export default function ClipsPage() {
     };
   }, [items.length, loading]);
 
-  // Pause the feed reel while any overlay is open. The reel-comments modal mounts
-  // its own visible preview video, so there is never doubled audio or two active reels.
+  // Pause the feed reel while any overlay is open. The reel-comments sheet does not
+  // block playback; every other overlay pauses the reel behind it.
   useEffect(() => {
     const syncOverlayState = () => {
-      const blocking = !!document.querySelector(".ov,.sv,.hub-ov");
+      // The reel comments sheet floats above the playing reel and must not pause it.
+      const blocking = !!document.querySelector(".ov:not(.clip-comments-mode),.sv,.hub-ov");
       setPaused(blocking || document.hidden);
     };
     const observer = new MutationObserver(syncOverlayState);
