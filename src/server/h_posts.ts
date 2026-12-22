@@ -2,7 +2,7 @@
 import { and, eq, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { commentLikes, comments, likes, postMedia, posts, saves, postPollVotes, postViews } from "@/db/schema";
+import { commentLikes, comments, likes, postMedia, posts, saves, savedAudios, postPollVotes, postViews } from "@/db/schema";
 import { HttpError, canViewPost, listPosts, mentionNotify, mutedPostFilter, notify, q, q1, userSettings, visible } from "./q";
 import { route } from "./registry";
 
@@ -53,28 +53,101 @@ route("GET", "/tags/:tag", async (c) => {
   return { tag, count: n?.n ?? 0, items, next: items.length === 18 ? off + 18 : null };
 });
 
+function audioWhere(viewerId: number, label: string) {
+  const original = label.startsWith("original:");
+  const owner = original ? label.slice("original:".length).toLowerCase().slice(0, 24) : "";
+  const sourcePostId = original && /^\\d+$/.test(owner) ? Number(owner) : 0;
+  return original
+    ? sourcePostId > 0
+      ? sql`p.kind='reel' and (p.id=${sourcePostId} or p.metadata->>'audioSourcePostId'=${String(sourcePostId)}) and ${mutedPostFilter(viewerId)}`
+      : sql`p.kind='reel' and coalesce(nullif(trim(p.metadata->>'audioLabel'),''),'')='' and lower(u.username)=${owner} and ${mutedPostFilter(viewerId)}`
+    : sql`p.kind='reel' and p.metadata->>'audioLabel'=${label} and ${mutedPostFilter(viewerId)}`;
+}
+
+const audioAudience = (viewerId: number) => sql`(
+  coalesce(p.metadata->>'audience','everyone') <> 'followers'
+  or p.user_id=${viewerId}
+  or exists(select 1 from follows af where af.follower_id=${viewerId} and af.following_id=p.user_id and af.status='accepted')
+)`;
+
 route("GET", "/audio/:label", async (c) => {
   const label = String(c.params.label || "").trim().slice(0, 160);
   if (!label) throw new HttpError(400, "Audio label is required.");
   const original = label.startsWith("original:");
-  const owner = original ? label.slice("original:".length).toLowerCase().slice(0, 24) : "";
-  const sourcePostId = original && /^\d+$/.test(owner) ? Number(owner) : 0;
-  const where = original
-    ? sourcePostId > 0
-      ? sql`p.kind='reel' and (p.id=${sourcePostId} or p.metadata->>'audioSourcePostId'=${String(sourcePostId)}) and ${mutedPostFilter(c.me.id)}`
-      : sql`p.kind='reel' and coalesce(nullif(trim(p.metadata->>'audioLabel'),''),'')='' and lower(u.username)=${owner} and ${mutedPostFilter(c.me.id)}`
-    : sql`p.kind='reel' and p.metadata->>'audioLabel'=${label} and ${mutedPostFilter(c.me.id)}`;
+  const requestedSourceId = original && /^\\d+$/.test(label.slice("original:".length)) ? Number(label.slice("original:".length)) : 0;
+  const where = audioWhere(c.me.id, label);
   const rawOffset = Number(c.query.get("cursor") || 0);
   const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0;
-  const items = await listPosts(c.me.id, where, sql`p.id desc`, 18, offset);
+  const items = await listPosts(c.me.id, where, requestedSourceId
+    ? sql`(p.id=${requestedSourceId}) desc, p.id desc`
+    : sql`p.id desc`, 18, offset);
   const count = await q1<{ n: number }>(sql`
     select count(*)::int as n from posts p join users u on u.id=p.user_id
-    where ${where} and ${visible(c.me.id)}
-      and (coalesce(p.metadata->>'audience','everyone') <> 'followers'
-        or p.user_id=${c.me.id}
-        or exists(select 1 from follows af where af.follower_id=${c.me.id} and af.following_id=p.user_id and af.status='accepted'))
+    where ${where} and ${visible(c.me.id)} and ${audioAudience(c.me.id)}
   `);
-  return { audio: original ? `Original audio · ${owner}` : label, count: count?.n ?? 0, items, next: items.length === 18 ? offset + 18 : null };
+  const exactSource = requestedSourceId ? items.find((post) => post.id === requestedSourceId) : undefined;
+  const source = exactSource ?? items[0] ?? null;
+  const saved = !!(await q1(sql`select 1 from saved_audios where user_id=${c.me.id} and audio_key=${label}`));
+  return {
+    audio: original ? `Original audio · ${source?.username ?? label.slice("original:".length)}` : label,
+    audioKey: label,
+    saved,
+    sourceUser: source ? { username: source.username, name: source.name, avatarUrl: source.avatarUrl } : null,
+    count: count?.n ?? 0,
+    items,
+    next: items.length === 18 ? offset + 18 : null,
+  };
+});
+
+route("POST", "/audio/:label/save", async (c) => {
+  const label = String(c.params.label || "").trim().slice(0, 160);
+  if (!label) throw new HttpError(400, "Audio label is required.");
+  const available = await q1(sql`
+    select p.id from posts p join users u on u.id=p.user_id
+    where ${audioWhere(c.me.id, label)} and ${visible(c.me.id)} and ${audioAudience(c.me.id)}
+    order by p.id desc limit 1
+  `);
+  if (!available) throw new HttpError(404, "This audio is no longer available.");
+  const on = c.body.on !== false;
+  if (on) {
+    await db.insert(savedAudios).values({ userId: c.me.id, audioKey: label }).onConflictDoNothing();
+  } else {
+    await db.delete(savedAudios).where(and(eq(savedAudios.userId, c.me.id), eq(savedAudios.audioKey, label)));
+  }
+  return { saved: on };
+});
+
+route("GET", "/saved/audio", async (c) => {
+  const records = await q<{ audioKey: string; createdAt: string }>(sql`
+    select audio_key as "audioKey", created_at as "createdAt"
+    from saved_audios where user_id=${c.me.id}
+    order by created_at desc limit 200
+  `);
+  const items = await Promise.all(records.map(async (record) => {
+    const original = record.audioKey.startsWith("original:");
+    const requestedSourceId = original && /^\\d+$/.test(record.audioKey.slice("original:".length))
+      ? Number(record.audioKey.slice("original:".length)) : 0;
+    const where = audioWhere(c.me.id, record.audioKey);
+    const sourceRows = await listPosts(c.me.id, where, requestedSourceId
+      ? sql`(p.id=${requestedSourceId}) desc, p.id desc`
+      : sql`p.id desc`, 1);
+    const source = sourceRows[0];
+    if (!source) return null;
+    const count = await q1<{ n: number }>(sql`
+      select count(*)::int as n from posts p join users u on u.id=p.user_id
+      where ${where} and ${visible(c.me.id)} and ${audioAudience(c.me.id)}
+    `);
+    return {
+      audioKey: record.audioKey,
+      title: original ? `Original audio · ${source.username}` : record.audioKey,
+      count: count?.n ?? 0,
+      username: source.username,
+      name: source.name,
+      avatarUrl: source.avatarUrl,
+      createdAt: record.createdAt,
+    };
+  }));
+  return { items: items.filter((item): item is NonNullable<typeof item> => item !== null) };
 });
 
 /* ---------------- posts ---------------- */
