@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type UIEvent } from "react";
 import { api, timeAgo } from "@/lib/client";
 import type { UserLite } from "@/lib/types";
-import { useApp } from "./app";
+import { useApp, type AudioShareSelection } from "./app";
 import { actionWave, Avatar, FollowBtn, Icon, Modal, Spinner, VB } from "./ui";
 
 /* followers / following / likers / story viewers */
@@ -137,7 +137,7 @@ export function UsersModal({ title, url, onClose }: { title: string; url: string
 }
 
 /* send a post to friends via Gupshup (DM) */
-export function ShareSheet({ postId, onClose }: { postId: number; onClose: () => void }) {
+export function ShareSheet({ postId, audio, onClose }: { postId?: number; audio?: AudioShareSelection; onClose: () => void }) {
   const { toast } = useApp();
   const [items, setItems] = useState<UserLite[] | null>(null);
   const [sel, setSel] = useState<number[]>([]);
@@ -148,29 +148,33 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
   }, []);
   const list = (items ?? []).filter((u) => !q || (u.username + u.name).toLowerCase().includes(q.toLowerCase()));
   const bumpShare = () => {
+    if (!postId) return;
     api<{ shareCount: number }>(`/posts/${postId}/share`, { method: "POST" })
       .then((d) => window.dispatchEvent(new CustomEvent("gs:shared", { detail: { postId, shareCount: d.shareCount } })))
       .catch(() => {});
   };
   const send = (button?: HTMLElement | null) => {
-    if (!sel.length) return;
+    if (!sel.length || (!postId && !audio)) return;
     const targets = [...sel];
     const text = note.trim();
     const rect = button?.getBoundingClientRect();
     const origin = rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
-    // Instant: close the sheet and confirm on the tap; the requests finish in the background.
     onClose();
     bumpShare();
-    toast(targets.length === 1 ? "Sent to 1 person" : `Sent to ${targets.length} people`);
-    // The neutral page wave runs on the page behind the sheet once it has closed.
+    toast(audio
+      ? (targets.length === 1 ? "Audio sent to 1 person" : `Audio sent to ${targets.length} people`)
+      : (targets.length === 1 ? "Sent to 1 person" : `Sent to ${targets.length} people`));
     if (origin) requestAnimationFrame(() => requestAnimationFrame(() => actionWave(origin)));
     window.dispatchEvent(new Event("gs:counts"));
     window.dispatchEvent(new Event("gs:chats"));
     (async () => {
       for (const id of targets) {
-        const c = await api<{ id: number }>("/chats", { body: { userId: id } });
-        await api(`/chats/${c.id}/messages`, { body: { kind: "post", postId } });
-        if (text) await api(`/chats/${c.id}/messages`, { body: { kind: "text", body: text } });
+        const chat = await api<{ id: number }>("/chats", { body: { userId: id } });
+        const message = audio
+          ? { kind: "audio", body: JSON.stringify({ key: audio.key, title: audio.title }), mediaUrl: audio.thumbnailUrl ?? undefined }
+          : { kind: "post", postId };
+        await api(`/chats/${chat.id}/messages`, { body: message });
+        if (text) await api(`/chats/${chat.id}/messages`, { body: { kind: "text", body: text } });
       }
     })()
       .then(() => {
@@ -180,13 +184,14 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
       .catch((e) => toast((e as Error).message));
   };
   const copy = async () => {
-    const url = `${location.origin}/p/${postId}`;
+    const url = audio
+      ? `${location.origin}/audio/${encodeURIComponent(audio.key)}`
+      : `${location.origin}/p/${postId}`;
     let copied = false;
     try {
       await navigator.clipboard.writeText(url);
       copied = true;
     } catch {
-      // Fallback for browsers/contexts without the async clipboard API.
       try {
         const ta = document.createElement("textarea");
         ta.value = url;
@@ -204,12 +209,20 @@ export function ShareSheet({ postId, onClose }: { postId: number; onClose: () =>
       toast("Link copied");
       bumpShare();
     } else {
-      toast("Couldn't copy the link. Copy it manually: /p/" + postId);
+      toast("Couldn't copy the link. Copy it manually: " + url);
     }
     onClose();
   };
   return (
-    <Modal onClose={onClose} title="Share" width={440}>
+    <Modal onClose={onClose} title={audio ? "Share audio" : "Share"} width={440}>
+      {audio && (
+        <div className="share-audio-preview">
+          {audio.thumbnailUrl
+            ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={audio.thumbnailUrl} alt="" />
+            : <span><Icon n="music" size={22} /></span>}
+          <b>{audio.title}</b>
+        </div>
+      )}
       <div style={{ padding: "10px 16px 0" }}>
         <input className="inp" placeholder="Search people…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
