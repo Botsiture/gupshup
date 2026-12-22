@@ -112,7 +112,7 @@ route("GET", "/settings/summary", async (c) => {
       (select count(*) from blocks where blocker_id=${v})::int as blocked,
       (select count(*) from mutes where user_id=${v})::int as muted,
       (select count(*) from favorites where user_id=${v})::int as favorites,
-      (select count(*) from saves where user_id=${v})::int as saved,
+      ((select count(*) from saves where user_id=${v}) + (select count(*) from saved_audios where user_id=${v}))::int as saved,
       (select count(*) from stories where user_id=${v})::int as archived,
       (select count(*) from highlights where user_id=${v})::int as highlights,
       (select count(*) from follows where following_id=${v} and status='pending')::int as requests,
