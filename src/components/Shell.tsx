@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/client";
 import type { Counts, MeDTO, PostDTO, StoryGroup } from "@/lib/types";
-import { AppCtx, type App, type AudioSelection, type SettingsSummary } from "./app";
+import { AppCtx, type App, type AudioSelection, type AudioShareSelection, type SettingsSummary } from "./app";
 import { Liquid } from "./Liquid";
 import Search from "./Search";
 import { Avatar, Icon } from "./ui";
@@ -40,6 +40,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const [stories, setStories] = useState<null | { groups: StoryGroup[]; start: number; highlightId?: number; storyId?: number }>(null);
   const [users, setUsers] = useState<null | { title: string; url: string }>(null);
   const [sharing, setSharing] = useState<number | null>(null);
+  const [sharingAudio, setSharingAudio] = useState<AudioShareSelection | null>(null);
   const [feedMenu, setFeedMenu] = useState(false);
   const [feedMode, setFeedMode] = useState<"following" | "favorites">("following");
   const feedSwitchRef = useRef<HTMLDivElement>(null);
@@ -453,6 +454,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       openStories: (groups, start, highlightId, storyId) => setStories({ groups, start, highlightId, storyId }),
       openUsers,
       share: setSharing,
+      shareAudio: setSharingAudio,
       muted,
       toggleMute: () => setMuted((m) => !m),
       openSettings: (screen = "settings") => setHub({ screen }),
@@ -651,6 +653,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       {stories && <StoryViewer groups={stories.groups} start={stories.start} highlightId={stories.highlightId} storyId={stories.storyId} onClose={() => setStories(null)} />}
       {users && <UsersModal title={users.title} url={users.url} onClose={() => setUsers(null)} />}
       {sharing !== null && <ShareSheet postId={sharing} onClose={() => setSharing(null)} />}
+      {sharingAudio && <ShareSheet audio={sharingAudio} onClose={() => setSharingAudio(null)} />}
       {hub && <SettingsHub screen={hub.screen} onClose={() => setHub(null)} />}
       <CallNotifier />
       <GlassToaster side="bottom" align="center" offset={82} title="Pixora" labels={{ less: "Kam dikhao", clear: "Clear" }} gather={false} />
