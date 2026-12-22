@@ -16,18 +16,18 @@ export function audioHref(label: string | undefined, owner: string) {
 }
 
 export function ReelAudioButton({ label, owner, avatarUrl, active, onNavigate }: AudioProps & { avatarUrl?: string | null; active: boolean }) {
-  const [showDisc, setShowDisc] = useState(false);
+  const [showAvatar, setShowAvatar] = useState(false);
   useEffect(() => {
     if (!active) return;
-    const id = window.setInterval(() => setShowDisc((value) => !value), FLIP_MS);
+    const id = window.setInterval(() => setShowAvatar((value) => !value), FLIP_MS);
     return () => window.clearInterval(id);
   }, [active]);
   const name = audioName(label, owner);
   return (
     <Link href={audioHref(label, owner)} onClick={onNavigate} className="ra-btn" aria-label={`Open audio page: ${name}`} title={name}>
-      <span className={"ra-disc" + (showDisc ? " is-disc" : "")}>
-        <span className="ra-face ra-bars" aria-hidden="true"><i /><i /></span>
-        <span className="ra-face ra-cover" aria-hidden="true"><span className="ra-spin"><Avatar u={{ avatarUrl: avatarUrl ?? null, username: owner }} size={40} /></span></span>
+      <span className={"ra-icon" + (showAvatar ? " is-avatar" : "")}>
+        <span className="ra-lines" aria-hidden="true"><i /><i /></span>
+        <span className="ra-avatar" aria-hidden="true"><Avatar u={{ avatarUrl: avatarUrl ?? null, username: owner }} size={28} /></span>
       </span>
     </Link>
   );
