@@ -1923,3 +1923,44 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
 .pfb-avatars a:hover{transform:translateY(-2px);z-index:1;position:relative}
 .profile-followed-by a{color:#fff;font-weight:600;text-decoration:none}
 .profile-followed-by a:hover{text-decoration:underline}
+
+
+/* Instagram-style reel attribution: handle, audio, then caption. */
+.app.clips-mode .cv .info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.app.clips-mode .cv .info > .row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin: 0;
+}
+.app.clips-mode .cv .info .clip-audio {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.35;
+}
+.app.clips-mode .cv .info .clip-audio span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.app.clips-mode .cv .info .clip-caption {
+  display: -webkit-box;
+  margin: 0 !important;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: pre-wrap;
+  line-height: 1.4;
+}
