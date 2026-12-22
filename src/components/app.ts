@@ -17,6 +17,7 @@ export type SettingsSummary = {
 type SummaryPatch = Partial<SettingsSummary> | ((current: SettingsSummary | null) => Partial<SettingsSummary>);
 
 export type AudioSelection = { label: string; url: string; sourcePostId?: number };
+export type AudioShareSelection = { key: string; title: string; thumbnailUrl: string | null };
 
 export type App = {
   me: MeDTO;
@@ -35,6 +36,7 @@ export type App = {
   openStories: (groups: StoryGroup[], start: number, highlightId?: number, storyId?: number) => void;
   openUsers: (title: string, url: string) => void;
   share: (postId: number) => void;
+  shareAudio: (audio: AudioShareSelection) => void;
   muted: boolean;
   toggleMute: () => void;
   openSettings: (screen?: string) => void;
