@@ -258,8 +258,6 @@ const Clip = memo(function Clip({
             </div>
           )}
           {p.caption && <p className="clip-caption"><Rich text={p.caption} /></p>}
-          {p.location && <p style={{ opacity: 0.8, fontSize: 12 }}><Icon n="pin" size={12} style={{ verticalAlign: -1 }} /> {p.location}</p>}
-          <div className="clip-view-count clip-date">{new Date(p.createdAt).toLocaleDateString()}</div>
         </div>
         <div className="rail2">
           <div className="clip-like-action">
