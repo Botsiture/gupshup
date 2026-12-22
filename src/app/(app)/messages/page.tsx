@@ -13,7 +13,7 @@ const isBig = (t: string) => t.length <= 8 && t.length > 0 && !/[A-Za-z0-9\u0900
 
 function preview(c: ChatDTO, me: number) {
   const mine = c.lastSender === me;
-  const b = c.kind === "image" ? "Photo" : c.kind === "video" ? "Video" : c.kind === "post" ? "Shared a post" : c.kind === "story" ? "Replied to story" : c.body || "New chat";
+  const b = c.kind === "image" ? "Photo" : c.kind === "video" ? "Video" : c.kind === "post" ? "Shared a post" : c.kind === "audio" ? "Shared audio" : c.kind === "story" ? "Replied to story" : c.body || "New chat";
   return (mine ? "You: " : "") + b;
 }
 
@@ -214,7 +214,13 @@ const reactionChar = (emoji: string) => (emoji === "heart" ? "❤️" : emoji);
 function Bubble({ m, mine, tight, onReact, onDelete, onActions }: { m: MessageDTO; mine: boolean; tight: boolean; onReact: (e: string | null) => void; onDelete: () => void; onActions: () => void }) {
   const reactions = m.reactions ?? [];
   const liked = reactions.some((reaction) => reaction.userId !== undefined);
-  const media = m.kind === "image" || m.kind === "video" || m.kind === "post";
+  const media = m.kind === "image" || m.kind === "video" || m.kind === "post" || m.kind === "audio";
+  const audioCard = m.kind === "audio" ? (() => {
+    try {
+      const value = JSON.parse(m.body) as { key?: unknown; title?: unknown };
+      return typeof value.key === "string" && typeof value.title === "string" ? { key: value.key, title: value.title } : null;
+    } catch { return null; }
+  })() : null;
   const timer = useRef<number | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const clear = useCallback(() => {
@@ -270,6 +276,17 @@ function Bubble({ m, mine, tight, onReact, onDelete, onActions }: { m: MessageDT
           ) : (
             <i style={{ opacity: 0.7 }}>This post is no longer available</i>
           ))}
+        {m.kind === "audio" && (
+          audioCard ? (
+            <Link href={"/audio/" + encodeURIComponent(audioCard.key)} className="shp-audio">
+              {m.mediaUrl
+                ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={m.mediaUrl} alt="" />
+                : <span className="shp-audio-fallback"><Icon n="music" size={22} /></span>}
+              <span><small>Audio</small><b>{audioCard.title}</b></span>
+              <Icon n="chevron-right" size={16} />
+            </Link>
+          ) : <span className="mb2-text">Shared audio</span>
+        )}
         {m.kind === "story" && (
           <div>
             <small style={{ opacity: 0.7, display: "block", marginBottom: 4 }}><Icon n="reply" size={12} /> Replied to story</small>
