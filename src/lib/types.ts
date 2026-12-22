@@ -137,7 +137,7 @@ export type Counts = { notifications: number; messages: number };
 export type MessageDTO = {
   id: number;
   senderId: number;
-  kind: "text" | "image" | "video" | "post" | "story";
+  kind: "text" | "image" | "video" | "post" | "story" | "audio";
   body: string;
   mediaUrl: string | null;
   postId: number | null;
