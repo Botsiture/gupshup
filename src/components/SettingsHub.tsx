@@ -881,6 +881,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
                               try {
                                 await api("/audio/" + encodeURIComponent(audio.audioKey) + "/save", { body: { on: false } });
                                 toast("Audio removed from Saved");
+                                window.dispatchEvent(new Event("gs:summary"));
                                 loadSummary();
                               } catch (error) {
                                 setSavedAudios(previous);
