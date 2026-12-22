@@ -16,6 +16,8 @@ export type SettingsSummary = {
 
 type SummaryPatch = Partial<SettingsSummary> | ((current: SettingsSummary | null) => Partial<SettingsSummary>);
 
+export type AudioSelection = { label: string; url: string; sourcePostId?: number };
+
 export type App = {
   me: MeDTO;
   patchMe: (m: Partial<MeDTO>) => void;
@@ -29,7 +31,7 @@ export type App = {
   toast: (m: string) => void;
   openPost: (id: number, mode?: "comments" | "post" | "clip-comments") => void;
   openReel: (posts: PostDTO[], index: number) => void;
-  openCreate: (tab?: "post" | "vibe" | "clip") => void;
+  openCreate: (tab?: "post" | "vibe" | "clip", audio?: AudioSelection) => void;
   openStories: (groups: StoryGroup[], start: number, highlightId?: number, storyId?: number) => void;
   openUsers: (title: string, url: string) => void;
   share: (postId: number) => void;
