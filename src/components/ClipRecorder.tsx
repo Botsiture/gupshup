@@ -58,7 +58,9 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded }: {
       trackElement.current?.pause();
       trackElement.current = null;
       void audioContext.current?.close().catch(() => {});
-      stopCamera();
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      if (video.current) video.current.srcObject = null;
     };
   // Camera should be opened once when this recorder mounts.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -81,6 +83,7 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded }: {
         trackElement.current = track;
         const source = context.createMediaElementSource(track);
         source.connect(destination);
+        source.connect(context.destination);
         await context.resume();
         await track.play();
       } else {
