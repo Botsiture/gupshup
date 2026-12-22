@@ -460,7 +460,7 @@ route("POST", "/chats/:id/messages", async (c) => {
     if (!key || !title) throw new HttpError(400, "Invalid audio share.");
     const original = key.startsWith("original:");
     const ownerKey = original ? key.slice("original:".length).toLowerCase().slice(0, 24) : "";
-    const sourceId = original && /^\\d+$/.test(ownerKey) ? Number(ownerKey) : 0;
+    const sourceId = original && /^\d+$/.test(ownerKey) ? Number(ownerKey) : 0;
     const audioWhere = original
       ? sourceId > 0
         ? sql`p.kind='reel' and (p.id=${sourceId} or p.metadata->>'audioSourcePostId'=${String(sourceId)})`
