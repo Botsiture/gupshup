@@ -1,6 +1,6 @@
-# Pixora ✨ — Your social world
+# Pinclips ✨ — Your social world
 
-Ek casual, **liquid-glass** social app (photos, vibes, clips aur Pixora) — Next.js 16 + PostgreSQL + Drizzle ORM.
+Ek casual, **liquid-glass** social app (photos, vibes, clips aur Pinclips) — Next.js 16 + PostgreSQL + Drizzle ORM.
 UI "Pulse · Liquid Glass Dashboard" ke design par bana hai: animated colour blobs, glass cards, aur wo signature
 **liquid pill** jo sidebar / mobile tab bar / segmented controls me stretch-pinch hoke move karti hai.
 
@@ -75,7 +75,7 @@ src/
 ```bash
 git init
 git add .
-git commit -m "Pixora: liquid glass social app"
+git commit -m "Pinclips: liquid glass social app"
 git branch -M main
 git remote add origin https://github.com/<tumhara-username>/gupshup.git
 git push -u origin main
@@ -90,12 +90,12 @@ git push -u origin main
 - Chat/notifications polling se update hote hain (2.5s chat, 12s counts) — simple aur reliable.
 
 
-## Pixora production storage
+## Pinclips production storage
 
 Media uploads use the private Supabase Storage bucket `pixora-media`. The bucket is limited to 50 MB per object and accepts only supported image/video MIME types. The application proxies media reads through its authenticated server route; do not make this bucket public.
 
 Required server-only environment variables:
-- `SUPABASE_URL`: Pixora Supabase project URL.
+- `SUPABASE_URL`: Pinclips Supabase project URL.
 - `SUPABASE_SECRET_KEY`: Supabase secret key. Keep it server-side only; never prefix it with `NEXT_PUBLIC_`, commit it, or expose it to browser code.
 
 For local development, place these values in an untracked `.env.local`. For deployment, configure them as encrypted server-side secrets in the hosting platform. Uploads return HTTP 503 until both are configured.
@@ -103,7 +103,7 @@ For local development, place these values in an untracked `.env.local`. For depl
 
 ## Cloudflare deployment architecture
 
-The Next.js application is prepared for the Cloudflare OpenNext adapter. The Next.js server is packaged as a Cloudflare Pages advanced-mode `_worker.js` using OpenNext. Pages keeps the public `pages.dev` address while its Worker runtime handles SSR and API routes directly. The Pages project receives the existing Cloudflare Hyperdrive binding `HYPERDRIVE` to reach the Pixora Supabase PostgreSQL database.
+The Next.js application is prepared for the Cloudflare OpenNext adapter. The Next.js server is packaged as a Cloudflare Pages advanced-mode `_worker.js` using OpenNext. Pages keeps the public `pages.dev` address while its Worker runtime handles SSR and API routes directly. The Pages project receives the existing Cloudflare Hyperdrive binding `HYPERDRIVE` to reach the Pinclips Supabase PostgreSQL database.
 
 Cloudflare build files:
 - `wrangler.worker.jsonc`: OpenNext build configuration and Hyperdrive binding used by local preview/CI.
