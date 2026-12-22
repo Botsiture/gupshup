@@ -15,10 +15,12 @@ export default function AudioPage() {
   const original = audioKey.startsWith("original:");
   const title = original ? "Original audio" : audioKey;
   const { items, meta, loading, sentinel, hasMore, error } = useInfinite<PostDTO>(`/audio/${encodeURIComponent(audioKey)}`);
-  const source = items.find((post) => post.metadata?.audioUrl || post.media.some((media) => media.type === "video"));
+  const requestedSourceId = original ? Number(audioKey.slice("original:".length)) : 0;
+  const source = (requestedSourceId ? items.find((post) => post.id === requestedSourceId) : undefined)
+    ?? items.find((post) => post.metadata?.audioUrl || post.media.some((media) => media.type === "video"));
   const displayTitle = original ? `Original audio · ${source?.username ?? ""}` : title;
   const sourceUrl = source?.metadata?.audioUrl || source?.media.find((media) => media.type === "video")?.url || "";
-  const sourcePostId = original ? Number(audioKey.slice("original:".length)) || source?.id : undefined;
+  const sourcePostId = original ? requestedSourceId || source?.id : undefined;
   const useAudio = () => {
     if (!sourceUrl) { app.toast("This audio is not available for recording yet."); return; }
     app.openCreate("clip", { label: original ? "" : title, url: sourceUrl, sourcePostId });
