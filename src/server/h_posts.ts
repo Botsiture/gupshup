@@ -58,7 +58,7 @@ route("GET", "/audio/:label", async (c) => {
   if (!label) throw new HttpError(400, "Audio label is required.");
   const original = label.startsWith("original:");
   const owner = original ? label.slice("original:".length).toLowerCase().slice(0, 24) : "";
-  const sourcePostId = original && /^\\d+$/.test(owner) ? Number(owner) : 0;
+  const sourcePostId = original && /^\d+$/.test(owner) ? Number(owner) : 0;
   const where = original
     ? sourcePostId > 0
       ? sql`p.kind='reel' and (p.id=${sourcePostId} or p.metadata->>'audioSourcePostId'=${String(sourcePostId)}) and ${mutedPostFilter(c.me.id)}`
