@@ -58,8 +58,11 @@ route("GET", "/audio/:label", async (c) => {
   if (!label) throw new HttpError(400, "Audio label is required.");
   const original = label.startsWith("original:");
   const owner = original ? label.slice("original:".length).toLowerCase().slice(0, 24) : "";
+  const sourcePostId = original && /^\\d+$/.test(owner) ? Number(owner) : 0;
   const where = original
-    ? sql`p.kind='reel' and coalesce(nullif(trim(p.metadata->>'audioLabel'),''),'')='' and lower(u.username)=${owner} and ${mutedPostFilter(c.me.id)}`
+    ? sourcePostId > 0
+      ? sql`p.kind='reel' and (p.id=${sourcePostId} or p.metadata->>'audioSourcePostId'=${String(sourcePostId)}) and ${mutedPostFilter(c.me.id)}`
+      : sql`p.kind='reel' and coalesce(nullif(trim(p.metadata->>'audioLabel'),''),'')='' and lower(u.username)=${owner} and ${mutedPostFilter(c.me.id)}`
     : sql`p.kind='reel' and p.metadata->>'audioLabel'=${label} and ${mutedPostFilter(c.me.id)}`;
   const rawOffset = Number(c.query.get("cursor") || 0);
   const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0;
@@ -105,6 +108,7 @@ route("POST", "/posts", async (c) => {
     pollOptions: pollOptions.length >= 2 ? pollOptions : [],
     audioLabel: typeof rawMetadata.audioLabel === "string" ? rawMetadata.audioLabel.slice(0, 80) : "",
     audioUrl: typeof rawMetadata.audioUrl === "string" && mediaOk(rawMetadata.audioUrl) ? rawMetadata.audioUrl : "",
+    audioSourcePostId: Number.isInteger(Number(rawMetadata.audioSourcePostId)) && Number(rawMetadata.audioSourcePostId) > 0 ? Number(rawMetadata.audioSourcePostId) : 0,
     ...(kind === "post" ? { aspect: rawMetadata.aspect === "4:5" ? "4:5" : "1:1" } : {}),
   };
   const [p] = await db
