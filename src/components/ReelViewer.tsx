@@ -258,7 +258,7 @@ function ReelItem({
           <Icon n="bookmark" />
           {p.saveCount > 0 && <span>{compact(p.saveCount)}</span>}
         </button>
-        <ReelAudioButton label={p.metadata?.audioLabel ?? ""} owner={p.username} avatarUrl={p.avatarUrl} active={active} onNavigate={onClose} />
+        <ReelAudioButton label={p.metadata?.audioLabel ?? ""} owner={p.username} postId={p.id} onNavigate={onClose} />
       </div>
 
       <div className="rv-info">
@@ -273,7 +273,7 @@ function ReelItem({
         </div>
         {p.caption && <p><Rich text={p.caption} /></p>}
         {(p.metadata?.audioLabel || p.metadata?.audioUrl || m?.type === "video") && (
-          <ReelAudioLine label={p.metadata?.audioLabel ?? ""} owner={p.username} onNavigate={onClose} />
+          <ReelAudioLine label={p.metadata?.audioLabel ?? ""} owner={p.username} postId={p.id} onNavigate={onClose} />
         )}
       </div>
       {!p.commentsOff && (
