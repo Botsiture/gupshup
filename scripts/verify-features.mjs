@@ -231,10 +231,12 @@ try {
   const railRepost = await page.evaluate(() => !!document.querySelector(".rail2 button[aria-label='Repost'], button[aria-label='Repost']"));
   ok("reel rail has no repost button (feature removed)", !railRepost);
   const audioLine = await page.evaluate(() => {
-    const els = [...document.querySelectorAll(".clip-audio, [class*='audio']")];
+    const els = [...document.querySelectorAll(".clip-sound, [class*='audio']")];
     return els.some((e) => e.offsetParent && (e.textContent || "").trim().length > 0);
   });
   ok("reel audio attribution line renders", audioLine);
+  const audioButton = await page.evaluate(() => !!document.querySelector(".clips .rail2 .ra-btn"));
+  ok("reel rail audio page button renders", audioButton);
 
   // ---------- 11. API-level checks ----------
   const feed = await api("/api/feed");

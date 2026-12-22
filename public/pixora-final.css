@@ -160,3 +160,43 @@ body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv .mute{top:14px
 .profile-card .profile-cover::after{display:none}
 .profile-card-backdrop{display:none!important}
 .profile-card .profile-identity{margin-top:-66px}
+
+
+/* Reel audio navigation and audio-page styling. */
+.ra-btn{display:grid;place-items:center;flex:none;width:48px;height:48px;padding:0;border:0;background:transparent;color:#fff;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.ra-btn:active{transform:scale(.9)}
+.ra-disc{position:relative;display:grid;place-items:center;width:42px;height:42px;overflow:hidden;border:1.7px solid rgba(255,255,255,.92);border-radius:50%;background:#11151d;box-shadow:0 3px 12px rgba(0,0,0,.36)}
+.ra-face{position:absolute;inset:0;display:grid;place-items:center;transition:opacity .32s ease,transform .32s ease}
+.ra-bars{display:flex;align-items:center;justify-content:center;gap:5px;opacity:1}
+.ra-bars i{display:block;width:4px;height:21px;border-radius:4px;background:#fff;transform-origin:center;animation:raBars .72s ease-in-out infinite alternate}
+.ra-bars i:nth-child(2){animation-delay:-.36s}
+.ra-cover{opacity:0;transform:scale(.72)}
+.ra-disc.is-disc .ra-bars{opacity:0;transform:scale(.7)}
+.ra-disc.is-disc .ra-cover{opacity:1;transform:scale(1)}
+.ra-spin{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden}
+.ra-disc.is-disc .ra-spin{animation:raSpin 6s linear infinite}
+.ra-spin .av{width:100%!important;height:100%!important;border:0!important}
+@keyframes raBars{from{transform:scaleY(.28)}to{transform:scaleY(1)}}
+@keyframes raSpin{to{transform:rotate(360deg)}}
+.clips .cv .info{display:flex;flex-direction:column;align-items:flex-start;gap:7px}
+.clips .cv .info>.row{display:flex;align-items:center;flex-wrap:nowrap;gap:8px;min-width:0}
+.clips .cv .info>.row>a:nth-child(2){min-width:0;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clips .cv .info .clip-caption{margin:0!important;line-height:1.4}
+.clip-sound{display:flex;align-items:center;gap:6px;width:min(100%,430px);max-width:100%;min-width:0;color:rgba(255,255,255,.96);font-size:12.5px;font-weight:600;line-height:1.35;text-decoration:none;text-shadow:0 1px 5px rgba(0,0,0,.72)}
+.clip-sound svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.clip-sound-clip{display:block;flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap}
+.clip-sound-track{display:inline-block;white-space:nowrap}
+.clip-sound-track.is-scrolling{display:inline-flex;animation:clipSound 11s linear infinite}
+.clip-sound-track.is-scrolling>span{padding-right:34px}
+@keyframes clipSound{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.rv-info .clip-sound{margin-top:1px}
+.rv-rail .ra-btn{margin:0 auto}
+.audio-page{width:100%;max-width:960px;margin:0 auto}
+.audio-hero{display:flex;align-items:center;gap:16px;margin:0 0 14px;padding:16px}
+.audio-hero-disc{display:grid;place-items:center;flex:none;width:62px;height:62px;border-radius:50%;color:#fff;background:linear-gradient(135deg,#6e56ff,#ff5c8a);box-shadow:0 8px 22px rgba(0,0,0,.3)}
+.audio-hero-disc svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.audio-hero-copy{min-width:0}
+.audio-hero-copy h1{margin:0;overflow-wrap:anywhere;font-size:18px}
+.audio-hero-copy .sub{margin:5px 0 0}
+.audio-more{display:grid;place-items:center;min-height:48px}
+@media(prefers-reduced-motion:reduce){.ra-bars i,.ra-disc.is-disc .ra-spin,.clip-sound-track.is-scrolling{animation:none!important}}

@@ -6,6 +6,7 @@ import { useEvent, useInfinite } from "@/lib/hooks";
 import type { PostDTO } from "@/lib/types";
 import { useApp } from "@/components/app";
 import { usePostActions } from "@/components/PostCard";
+import { ReelAudioButton, ReelAudioLine } from "@/components/ReelAudio";
 import { Avatar, dispatchFollow, Empty, Icon, Rich, Spinner, VB } from "@/components/ui";
 
 const Clip = memo(function Clip({
@@ -21,7 +22,7 @@ const Clip = memo(function Clip({
   paused: boolean;
   onRemoved: (id: number) => void;
 }) {
-  const { p, like, save, mine, openMenu, modals, app } = usePostActions(post, () => onRemoved(post.id));
+  const { p, like, save, mine, modals, app } = usePostActions(post, () => onRemoved(post.id));
   const { muted, toggleMute } = app;
   const wrap = useRef<HTMLDivElement>(null);
   const vid = useRef<HTMLVideoElement>(null);
@@ -251,13 +252,10 @@ const Clip = memo(function Clip({
               </button>
             )}
           </div>
-          {(p.metadata?.audioLabel || p.metadata?.audioUrl || m?.type === "video") && (
-            <div className="clip-audio" aria-label="Audio">
-              <Icon n="volume" size={12} />
-              <span>{p.metadata?.audioLabel || `Original audio · ${p.username}`}</span>
-            </div>
-          )}
           {p.caption && <p className="clip-caption"><Rich text={p.caption} /></p>}
+          {(p.metadata?.audioLabel || p.metadata?.audioUrl || m?.type === "video") && (
+            <ReelAudioLine label={p.metadata?.audioLabel ?? ""} owner={p.username} />
+          )}
         </div>
         <div className="rail2">
           <div className="clip-like-action">
@@ -286,9 +284,7 @@ const Clip = memo(function Clip({
             <Icon n="bookmark" />
             {p.saveCount > 0 && <span>{compact(p.saveCount)}</span>}
           </button>
-          <button className="act" aria-label="More options" onClick={openMenu}>
-            <Icon n="more" />
-          </button>
+          <ReelAudioButton label={p.metadata?.audioLabel ?? ""} owner={p.username} avatarUrl={p.avatarUrl} active={active} />
         </div>
         <div className="prog"><i ref={bar} /></div>
       </div>

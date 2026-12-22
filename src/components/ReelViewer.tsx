@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, compact, timeAgo } from "@/lib/client";
+import { api, compact } from "@/lib/client";
 import type { PostDTO } from "@/lib/types";
 import { useBackLayer } from "@/lib/backStack";
 import { useApp } from "./app";
 import { usePostActions } from "./PostCard";
+import { ReelAudioButton, ReelAudioLine } from "./ReelAudio";
 import { Avatar, FollowBtn, Icon, Rich, Spinner, VB } from "./ui";
 
 function ReelItem({
@@ -22,7 +23,7 @@ function ReelItem({
   onClose: () => void;
 }) {
   const app = useApp();
-  const { p, setP, like, save, mine, openMenu, modals } = usePostActions(post);
+  const { p, setP, like, save, mine, modals } = usePostActions(post);
   const { muted, toggleMute } = app;
   const vid = useRef<HTMLVideoElement>(null);
   const bar = useRef<HTMLElement>(null);
@@ -257,9 +258,7 @@ function ReelItem({
           <Icon n="bookmark" />
           {p.saveCount > 0 && <span>{compact(p.saveCount)}</span>}
         </button>
-        <button className="rv-action" aria-label="More options" onClick={openMenu}>
-          <Icon n="more" />
-        </button>
+        <ReelAudioButton label={p.metadata?.audioLabel ?? ""} owner={p.username} avatarUrl={p.avatarUrl} active={active} onNavigate={onClose} />
       </div>
 
       <div className="rv-info">
@@ -274,15 +273,8 @@ function ReelItem({
         </div>
         {p.caption && <p><Rich text={p.caption} /></p>}
         {(p.metadata?.audioLabel || p.metadata?.audioUrl || m?.type === "video") && (
-          <div className="rv-audio" aria-label="Audio">
-            <Icon n="volume" size={13} />
-            <span>{p.metadata?.audioLabel || `Original audio · ${p.username}`}</span>
-          </div>
+          <ReelAudioLine label={p.metadata?.audioLabel ?? ""} owner={p.username} onNavigate={onClose} />
         )}
-        <div className="rv-views">
-          <span>{timeAgo(p.createdAt)}</span>
-          {p.location && <><span>·</span><span>{p.location}</span></>}
-        </div>
       </div>
       {!p.commentsOff && (
         <form

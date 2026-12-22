@@ -1,44 +1,7 @@
 name: Import Gupshup source archive
 
 on:
-  push:
-    paths:
-      - "gupshup-source.zip"
-      - ".github/workflows/import-gupshup-source.yml"
-      - "package.json"
-      - "next.config.ts"
-      - "package-lock.json"
-      - "tsconfig.json"
-      - "wrangler.worker.jsonc"
-      - "open-next.config.ts"
-      - "cloudflare/**"
-      - "scripts/**"
-      - ".env.example"
-      - "drizzle.config.ts"
-      - "src/app/layout.tsx"
-      - "README.md"
-      - "src/components/Shell.tsx"
-      - "src/app/globals.css"
-      - "src/app/icon.svg"
-      - "public/**"
-      - "src/instrumentation.ts"
-      - "src/app/login/page.tsx"
-      - "src/components/AuthForm.tsx"
-      - "src/app/api/upload/route.ts"
-      - "src/app/api/source/route.ts"
-      - "src/app/api/media/**"
-      - "src/app/(app)/clips/page.tsx"
-      - "src/app/globals.css"
-      - "public/pixora.css"
-      - "supabase/**"
   workflow_dispatch:
-
-permissions:
-  contents: write
-
-concurrency:
-  group: gupshup-main-ci
-  cancel-in-progress: false
 
 jobs:
   import:

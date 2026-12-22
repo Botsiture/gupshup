@@ -3,7 +3,7 @@ import { and, eq, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { commentLikes, comments, likes, postMedia, posts, saves, postPollVotes, postViews } from "@/db/schema";
-import { HttpError, canViewPost, listPosts, mentionNotify, mutedPostFilter, notify, q, q1, userSettings } from "./q";
+import { HttpError, canViewPost, listPosts, mentionNotify, mutedPostFilter, notify, q, q1, userSettings, visible } from "./q";
 import { route } from "./registry";
 
 const mediaOk = (u: unknown) => typeof u === "string" && (u.startsWith("/api/media/") || /^https:\/\//.test(u));
@@ -51,6 +51,27 @@ route("GET", "/tags/:tag", async (c) => {
   const items = await listPosts(c.me.id, sql`p.caption ~* ${"#" + tag + "([^[:alnum:]_]|$)"}`, sql`p.id desc`, 18, off);
   const n = await q1(sql`select count(*)::int as n from posts p where p.caption ~* ${"#" + tag + "([^[:alnum:]_]|$)"}`);
   return { tag, count: n?.n ?? 0, items, next: items.length === 18 ? off + 18 : null };
+});
+
+route("GET", "/audio/:label", async (c) => {
+  const label = String(c.params.label || "").trim().slice(0, 160);
+  if (!label) throw new HttpError(400, "Audio label is required.");
+  const original = label.startsWith("original:");
+  const owner = original ? label.slice("original:".length).toLowerCase().slice(0, 24) : "";
+  const where = original
+    ? sql`p.kind='reel' and coalesce(nullif(trim(p.metadata->>'audioLabel'),''),'')='' and lower(u.username)=${owner} and ${mutedPostFilter(c.me.id)}`
+    : sql`p.kind='reel' and p.metadata->>'audioLabel'=${label} and ${mutedPostFilter(c.me.id)}`;
+  const rawOffset = Number(c.query.get("cursor") || 0);
+  const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0;
+  const items = await listPosts(c.me.id, where, sql`p.id desc`, 18, offset);
+  const count = await q1<{ n: number }>(sql`
+    select count(*)::int as n from posts p join users u on u.id=p.user_id
+    where ${where} and ${visible(c.me.id)}
+      and (coalesce(p.metadata->>'audience','everyone') <> 'followers'
+        or p.user_id=${c.me.id}
+        or exists(select 1 from follows af where af.follower_id=${c.me.id} and af.following_id=p.user_id and af.status='accepted'))
+  `);
+  return { audio: original ? `Original audio · ${owner}` : label, count: count?.n ?? 0, items, next: items.length === 18 ? offset + 18 : null };
 });
 
 /* ---------------- posts ---------------- */
