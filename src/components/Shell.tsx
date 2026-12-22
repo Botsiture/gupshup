@@ -515,8 +515,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
           <Link href="/" className="brand">
             <img className="logo-mark" src="/pixora-brand.jpg" alt="" />
             <p>
-              <b>Pixora</b>
-              <small>Your social world</small>
+              <b>Pinclips</b>
             </p>
           </Link>
           <Liquid as="nav" activeKey={active} label="Main">
