@@ -3,8 +3,11 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Pixora — Your social world",
-  description: "Photos, stories, clips and messages — all in one place.",
+  title: "Pinclips",
+  applicationName: "Pinclips",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Pinclips", statusBarStyle: "black-translucent" },
+  description: "Pinclips",
   icons: { icon: "/pixora-brand.jpg", apple: "/pixora-brand.jpg" },
 };
 
