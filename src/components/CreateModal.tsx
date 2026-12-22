@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, compressImage, emit, FILTERS, GRADIENTS, uploadFile } from "@/lib/client";
 import type { UserLite } from "@/lib/types";
+import type { AudioSelection } from "./app";
+import ClipRecorder from "./ClipRecorder";
 import { useApp } from "./app";
 import LiveStudio from "./LiveStudio";
 import { Avatar, Icon, Modal } from "./ui";
@@ -31,7 +33,7 @@ async function videoIsPortrait(file: File): Promise<boolean> {
   }
 }
 
-export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" | "vibe" | "clip"; onClose: () => void }) {
+export default function CreateModal({ tab: initialTab, initialAudio, onClose }: { tab: "post" | "vibe" | "clip"; initialAudio?: AudioSelection; onClose: () => void }) {
   const app = useApp();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [step, setStep] = useState<Step>("camera");
@@ -217,7 +219,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
         const result = await uploadFile(blob, (part) => setProg((i + part * 0.8) / (files.length + (audioFile ? 1 : 0.2))));
         media.push({ url: result.url, type: result.type });
       }
-      let audioUrl = "";
+      let audioUrl = initialAudio?.url ?? "";
       if (audioFile) {
         const audio = await uploadFile(audioFile, (part) => setProg(Math.min(.98, .85 + part * .13)));
         audioUrl = audio.url;
@@ -234,7 +236,8 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
         overlayText,
         taggedUsernames: tagged.map((user) => user.username),
         audioUrl,
-        audioLabel: audioFile?.name ?? "",
+        audioLabel: audioFile?.name ?? initialAudio?.label ?? "",
+        audioSourcePostId: initialAudio?.sourcePostId ?? 0,
         ...(tab === "post" ? { aspect: postSize } : {}),
       };
       await api("/posts", {
@@ -294,7 +297,7 @@ export default function CreateModal({ tab: initialTab, onClose }: { tab: "post" 
           <div className="creator-camera">
             <div className="creator-camera-preview">
               {tab === "vibe" ? <div className="creator-story-placeholder"><Icon n="camera" size={46} /><b>Share a moment</b><small>Stories disappear after 24 hours.</small></div> :
-               tab === "clip" ? <div className="creator-story-placeholder"><Icon n="clips" size={46} /><b>Create a Reel</b><small>Select a vertical video from your gallery.</small></div> :
+               tab === "clip" ? <ClipRecorder audioUrl={initialAudio?.url} audioLabel={initialAudio?.label} onRecorded={(file) => { void addFiles([file]); }} /> :
                <div className="creator-story-placeholder"><Icon n="image" size={46} /><b>Create a post</b><small>Select up to 10 photos or videos. Choose a 1:1 or 4:5 size.</small></div>}
             </div>
             <button className="creator-open-gallery" type="button" onClick={() => input.current?.click()}><Icon n="image" /> Open gallery</button>
