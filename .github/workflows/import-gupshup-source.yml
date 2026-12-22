@@ -27,6 +27,9 @@ on:
       - "src/app/api/upload/route.ts"
       - "src/app/api/source/route.ts"
       - "src/app/api/media/**"
+      - "src/app/(app)/clips/page.tsx"
+      - "src/app/globals.css"
+      - "public/pixora.css"
       - "supabase/**"
   workflow_dispatch:
 
