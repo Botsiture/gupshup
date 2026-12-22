@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/client";
 import type { Counts, MeDTO, PostDTO, StoryGroup } from "@/lib/types";
-import { AppCtx, type App, type SettingsSummary } from "./app";
+import { AppCtx, type App, type AudioSelection, type SettingsSummary } from "./app";
 import { Liquid } from "./Liquid";
 import Search from "./Search";
 import { Avatar, Icon } from "./ui";
@@ -36,7 +36,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const [commentsPostId, setCommentsPostId] = useState<number | null>(null);
   const [postMode, setPostMode] = useState<"comments" | "post" | "clip-comments">("comments");
   const [reels, setReels] = useState<{ posts: PostDTO[]; index: number } | null>(null);
-  const [create, setCreate] = useState<null | { tab: "post" | "vibe" | "clip" }>(null);
+  const [create, setCreate] = useState<null | { tab: "post" | "vibe" | "clip"; audio?: AudioSelection }>(null);
   const [stories, setStories] = useState<null | { groups: StoryGroup[]; start: number; highlightId?: number; storyId?: number }>(null);
   const [users, setUsers] = useState<null | { title: string; url: string }>(null);
   const [sharing, setSharing] = useState<number | null>(null);
@@ -449,7 +449,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       toast,
       openPost,
       openReel,
-      openCreate: (tab = "post") => setCreate({ tab }),
+      openCreate: (tab = "post", audio) => setCreate({ tab, audio }),
       openStories: (groups, start, highlightId, storyId) => setStories({ groups, start, highlightId, storyId }),
       openUsers,
       share: setSharing,
@@ -481,7 +481,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
   const isProfileRoute =
     /^\/[^/]+\/?$/.test(pathname) &&
     !["/explore", "/messages", "/activity", "/settings"].includes(pathname);
-  const hideTop = pathname === "/clips" || pathname === "/activity" || pathname === "/messages" || isProfileRoute;
+  const hideTop = pathname === "/clips" || pathname === "/activity" || pathname === "/messages" || pathname.startsWith("/audio/") || pathname === "/settings" || isProfileRoute;
 
   const NAV = [
     { k: "feed", href: "/", label: "Feed", icon: "home" },
@@ -510,7 +510,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         <i />
         <i />
       </div>
-      <div className={"app" + (pathname === "/" ? " home-mode" : "") + (pathname === "/messages" ? " messages-mode" : "") + (pathname === "/clips" ? " clips-mode no-top" : "") + (pathname === "/activity" ? " activity-mode no-top" : "") + (isProfileRoute ? " profile-mode no-top" : "")}>
+      <div className={"app" + (pathname === "/" ? " home-mode" : "") + (pathname === "/messages" ? " messages-mode" : "") + (pathname === "/clips" ? " clips-mode no-top" : "") + (pathname === "/activity" ? " activity-mode no-top" : "") + (pathname.startsWith("/audio/") ? " audio-mode no-top" : "") + (pathname === "/settings" ? " settings-mode no-top" : "") + (isProfileRoute ? " profile-mode no-top" : "")}>
         <aside className="side glass">
           <Link href="/" className="brand">
             <img className="logo-mark" src="/pixora-brand.jpg" alt="" />
@@ -647,7 +647,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       {reels && <ReelViewer posts={reels.posts} start={reels.index} onClose={() => setReels(null)} />}
       {postId !== null && <PostModal id={postId} mode={postMode} onClose={() => { setPostId(null); setCommentsPostId(null); }} onOpenComments={postMode === "post" ? () => setCommentsPostId(postId) : undefined} />}
       {commentsPostId !== null && <PostModal id={commentsPostId} mode="comments" onClose={() => setCommentsPostId(null)} />}
-      {create && <CreateModal tab={create.tab} onClose={() => setCreate(null)} />}
+      {create && <CreateModal tab={create.tab} initialAudio={create.audio} onClose={() => setCreate(null)} />}
       {stories && <StoryViewer groups={stories.groups} start={stories.start} highlightId={stories.highlightId} storyId={stories.storyId} onClose={() => setStories(null)} />}
       {users && <UsersModal title={users.title} url={users.url} onClose={() => setUsers(null)} />}
       {sharing !== null && <ShareSheet postId={sharing} onClose={() => setSharing(null)} />}
