@@ -20,6 +20,7 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded }: {
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState("");
   const timer = useRef<number | null>(null);
+  const cancelled = useRef(false);
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -51,9 +52,11 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded }: {
   }, [facing, stopCamera]);
 
   useEffect(() => {
+    cancelled.current = false;
     void startCamera(facing);
     return () => {
       if (timer.current !== null) window.clearInterval(timer.current);
+      cancelled.current = true;
       recorderRef.current?.stop();
       trackElement.current?.pause();
       trackElement.current = null;
@@ -105,7 +108,7 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded }: {
         const type = recorder.mimeType || "video/webm";
         const blob = new Blob(chunks.current, { type });
         const extension = type.includes("mp4") ? "mp4" : "webm";
-        if (blob.size) onRecorded(new File([blob], "reel-recording." + extension, { type }));
+        if (blob.size && !cancelled.current) onRecorded(new File([blob], "reel-recording." + extension, { type }));
         trackElement.current?.pause();
         trackElement.current = null;
         void audioContext.current?.close().catch(() => {});
