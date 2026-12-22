@@ -284,7 +284,7 @@ const Clip = memo(function Clip({
             <Icon n="bookmark" />
             {p.saveCount > 0 && <span>{compact(p.saveCount)}</span>}
           </button>
-          <ReelAudioButton label={p.metadata?.audioLabel ?? ""} owner={p.username} postId={p.id} />
+          <ReelAudioButton label={p.metadata?.audioLabel ?? ""} owner={p.username} postId={p.id} thumbnailUrl={p.avatarUrl} />
         </div>
         <div className="prog"><i ref={bar} /></div>
       </div>
