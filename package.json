@@ -1,5 +1,5 @@
 {
-  "name": "pixora-social",
+  "name": "pinclips",
   "private": true,
   "scripts": {
     "dev": "next dev",
