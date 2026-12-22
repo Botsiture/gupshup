@@ -26,7 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: boot }} />
         <link rel="stylesheet" href="/pixora.css?v=20261220-reels-crop-2" />
-        <link rel="stylesheet" href="/pixora-final.css?v=20261222-audio-horizontal-1" />
+        <link rel="stylesheet" href="/pixora-final.css?v=20261222-audio-thumb-fix-2" />
       </head>
       <body>{children}</body>
     </html>
