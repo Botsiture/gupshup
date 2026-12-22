@@ -56,7 +56,7 @@ route("GET", "/tags/:tag", async (c) => {
 function audioWhere(viewerId: number, label: string) {
   const original = label.startsWith("original:");
   const owner = original ? label.slice("original:".length).toLowerCase().slice(0, 24) : "";
-  const sourcePostId = original && /^\\d+$/.test(owner) ? Number(owner) : 0;
+  const sourcePostId = original && /^\d+$/.test(owner) ? Number(owner) : 0;
   return original
     ? sourcePostId > 0
       ? sql`p.kind='reel' and (p.id=${sourcePostId} or p.metadata->>'audioSourcePostId'=${String(sourcePostId)}) and ${mutedPostFilter(viewerId)}`
@@ -74,7 +74,7 @@ route("GET", "/audio/:label", async (c) => {
   const label = String(c.params.label || "").trim().slice(0, 160);
   if (!label) throw new HttpError(400, "Audio label is required.");
   const original = label.startsWith("original:");
-  const requestedSourceId = original && /^\\d+$/.test(label.slice("original:".length)) ? Number(label.slice("original:".length)) : 0;
+  const requestedSourceId = original && /^\d+$/.test(label.slice("original:".length)) ? Number(label.slice("original:".length)) : 0;
   const where = audioWhere(c.me.id, label);
   const rawOffset = Number(c.query.get("cursor") || 0);
   const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0;
@@ -125,7 +125,7 @@ route("GET", "/saved/audio", async (c) => {
   `);
   const items = await Promise.all(records.map(async (record) => {
     const original = record.audioKey.startsWith("original:");
-    const requestedSourceId = original && /^\\d+$/.test(record.audioKey.slice("original:".length))
+    const requestedSourceId = original && /^\d+$/.test(record.audioKey.slice("original:".length))
       ? Number(record.audioKey.slice("original:".length)) : 0;
     const where = audioWhere(c.me.id, record.audioKey);
     const sourceRows = await listPosts(c.me.id, where, requestedSourceId
