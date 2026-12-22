@@ -196,7 +196,7 @@ const Clip = memo(function Clip({
         />
         {active && buffering && !mediaError && <div className="clip-loading" aria-label="Loading video"><Spinner /></div>}
         {active && mediaError && <button className="clip-retry" onClick={() => { const v = vid.current; if (!v) return; setMediaError(false); setBuffering(true); v.load(); v.play().catch(() => setMediaError(true)); }}>Tap to retry video</button>}
-        <div className="shade" />
+        
         <button className="mute" style={{ top: 14, right: 14, bottom: "auto" }} aria-label={muted ? "Sound on" : "Mute"} onClick={toggleMute}>
           <Icon n={muted ? "mute" : "volume"} />
         </button>
@@ -251,13 +251,13 @@ const Clip = memo(function Clip({
               </button>
             )}
           </div>
-          {p.caption && <p><Rich text={p.caption} /></p>}
           {(p.metadata?.audioLabel || p.metadata?.audioUrl || m?.type === "video") && (
             <div className="clip-audio" aria-label="Audio">
               <Icon n="volume" size={12} />
               <span>{p.metadata?.audioLabel || `Original audio · ${p.username}`}</span>
             </div>
           )}
+          {p.caption && <p className="clip-caption"><Rich text={p.caption} /></p>}
           {p.location && <p style={{ opacity: 0.8, fontSize: 12 }}><Icon n="pin" size={12} style={{ verticalAlign: -1 }} /> {p.location}</p>}
           <div className="clip-view-count clip-date">{new Date(p.createdAt).toLocaleDateString()}</div>
         </div>
