@@ -83,7 +83,7 @@ function Rail() {
           </div>
         </div>
       )}
-      <p className="sub" style={{ padding: "0 6px" }}>Pixora · made for sharing · no algorithm drama</p>
+      <p className="sub" style={{ padding: "0 6px" }}>Pinclips</p>
     </aside>
   );
 }
