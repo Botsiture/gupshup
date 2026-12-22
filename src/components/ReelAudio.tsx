@@ -15,11 +15,10 @@ export function audioHref(label: string | undefined, owner: string, postId: numb
 export function ReelAudioButton({ label, owner, postId, thumbnailUrl, onNavigate }: AudioProps) {
   const name = audioName(label, owner);
   return (
-    <Link href={audioHref(label, owner, postId)} onClick={onNavigate} className="ra-btn" aria-label={`Open audio page: ${name}`} title={name}>
+    <Link href={audioHref(label, owner, postId)} onClick={onNavigate} className="ra-btn" aria-label={`Open audio page: ${name}`}>
       <span className="ra-thumb" aria-hidden="true">
         {thumbnailUrl ? <img src={thumbnailUrl} alt="" /> : <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>}
       </span>
-      <span className="ra-copy"><b>Audio</b><span>{name}</span></span>
     </Link>
   );
 }
