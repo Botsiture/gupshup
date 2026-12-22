@@ -62,6 +62,7 @@ export type PostDTO = {
     taggedUsernames?: string[];
     audioLabel?: string;
     audioUrl?: string;
+    audioSourcePostId?: number;
     aspect?: "1:1" | "4:5";
   };
   pollCounts?: number[];
