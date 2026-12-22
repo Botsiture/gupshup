@@ -254,7 +254,7 @@ const Clip = memo(function Clip({
           </div>
           {p.caption && <p className="clip-caption"><Rich text={p.caption} /></p>}
           {(p.metadata?.audioLabel || p.metadata?.audioUrl || m?.type === "video") && (
-            <ReelAudioLine label={p.metadata?.audioLabel ?? ""} owner={p.username} />
+            <ReelAudioLine label={p.metadata?.audioLabel ?? ""} owner={p.username} postId={p.id} />
           )}
         </div>
         <div className="rail2">
@@ -284,7 +284,7 @@ const Clip = memo(function Clip({
             <Icon n="bookmark" />
             {p.saveCount > 0 && <span>{compact(p.saveCount)}</span>}
           </button>
-          <ReelAudioButton label={p.metadata?.audioLabel ?? ""} owner={p.username} avatarUrl={p.avatarUrl} active={active} />
+          <ReelAudioButton label={p.metadata?.audioLabel ?? ""} owner={p.username} postId={p.id} />
         </div>
         <div className="prog"><i ref={bar} /></div>
       </div>
