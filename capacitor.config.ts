@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "com.botsiture.pixora",
-  appName: "Pixora",
+  appName: "Pinclips",
   webDir: "www",
   server: {
     url: "https://pixoraweb.pages.dev",
