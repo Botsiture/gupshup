@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { closeBackLayer, pushBackLayer } from "@/lib/backStack";
@@ -23,6 +24,7 @@ type Summary = {
 };
 
 type Arch = { id: number; url: string; type: string; text: string; bg: string; createdAt: string };
+type SavedAudioDTO = { audioKey: string; title: string; count: number; username: string; name: string; avatarUrl: string | null; createdAt: string };
 
 const TITLES: Record<string, string> = {
   privacy: "Profile privacy",
@@ -107,6 +109,8 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
   const [mutedList, setMutedList] = useState<UserLite[] | null>(null);
   const [favFeed, setFavFeed] = useState<PostDTO[] | null>(null);
   const [saved, setSaved] = useState<PostDTO[] | null>(null);
+  const [savedAudios, setSavedAudios] = useState<SavedAudioDTO[] | null>(null);
+  const [savedTab, setSavedTab] = useState<"reels" | "audio">("reels");
   const [archive, setArchive] = useState<Arch[] | null>(null);
   const [suggested, setSuggested] = useState<UserLite[] | null>(null);
   const [calm, setCalm] = useState(false);
@@ -354,9 +358,20 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
           setFollowing([]);
         });
     } else if (screen === "saved") {
-      api<{ items: PostDTO[] }>("/saved")
-        .then((d) => alive && setSaved(d.items))
-        .catch(() => alive && setSaved([]));
+      Promise.all([
+        api<{ items: PostDTO[] }>("/saved"),
+        api<{ items: SavedAudioDTO[] }>("/saved/audio"),
+      ])
+        .then(([posts, audios]) => {
+          if (!alive) return;
+          setSaved(posts.items.filter((post) => post.kind === "reel"));
+          setSavedAudios(audios.items);
+        })
+        .catch(() => {
+          if (!alive) return;
+          setSaved([]);
+          setSavedAudios([]);
+        });
     } else if (screen === "archive") {
       api<{ items: Arch[] }>("/stories/archive")
         .then((d) => alive && setArchive(d.items))
@@ -827,7 +842,58 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
 
           {screen === "saved" && (
             <>
-              {!saved ? <Spinner /> : saved.length === 0 ? <p className="sh-empty">Posts you save will appear here.</p> : <PostGrid items={saved} />}
+              <div className="sh-tabs">
+                <GlassTabs<string>
+                  aria-label="Saved content"
+                  size="lg"
+                  value={savedTab}
+                  onValueChange={(value) => setSavedTab(value as "reels" | "audio")}
+                  options={[
+                    { value: "reels", label: "Reels" },
+                    { value: "audio", label: "Audio" },
+                  ]}
+                />
+              </div>
+              {savedTab === "reels" ? (
+                !saved ? <Spinner /> : saved.length === 0
+                  ? <p className="sh-empty">Your saved reels will appear here.</p>
+                  : <PostGrid items={saved} />
+              ) : (
+                !savedAudios ? <Spinner /> : savedAudios.length === 0
+                  ? <p className="sh-empty">Your saved audio will appear here.</p>
+                  : <div className="sh-card">
+                      {savedAudios.map((audio) => (
+                        <div className="sh-user" key={audio.audioKey}>
+                          <Link href={"/audio/" + encodeURIComponent(audio.audioKey)} className="saved-audio-link">
+                            <Avatar u={{ username: audio.username, name: audio.name, avatarUrl: audio.avatarUrl }} size={42} />
+                            <div className="sh-tx">
+                              <b>{audio.title}</b>
+                              <small>{audio.count} {audio.count === 1 ? "reel" : "reels"} using this audio</small>
+                            </div>
+                          </Link>
+                          <button
+                            className="btn sm"
+                            type="button"
+                            aria-label={"Remove " + audio.title + " from saved audio"}
+                            onClick={async () => {
+                              const previous = savedAudios;
+                              setSavedAudios((current) => (current ?? []).filter((item) => item.audioKey !== audio.audioKey));
+                              try {
+                                await api("/audio/" + encodeURIComponent(audio.audioKey) + "/save", { body: { on: false } });
+                                toast("Audio removed from Saved");
+                                loadSummary();
+                              } catch (error) {
+                                setSavedAudios(previous);
+                                toast((error as Error).message);
+                              }
+                            }}
+                          >
+                            <Icon n="bookmark-minus" size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+              )}
             </>
           )}
 
