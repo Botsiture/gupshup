@@ -236,3 +236,68 @@ body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv .mute{top:14px
 .rv-item:has(.rv-commentbar) .rv-prog{
   bottom:calc(56px + env(safe-area-inset-bottom))!important;
 }
+
+
+/* Keep the reel audio artwork visually aligned with the other rail icons. */
+.ra-btn .ra-thumb{
+  width:28px!important;height:28px!important;min-width:28px!important;
+  border-radius:6px!important;background:transparent!important;
+  box-shadow:none!important;overflow:hidden!important;
+}
+.ra-btn .ra-thumb img{width:28px!important;height:28px!important;object-fit:cover!important;border-radius:6px!important}
+.ra-btn .ra-thumb svg{width:22px!important;height:22px!important}
+
+/* Audio page source artwork, actions and compact creator row. */
+.audio-hero{min-width:0}
+.audio-hero-avatar{display:grid;place-items:center;flex:none;width:62px;height:62px;border-radius:50%;overflow:hidden}
+.audio-hero-avatar .av{width:62px!important;height:62px!important}
+.audio-hero-copy{flex:1;min-width:0}
+.audio-hero-copy h1{overflow:hidden;text-overflow:ellipsis}
+.audio-hero-actions{display:flex;align-items:center;gap:5px;flex:none}
+.audio-action{
+  width:38px;height:38px;flex:none;display:grid;place-items:center;
+  border:1px solid rgba(255,255,255,.1);border-radius:50%;
+  color:var(--tx);background:rgba(255,255,255,.055);
+  transition:transform .16s ease,background .16s ease,color .16s ease;
+}
+.audio-action:active{transform:scale(.9)}
+.audio-action svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.audio-action.saved{color:var(--lime)}
+.audio-action.saved svg{fill:color-mix(in srgb,var(--lime) 18%,transparent);stroke:var(--lime)}
+.audio-hero-disc{width:62px;height:62px;box-shadow:none}
+
+/* Audio shares in DMs use a small tappable artwork card. */
+.shp-audio{
+  display:flex;align-items:center;gap:10px;width:min(250px,70vw);
+  min-width:0;padding:9px;border:1px solid rgba(255,255,255,.12);
+  border-radius:15px;background:rgba(255,255,255,.055);
+  color:inherit;text-decoration:none;
+}
+.shp-audio>img,.shp-audio-fallback{
+  display:grid;place-items:center;flex:none;width:52px;height:52px;
+  border-radius:10px;overflow:hidden;object-fit:cover;
+}
+.shp-audio-fallback{background:rgba(255,255,255,.1)}
+.shp-audio>span:not(.shp-audio-fallback){display:grid;gap:4px;min-width:0;flex:1}
+.shp-audio>span>small{font-size:10px;color:var(--mu)}
+.shp-audio>span>b{font-size:12px;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.shp-audio>svg:last-child{flex:none;color:var(--mu)}
+.share-audio-preview{
+  display:flex;align-items:center;gap:10px;margin:10px 16px 0;
+  padding:9px 11px;border:1px solid var(--ln);border-radius:14px;
+  background:rgba(255,255,255,.04);min-width:0;
+}
+.share-audio-preview img,.share-audio-preview>span{
+  display:grid;place-items:center;flex:none;width:42px;height:42px;
+  border-radius:9px;object-fit:cover;background:rgba(255,255,255,.1);
+}
+.share-audio-preview b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.saved-audio-link{display:flex;align-items:center;gap:10px;flex:1;min-width:0;color:inherit;text-decoration:none}
+.saved-audio-link .sh-tx{min-width:0}
+.saved-audio-link .sh-tx b,.saved-audio-link .sh-tx small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:380px){
+  .audio-hero{gap:10px;padding:12px}
+  .audio-hero-avatar,.audio-hero-avatar .av{width:52px!important;height:52px!important}
+  .audio-action{width:34px;height:34px}
+  .audio-hero-actions{gap:3px}
+}
