@@ -172,9 +172,7 @@ export default function ProfilePage() {
   const isMe = !!data?.isMe;
   const path = !u || !data.canView
     ? null
-    : tab === "saved"
-      ? "/saved"
-      : `/users/${encodeURIComponent(u.username)}/posts?kind=${tab === "clips" ? "reel" : tab === "tagged" ? "tagged" : "all"}`;
+    : `/users/${encodeURIComponent(u.username)}/posts?kind=${tab === "clips" ? "reel" : tab === "tagged" ? "tagged" : "all"}`;
   const { items, loading, sentinel, hasMore } = useInfinite<PostDTO>(path);
 
   const openStory = async () => {
@@ -380,7 +378,6 @@ export default function ProfilePage() {
   const tabs = [
     ["posts", "Posts", "grid"],
     ["clips", "Clips", "clips"],
-    ...(isMe ? [["saved", "Saved", "bookmark"]] : []),
     ["tagged", "Tagged", "at"],
   ] as [string, string, string][];
 
@@ -577,11 +574,10 @@ export default function ProfilePage() {
             ) : items.length === 0 ? (
               <div className="lite">
                 <Empty
-                  icon={tab === "saved" ? "bookmark" : tab === "clips" ? "play" : tab === "tagged" ? "tag" : "image"}
-                  title={tab === "saved" ? "Nothing saved yet" : tab === "tagged" ? "No tagged posts yet" : isMe ? "Share your first post!" : "No posts yet"}
-                  sub={tab === "saved" ? "Posts you save will appear here" : undefined}
+                  icon={tab === "clips" ? "play" : tab === "tagged" ? "tag" : "image"}
+                  title={tab === "tagged" ? "No tagged posts yet" : isMe ? "Share your first post!" : "No posts yet"}
                 >
-                  {isMe && tab !== "saved" && tab !== "tagged" && <button className="btn lime" style={{ marginTop: 12 }} onClick={() => app.openCreate(tab === "clips" ? "clip" : "post")}>Create a post</button>}
+                  {isMe && tab !== "tagged" && <button className="btn lime" style={{ marginTop: 12 }} onClick={() => app.openCreate(tab === "clips" ? "clip" : "post")}>Create a post</button>}
                 </Empty>
               </div>
             ) : (
