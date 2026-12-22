@@ -432,8 +432,8 @@ route("POST", "/chats/:id/messages", async (c) => {
   const m = await member(chatId, v);
   if (await q1(sql`select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=${m.other}) or (b.blocker_id=${m.other} and b.blocked_id=${v})`))
     throw new HttpError(403, "You can't send this message");
-  const kind = ["text", "image", "video", "post", "story"].includes(c.body.kind) ? c.body.kind : "text";
-  const body = String(c.body.body || "").trim().slice(0, 2000);
+  const kind = ["text", "image", "video", "post", "story", "audio"].includes(c.body.kind) ? c.body.kind : "text";
+  let body = String(c.body.body || "").trim().slice(0, 2000);
   const rawMedia = c.body.mediaUrl ? String(c.body.mediaUrl) : null;
   const mediaUrl = rawMedia && (rawMedia.startsWith("/api/media/") || rawMedia.startsWith("https://")) ? rawMedia : null;
   const postId = c.body.postId ? Number(c.body.postId) : null;
@@ -450,6 +450,37 @@ route("POST", "/chats/:id/messages", async (c) => {
       const prefs = await userSettings(owner.u);
       if (prefs.allowSharing === false) throw new HttpError(403, "This post can't be shared.");
     }
+  }
+  if (kind === "audio") {
+    let audio: { key?: unknown; title?: unknown };
+    try { audio = JSON.parse(body) as { key?: unknown; title?: unknown }; }
+    catch { throw new HttpError(400, "Invalid audio share."); }
+    const key = typeof audio.key === "string" ? audio.key.trim().slice(0, 160) : "";
+    const title = typeof audio.title === "string" ? audio.title.trim().slice(0, 160) : "";
+    if (!key || !title) throw new HttpError(400, "Invalid audio share.");
+    const original = key.startsWith("original:");
+    const ownerKey = original ? key.slice("original:".length).toLowerCase().slice(0, 24) : "";
+    const sourceId = original && /^\\d+$/.test(ownerKey) ? Number(ownerKey) : 0;
+    const audioWhere = original
+      ? sourceId > 0
+        ? sql`p.kind='reel' and (p.id=${sourceId} or p.metadata->>'audioSourcePostId'=${String(sourceId)})`
+        : sql`p.kind='reel' and coalesce(nullif(trim(p.metadata->>'audioLabel'),''),'')='' and lower(u.username)=${ownerKey}`
+      : sql`p.kind='reel' and p.metadata->>'audioLabel'=${key}`;
+    const source = await q1<{ userId: number }>(sql`
+      select p.user_id as "userId" from posts p join users u on u.id=p.user_id
+      where ${audioWhere} and ${visible(v)}
+        and (coalesce(p.metadata->>'audience','everyone') <> 'followers'
+          or p.user_id=${v}
+          or exists(select 1 from follows af where af.follower_id=${v} and af.following_id=p.user_id and af.status='accepted'))
+      order by ${sourceId > 0 ? sql`(p.id=${sourceId}) desc,` : sql``} p.id desc
+      limit 1
+    `);
+    if (!source) throw new HttpError(400, "This audio can't be shared.");
+    if (source.userId !== v) {
+      const prefs = await userSettings(source.userId);
+      if (prefs.allowSharing === false) throw new HttpError(403, "This audio can't be shared.");
+    }
+    body = JSON.stringify({ key, title });
   }
   const [row] = await db.insert(messages).values({ conversationId: chatId, senderId: v, kind, body, mediaUrl, postId }).returning();
   // demo accounts reply on their own so the chat feels alive
