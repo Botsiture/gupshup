@@ -2,7 +2,7 @@
 import { and, eq, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { commentLikes, comments, likes, postMedia, posts, saves, savedAudios, postPollVotes, postViews } from "@/db/schema";
+import { commentLikes, comments, likes, postMedia, posts, saves, savedAudios, notInterestedPosts, postPollVotes, postViews } from "@/db/schema";
 import { HttpError, canViewPost, listPosts, mentionNotify, mutedPostFilter, notify, q, q1, userSettings, visible } from "./q";
 import { route } from "./registry";
 
@@ -315,6 +315,15 @@ route("POST", "/posts/:id/save", async (c) => {
   if (c.body.on === false) await db.delete(saves).where(and(eq(saves.postId, id), eq(saves.userId, c.me.id)));
   else if (await canViewPost(c.me.id, id)) await db.insert(saves).values({ postId: id, userId: c.me.id }).onConflictDoNothing();
   return { saved: c.body.on !== false };
+});
+
+route("POST", "/posts/:id/not-interested", async (c) => {
+  const id = Number(c.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0 || !(await canViewPost(c.me.id, id))) throw new HttpError(404, "Reel not found");
+  const post = await q1<{ kind: string }>(sql`select kind from posts where id=${id}`);
+  if (post?.kind !== "reel") throw new HttpError(400, "This action is only available for reels");
+  await db.insert(notInterestedPosts).values({ userId: c.me.id, postId: id }).onConflictDoNothing();
+  return { hidden: true };
 });
 
 route("GET", "/posts/:id/likes", async (c) => {
