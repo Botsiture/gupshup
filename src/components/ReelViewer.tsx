@@ -258,7 +258,7 @@ function ReelItem({
           <Icon n="bookmark" />
           {p.saveCount > 0 && <span>{compact(p.saveCount)}</span>}
         </button>
-        <ReelAudioButton label={p.metadata?.audioLabel ?? ""} owner={p.username} postId={p.id} audioSourcePostId={p.metadata?.audioSourcePostId} thumbnailUrl={p.avatarUrl} onNavigate={onClose} />
+        <ReelAudioButton label={p.metadata?.audioLabel ?? ""} owner={p.username} postId={p.id} audioSourcePostId={p.metadata?.audioSourcePostId} thumbnailUrl={p.avatarUrl} saved={p.saved} mine={mine} onSave={save} onNavigate={onClose} />
       </div>
 
       <div className="rv-info">
