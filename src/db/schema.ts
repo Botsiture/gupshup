@@ -154,6 +154,12 @@ export const savedAudios = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.audioKey] }), index("saved_audios_user_created_idx").on(t.userId, t.createdAt)],
 );
 
+export const notInterestedPosts = pgTable(
+  "not_interested_posts",
+  { userId: uid("user_id"), postId: pid("post_id"), createdAt: ts("created_at") },
+  (t) => [primaryKey({ columns: [t.userId, t.postId] }), index("not_interested_posts_user_created_idx").on(t.userId, t.createdAt)],
+);
+
 export const follows = pgTable(
   "follows",
   {
