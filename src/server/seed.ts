@@ -358,6 +358,13 @@ async function ensureSchema() {
     primary key (user_id, audio_key)
   )`);
   await db.execute(sql`create index if not exists saved_audios_user_created_idx on saved_audios(user_id, created_at desc)`);
+  await db.execute(sql`create table if not exists not_interested_posts (
+    user_id integer not null references users(id) on delete cascade,
+    post_id integer not null references posts(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    primary key (user_id, post_id)
+  )`);
+  await db.execute(sql`create index if not exists not_interested_posts_user_created_idx on not_interested_posts(user_id, created_at desc)`);
 }
 
 export function ensureSeed(): Promise<void> {
