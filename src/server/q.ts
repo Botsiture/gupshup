@@ -179,6 +179,7 @@ export async function meInfo(id: number) {
 /** Feed/explore filters: hidden by a mute, or a word in the viewer's muted words list. */
 export const mutedPostFilter = (v: number) => sql`
   not exists(select 1 from mutes mu where mu.user_id=${v} and mu.muted_id=p.user_id)
+  and not exists(select 1 from not_interested_posts nip where nip.user_id=${v} and nip.post_id=p.id)
   and not exists(
     select 1 from jsonb_array_elements_text(
       case when jsonb_typeof((select settings->'mutedWords' from users where id=${v})) = 'array'
