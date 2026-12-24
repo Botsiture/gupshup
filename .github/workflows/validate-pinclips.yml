@@ -54,6 +54,9 @@ jobs:
       - name: Generate Next.js types
         run: npx next typegen
 
+      - name: Run ESLint
+        run: npm run lint
+
       - name: Type-check application
         run: npm run typecheck
 
