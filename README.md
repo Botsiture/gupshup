@@ -15,7 +15,7 @@ UI "Pulse · Liquid Glass Dashboard" ke design par bana hai: animated colour blo
 | **Vibes (stories)** | 24h vibes, seen/unseen rings, progress bars, tap/hold/keys navigation, camera recording with face-tracked AR effects, reply via DM, like, viewers list, photo / video / text-gradient vibes, delete |
 | **Highlights** | Purani vibes se profile highlights banao / hatao |
 | **Clips (reels)** | Vertical snap-scroll, autoplay-in-view, mute toggle, double-tap like, progress bar, on-device face-tracked AR effects (shades, cat ears, puppy), follow, comments, share |
-| **Create** | Post (10 tak photos/videos, drag & drop, filters, caption, location, hide likes, comments off), Vibe, Clip — client-side image compression + upload progress |
+| **Create** | Post (10 tak photos/videos, drag & drop, filters, caption, location, hide likes, comments off), Vibe, Clip — client-side image compression + upload progress; AR face effects (Shades, Cat ears, Puppy) in camera recorder |
 | **Comments** | Replies (threaded), comment likes, delete (own / post owner), mentions |
 | **Explore & Search** | Mosaic grid, trending tags, suggestions, live search (people + tags), recent searches, `⌘K` / `/` shortcut, hashtag pages |
 | **Messages** | One-to-one DMs and group chats (up to 32 members), group admins, add/remove/leave members, text/photo/video messages, reactions, unread counts, read tracking, seen receipts, post/audio sharing in DMs, unsend, typing indicator and vibe replies |
@@ -24,8 +24,8 @@ UI "Pulse · Liquid Glass Dashboard" ke design par bana hai: animated colour blo
 | **Push notifications** | Web Push for supported browsers and installed PWAs, with VAPID encryption and per-device subscription management |
 | **Activity** | Likes, comments, replies, mentions, follows, follow requests (confirm / delete), unread badge |
 | **Profile** | Stats, followers/following lists, Posts / Clips / Saved / Tagged tabs, bio links, verified badge, private accounts, follow requests |
-| **Safety** | Private account, block / unblock, report, hide like counts, comments off |
-| **Settings** | Edit profile + avatar upload, password change, accent colours (5 themes), calm mode (kam animations), blocked list, delete account |
+| **Safety** | Private account, block / unblock, report, hide like counts, comments off; browser push notifications for supported events |
+| **Settings** | Edit profile + avatar upload, password change, accent colours (5 themes), calm mode (kam animations), blocked list, delete account, per-device Web Push enable/disable |
 | **Performance** | `content-visibility` on feed cards, lightweight glass on lists, native scroll-snap carousels, optimistic UI, lazy media, IntersectionObserver-driven video |
 
 Demo seed data is disabled in production. For local development only, set `ENABLE_DEMO_SEED=true` before starting the app; seeded demo accounts use the sample password `pulse123` and must never be enabled on a public deployment.
@@ -119,3 +119,4 @@ The Cloudflare Pages project `pixora` is linked to this repository at `pixora-di
 
 
 For local OpenNext development, add `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to your untracked `.dev.vars` and set it to the same local Postgres URL as `DATABASE_URL`. CI supplies this value automatically using its temporary Postgres service.
+\n\n## Group chat and Web Push database setup\n\nApply the new migrations to the same PostgreSQL database used by the app before using these features:\n\n- `supabase/migrations/20261224010000_group_chats.sql`\n- `supabase/migrations/20261224020000_web_push.sql`\n\nGenerate VAPID keys with `npm run generate:vapid-keys`, then set `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_JWK`, and `WEB_PUSH_SUBJECT` as server-only deployment secrets. Never expose the private JWK to client code. Each user must enable notifications separately on each supported browser/device from Settings.\n
