@@ -877,7 +877,7 @@ function Thread({ chatId, chat, onBack, onChanged }: { chatId: number; chat: Cha
 }
 
 function MessagesInner() {
-  const { me, counts, chatSearch, setChatSearch } = useApp();
+  const { me, counts, chatSearch, setChatSearch, toast } = useApp();
   const router = useRouter();
   const sp = useSearchParams();
   const [chats, setChats] = useState<ChatDTO[] | null>(() => chatListCache);
