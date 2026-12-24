@@ -394,7 +394,8 @@ route("POST", "/chats/:id/request/:action", async (c) => {
   const current = await q1<{ requestStatus: string }>(sql`select request_status as "requestStatus" from conversation_inbox where conversation_id=${chatId} and user_id=${c.me.id}`);
   if (current?.requestStatus !== "pending") throw new HttpError(409, "This message request is no longer pending.");
   if (c.params.action === "accept") {
-    await db.execute(sql`update conversation_inbox set request_status='accepted',folder='all',updated_at=now()
+    await db.execute(sql`update conversation_inbox set request_status='accepted',
+      folder=case when user_id=${c.me.id} then 'all' else folder end,updated_at=now()
       where conversation_id=${chatId} and user_id in (${inList([c.me.id, other])})`);
     return { ok: true, requestStatus: "accepted" };
   }
