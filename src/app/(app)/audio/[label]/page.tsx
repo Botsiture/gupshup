@@ -24,11 +24,8 @@ export default function AudioPage() {
   const displayTitle = original ? `Original audio · ${sourceUser?.username ?? ""}` : title;
   const sourceUrl = source?.metadata?.audioUrl || source?.media.find((media) => media.type === "video")?.url || "";
   const sourcePostId = original ? requestedSourceId || source?.id : undefined;
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    setSaved(!!meta?.saved);
-  }, [audioKey, meta?.saved]);
+  const [savedOverride, setSavedOverride] = useState<boolean | null>(null);
+  const saved = savedOverride ?? !!meta?.saved;
 
   const useAudio = () => {
     if (!sourceUrl) { app.toast("This audio is not available for recording yet."); return; }
@@ -37,14 +34,14 @@ export default function AudioPage() {
 
   const toggleSave = async () => {
     const next = !saved;
-    setSaved(next);
+    setSavedOverride(next);
     try {
       const result = await api<{ saved: boolean }>(`/audio/${encodeURIComponent(audioKey)}/save`, { body: { on: next } });
-      setSaved(result.saved);
+      setSavedOverride(result.saved);
       app.toast(result.saved ? "Audio saved" : "Audio removed from Saved");
       window.dispatchEvent(new Event("gs:summary"));
     } catch (e) {
-      setSaved(!next);
+      setSavedOverride(!next);
       app.toast((e as Error).message);
     }
   };
