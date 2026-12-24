@@ -2059,3 +2059,60 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
   .chat-inbox-actions .btn{flex:1}
   .chat-folder-action{font-size:10px}
 }
+
+
+/* Full-viewport Instagram-style creator: no centered bottom sheet or unused black margins. */
+.ov.creator-fullscreen{padding:0!important;place-items:stretch!important;background:#05070b}
+.ov.creator-fullscreen>.mod{width:100%!important;max-width:none!important;height:100dvh!important;max-height:100dvh!important;min-height:100dvh!important;border-radius:0!important;border:0!important;overflow:hidden!important;padding:0!important;display:flex;flex-direction:column}
+.ov.creator-fullscreen>.mod>.mh{display:none!important}
+.creator-shell{width:100%;height:100%!important;max-height:none!important;min-height:0!important;flex:1;display:flex;flex-direction:column;overflow:hidden!important;margin:0!important;border-radius:0!important}
+.creator-camera{flex:1;min-height:0;display:flex!important;flex-direction:column;align-items:center;justify-content:stretch;gap:12px;padding:8px 12px calc(8px + env(safe-area-inset-bottom))!important;overflow:hidden}
+.creator-camera-preview{width:min(100%,430px)!important;max-width:430px;height:auto!important;max-height:none!important;min-height:0;flex:1;aspect-ratio:auto!important;display:flex!important;flex-direction:column;overflow:hidden}
+.creator-camera-preview>.clip-recorder{width:100%;height:100%;min-height:0;max-width:none;display:flex;flex-direction:column;gap:10px;padding:0}
+.creator-camera-preview .clip-recorder-preview{width:100%;height:auto;max-height:none;min-height:0;flex:1;aspect-ratio:auto!important;border-radius:0!important}
+.creator-camera-preview .clip-recorder-ar-preview>canvas{width:100%;height:100%;object-fit:cover}
+.creator-camera-preview .clip-recorder-capture-modes,.creator-camera-preview .clip-recorder-filters,.creator-camera-preview .clip-recorder-controls{flex:none}
+.creator-camera-preview .clip-recorder-controls{justify-content:center;gap:20px;padding:0 10px 8px}
+.creator-camera-preview .clip-recorder-controls .clip-recorder-hint{flex:0 1 150px;text-align:left}
+.creator-modebar{width:min(100%,520px);flex:none;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 auto;padding:8px 8px calc(8px + env(safe-area-inset-bottom))!important;border-top:1px solid rgba(255,255,255,.1);background:#090c12}
+.creator-modebar button{min-width:0;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.creator-live{display:flex;flex-direction:column}
+.creator-live .live-studio{flex:1;min-height:0;height:auto;overflow:auto}
+.creator-live .creator-modebar{flex:none}
+.creator-edit,.creator-details{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.creator-camera .btn{flex:none}
+@media(max-width:760px){
+ .ov.creator-fullscreen{padding:0!important}
+ .ov.creator-fullscreen>.mod{width:100vw!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important}
+ .creator-camera-preview{width:100%!important;max-width:520px!important}
+ .creator-camera-preview .clip-recorder-preview{border-radius:0!important}
+ .creator-modebar{padding-bottom:calc(8px + env(safe-area-inset-bottom))!important}
+}
+
+/* Instagram-like DM rows: full width for the person, no permanently visible Move button. */
+.chat-person{display:flex;align-items:center;gap:12px;width:100%;min-width:0;overflow:hidden;padding:11px 12px;border-radius:0}
+.chat-person>p{flex:1 1 auto;width:0;min-width:0;overflow:hidden}
+.chat-person .chat-person-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;line-height:1.25}
+.chat-person>p>small{display:block;width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-person .unr{flex:none;margin-left:auto}
+.chat-request-hint{flex:none;font-size:10px;color:var(--mu)}
+.chat-inbox-actions,.chat-folder-action{display:none!important}
+.chat-person:active{background:rgba(255,255,255,.07)}
+.chat-person{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+@media(max-width:760px){
+ .app.messages-mode .chat .cl{padding:8px 0 12px!important}
+ .app.messages-mode .chat .cl-s{padding:0 4px}
+ .chat-person{gap:12px;padding:12px 10px;min-height:76px}
+ .chat-person>p{min-width:0;max-width:none}
+ .chat-person .chat-person-name{font-size:15px;white-space:nowrap}
+ .chat-person>p>small{font-size:12px}
+}
+
+/* Profile should bleed to the viewport edges on phones; avoid the inset rounded-card crop. */
+@media(max-width:760px){
+ .profile-shell{width:calc(100% + 32px);max-width:none;margin:-12px -16px 0;gap:0}
+ .profile-card{width:100%;max-width:none;border-radius:0!important;overflow:visible!important;border-left:0!important;border-right:0!important}
+ .profile-card .profile-topbar{padding-top:max(10px,env(safe-area-inset-top));}
+ .profile-cover{width:100%;border-radius:0!important}
+ .profile-card-backdrop{border-radius:0!important}
+}
