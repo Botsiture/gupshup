@@ -12,7 +12,7 @@ export const GridTile = memo(function GridTile({ post, cls = "", i = 0, showView
   const css = FILTERS[post.filter]?.css;
   const st = css && css !== "none" ? { filter: css } : undefined;
   return (
-    <button className={"gt rise " + (post.isPinned ? "pinned " : "") + cls} style={{ ["--i" as string]: i % 6 }} onClick={navigate} aria-label={`${post.username}'s ${post.kind === "reel" ? "reel" : "post"}`}>
+    <button className={"gt rise " + (post.isPinned ? "pinned " : "") + cls} style={{ ["--i" as string]: i % 6 }} onClick={navigate} aria-label={`${post.username}'s ${post.kind === "reel" ? "clip" : "post"}`}>
       {post.isPinned && (
         <span className="pinb" aria-label="Pinned to profile">
           <Icon n="pin" fill size={14} />
