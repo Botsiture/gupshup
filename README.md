@@ -119,4 +119,13 @@ The Cloudflare Pages project `pixora` is linked to this repository at `pixora-di
 
 
 For local OpenNext development, add `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to your untracked `.dev.vars` and set it to the same local Postgres URL as `DATABASE_URL`. CI supplies this value automatically using its temporary Postgres service.
-\n\n## Group chat and Web Push database setup\n\nApply the new migrations to the same PostgreSQL database used by the app before using these features:\n\n- `supabase/migrations/20261224010000_group_chats.sql`\n- `supabase/migrations/20261224020000_web_push.sql`\n\nGenerate VAPID keys with `npm run generate:vapid-keys`, then set `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_JWK`, and `WEB_PUSH_SUBJECT` as server-only deployment secrets. Never expose the private JWK to client code. Each user must enable notifications separately on each supported browser/device from Settings.\n
+
+
+## Group chat and Web Push database setup
+
+Apply the new migrations to the same PostgreSQL database used by the app before using these features:
+
+- `supabase/migrations/20261224010000_group_chats.sql`
+- `supabase/migrations/20261224020000_web_push.sql`
+
+Generate VAPID keys with `npm run generate:vapid-keys`, then set `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_JWK`, and `WEB_PUSH_SUBJECT` as server-only deployment secrets. Never expose the private JWK to client code. Each user must enable notifications separately on each supported browser/device from Settings.
