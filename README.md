@@ -86,7 +86,9 @@ git push -u origin main
 ## ⚠️ Notes
 
 - Seed images/videos Pexels se aate hain (internet chahiye). Apni uploads local `uploads/` me rehti hain — production me persistent disk / S3-style storage use karo.
-- Group chats are available after applying `supabase/migrations/20261224010000_group_chats.sql`. Local development can create the same tables from `src/db/schema.ts` with `npm run db:push`. Live video broadcasting, AR filters and shopping integrations are not implemented yet. Browser notifications are permission-based; server push delivery (Web Push / APNs) is not implemented yet.
+- Group chats are available after applying `supabase/migrations/20261224010000_group_chats.sql`. Local development can create the same tables from `src/db/schema.ts` with `npm run db:push`.
+- Web Push notifications support browsers/PWAs. Apply `supabase/migrations/20261224020000_web_push.sql`, run `npm run generate:vapid-keys`, and configure `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_JWK`, and `WEB_PUSH_SUBJECT` as encrypted server-side environment variables. The private JWK must never be exposed to client code. Native iOS/Android push (APNs/FCM) is separate and not included.
+- Live video broadcasting, AR face filters and shopping/product checkout integrations are not implemented yet.
 - Chat/notifications polling se update hote hain (2.5s chat, 12s counts) — simple aur reliable.
 
 
