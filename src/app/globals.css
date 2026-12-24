@@ -2018,7 +2018,7 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
 
 /* Pinclips camera-first creation: vertical live preview, clear capture modes and a persistent four-way mode switcher. */
 .creator-shell{height:min(90dvh,900px);min-height:0;max-height:90dvh;overflow:hidden}
-.creator-camera{min-height:0;grid-template-rows:minmax(0,1fr) auto auto;align-content:stretch;justify-items:center;overflow:hidden;padding:10px 14px;background:#05070b}
+.creator-camera{min-height:0;grid-template-rows:minmax(0,1fr) auto;align-content:stretch;justify-items:center;overflow:hidden;padding:10px 14px;background:#05070b}
 .creator-camera-preview{width:min(100%,326px);height:min(58dvh,620px);aspect-ratio:9/16;min-height:0;display:block;position:relative;overflow:hidden;border-radius:22px;background:#05070b;border:1px solid rgba(255,255,255,.1)}
 .creator-camera-preview>.clip-recorder{width:100%;max-width:100%;height:100%;min-height:0;grid-template-rows:minmax(0,1fr) auto auto auto;align-content:stretch;gap:7px}
 .creator-camera-preview .clip-recorder-preview{width:100%;height:100%;min-height:0;max-height:none;aspect-ratio:auto;border:0;border-radius:20px}
