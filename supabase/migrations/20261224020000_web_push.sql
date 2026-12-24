@@ -1,6 +1,6 @@
 -- Web Push subscriptions for browser/PWA notifications.
 CREATE TABLE IF NOT EXISTS public.push_subscriptions (
-  id bigserial PRIMARY KEY,
+  id serial PRIMARY KEY,
   user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   endpoint text NOT NULL UNIQUE,
   p256dh text NOT NULL,
