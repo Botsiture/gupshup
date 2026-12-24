@@ -36,7 +36,7 @@ export default function PrivacyPage() {
       </section>
       <section className="privacy-card">
         <h2>4. Service providers</h2>
-        <p>Pinclips relies on infrastructure and service providers to host the app, process authentication, store data and deliver the service. When you use Google sign-in, Google processes the authentication request under Google's own terms and privacy policy. Providers process information as needed to provide their services.</p>
+        <p>Pinclips relies on infrastructure and service providers to host the app, process authentication, store data and deliver the service. When you use Google sign-in, Google processes the authentication request under Google&apos;s own terms and privacy policy. Providers process information as needed to provide their services.</p>
       </section>
       <section className="privacy-card">
         <h2>5. Security and retention</h2>
@@ -44,7 +44,7 @@ export default function PrivacyPage() {
       </section>
       <section className="privacy-card">
         <h2>6. Your choices</h2>
-        <p>You can update available profile and privacy settings in the app and choose what content to publish. For an account or data request that cannot be completed in the app, use the app's available support or reporting route and identify the account concerned. Do not send passwords or authentication codes.</p>
+        <p>You can update available profile and privacy settings in the app and choose what content to publish. For an account or data request that cannot be completed in the app, use the app&apos;s available support or reporting route and identify the account concerned. Do not send passwords or authentication codes.</p>
       </section>
       <section className="privacy-card">
         <h2>7. Children</h2>
