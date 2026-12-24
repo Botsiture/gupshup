@@ -137,8 +137,8 @@ async function canReadMedia(viewerId: number, file: string) {
   // Group media is visible only while the viewer is a current member of the
   // group that contains the message. Do not expose it to former members.
   const groupIds = [...new Set(groupMessages
-    .map((item) => Number(item.group_id))
-    .filter((id) => Number.isSafeInteger(id) && id > 0))];
+    .map((item: { group_id: number | string }) => Number(item.group_id))
+    .filter((id: number) => Number.isSafeInteger(id) && id > 0))];
   if (groupIds.length) {
     const memberships = await rows("group_members", {
       select: "group_id",
