@@ -683,8 +683,9 @@ async function groupMember(groupId: number, userId: number) {
 route("POST", "/groups", async (c) => {
   const title = String(c.body.title || "").trim().slice(0, 60);
   const requested = Array.isArray(c.body.userIds) ? c.body.userIds : [];
-  const ids = [...new Set(requested.map((id: unknown) => Number(id)).filter((id: number) => Number.isSafeInteger(id) && id > 0 && id !== c.me.id))].slice(0, 31);
+  const ids = [...new Set(requested.map((id: unknown) => Number(id)).filter((id: number) => Number.isSafeInteger(id) && id > 0 && id !== c.me.id))];
   if (ids.length < 1) throw new HttpError(400, "Choose at least one person for the group.");
+  if (ids.length > 31) throw new HttpError(400, "Groups can have up to 32 members, including you.");
   const users = await q<{ id: number }>(sql`select id from users where id = any(${ids})`);
   if (users.length !== ids.length) throw new HttpError(400, "One or more selected accounts are unavailable.");
   const blocked = await q1(sql`
