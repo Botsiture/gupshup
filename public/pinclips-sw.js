@@ -6,8 +6,8 @@ self.addEventListener("push", (event) => {
   const url = typeof payload.url === "string" && payload.url.startsWith("/") ? payload.url : "/";
   event.waitUntil(self.registration.showNotification(title, {
     body,
-    icon: "/icons/icon-192.png",
-    badge: "/icons/icon-192.png",
+    icon: "/pixora-mark.svg",
+    badge: "/pixora-mark.svg",
     tag: typeof payload.tag === "string" ? payload.tag.slice(0, 80) : "pinclips-update",
     data: { url },
     renotify: false,
@@ -24,10 +24,10 @@ self.addEventListener("notificationclick", (event) => {
     for (const client of windows) {
       if ("focus" in client) {
         await client.focus();
-        if ("navigate" in client) await client.navigate(target);
+        if ("navigate" in client) await client.navigate(new URL(target, self.location.origin).href);
         return;
       }
     }
-    await self.clients.openWindow(target);
+    await self.clients.openWindow(new URL(target, self.location.origin).href);
   })());
 });
