@@ -886,7 +886,7 @@ function Thread({ chatId, chat, onBack, onChanged }: { chatId: number; chat: Cha
 }
 
 function MessagesInner() {
-  const { me, counts, chatSearch, setChatSearch, toast } = useApp();
+  const { me, chatSearch, setChatSearch, toast } = useApp();
   const router = useRouter();
   const sp = useSearchParams();
   const [chats, setChats] = useState<ChatDTO[] | null>(() => chatListCache);
@@ -1052,16 +1052,14 @@ function MessagesInner() {
     <div className={"chat" + (active ? " open" : "")}>
       <aside className="cl lite rise">
         <div className="mhead">
-          <button type="button" className="ib lime" onClick={() => setNewChat(true)} aria-label="New message"><Icon n="edit" /></button>
-          <button type="button" className="ib" onClick={() => setNewGroup(true)} aria-label="Create group"><Icon n="users" /></button>
+          <button type="button" className="ib lime mhead-round" onClick={() => setNewChat(true)} aria-label="New message"><Icon n="edit" /></button>
           <button type="button" className="mhead-user" onClick={() => router.push(`/${me.username}`)} aria-label="Your profile">
             <span>{me.username}</span>
             <Icon n="chevron-down" size={16} />
           </button>
           <div className="mhead-actions">
-            <button type="button" className="ib mhead-bell" onClick={() => router.push("/activity")} aria-label="Notifications">
-              <Icon n="bell" />
-              {counts.notifications > 0 && <i className="badge">{counts.notifications > 9 ? "9+" : counts.notifications}</i>}
+            <button type="button" className="ib mhead-round" onClick={() => setNewGroup(true)} aria-label="Create group">
+              <Icon n="users" />
             </button>
           </div>
         </div>
