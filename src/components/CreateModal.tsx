@@ -316,7 +316,7 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
         {step === "camera" && (
           <div className="creator-camera">
             <div className="creator-camera-preview">
-              {tab === "vibe" ? <div className="creator-story-placeholder"><Icon n="camera" size={46} /><b>Share a moment</b><small>Stories disappear after 24 hours.</small></div> :
+              {tab === "vibe" ? <ClipRecorder mode="story" onRecorded={(file) => { void addFiles([file]); }} /> :
                tab === "clip" ? <ClipRecorder audioUrl={initialAudio?.url} audioLabel={initialAudio?.label} onRecorded={(file) => { void addFiles([file]); }} /> :
                <div className="creator-story-placeholder"><Icon n="image" size={46} /><b>Create a post</b><small>Select up to 10 photos or videos. Choose a 1:1 or 4:5 size.</small></div>}
             </div>
