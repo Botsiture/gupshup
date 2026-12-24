@@ -53,6 +53,7 @@ export type PostDTO = {
   metadata?: {
     audience?: "everyone" | "followers";
     externalLink?: string;
+    productTag?: { name: string; price?: string; url: string } | null;
     aiLabel?: boolean;
     hideShareCount?: boolean;
     prompt?: string;
