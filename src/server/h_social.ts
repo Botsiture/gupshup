@@ -743,20 +743,27 @@ route("POST", "/groups/:id/members", async (c) => {
   const requested = Array.isArray(c.body.userIds) ? c.body.userIds : [];
   const ids = [...new Set(requested.map((value: unknown) => Number(value)).filter((value: number) => Number.isSafeInteger(value) && value > 0 && value !== c.me.id))].slice(0, 20);
   if (!ids.length) throw new HttpError(400, "Choose people to add.");
-  const total = await q1<{ n: number }>(sql`select count(*)::int as n from group_members where group_id=${id}`);
-  if ((total?.n ?? 0) + ids.length > 32) throw new HttpError(400, "Groups can have up to 32 members.");
   const users = await q<{ id: number }>(sql`select id from users where id=any(${ids})`);
   if (users.length !== ids.length) throw new HttpError(400, "One or more selected accounts are unavailable.");
+  const existing = await q<{ userId: number }>(sql`
+    select user_id as "userId" from group_members where group_id=${id} and user_id=any(${ids})
+  `);
+  const existingIds = new Set(existing.map((row) => row.userId));
+  const additions = ids.filter((userId: number) => !existingIds.has(userId));
+  if (!additions.length) return { ok: true };
+  const total = await q1<{ n: number }>(sql`select count(*)::int as n from group_members where group_id=${id}`);
+  if ((total?.n ?? 0) + additions.length > 32) throw new HttpError(400, "Groups can have up to 32 members.");
   const blocked = await q1(sql`
     select 1 from blocks where
-      (blocker_id=${c.me.id} and blocked_id=any(${ids}))
-      or (blocked_id=${c.me.id} and blocker_id=any(${ids}))
+      (blocker_id=${c.me.id} and blocked_id=any(${additions}))
+      or (blocked_id=${c.me.id} and blocker_id=any(${additions}))
     limit 1
   `);
   if (blocked) throw new HttpError(403, "A blocked account can't be added.");
-  for (const userId of ids) {
+  for (const userId of additions) {
     await db.execute(sql`insert into group_members (group_id,user_id,role) values (${id},${userId},'member') on conflict do nothing`);
   }
+  await db.execute(sql`update group_conversations set updated_at=now() where id=${id}`);
   return { ok: true };
 });
 
