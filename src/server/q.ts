@@ -171,8 +171,11 @@ export async function mentionNotify(text: string, actorId: number, postId: numbe
 export async function counts(id: number) {
   return q1<{ notifications: number; messages: number }>(sql`
     select (select count(*) from notifications where user_id=${id} and not read)::int as notifications,
-      (select count(*) from messages m join conversations c on c.id=m.conversation_id
-        where (c.user_a=${id} or c.user_b=${id}) and m.sender_id<>${id} and m.read_at is null)::int as messages`);
+      ((select count(*) from messages m join conversations c on c.id=m.conversation_id
+        where (c.user_a=${id} or c.user_b=${id}) and m.sender_id<>${id} and m.read_at is null)
+       + (select count(*) from group_messages gm join group_members gmem on gmem.group_id=gm.group_id
+          where gmem.user_id=${id} and gm.sender_id<>${id}
+            and not exists(select 1 from group_message_reads r where r.message_id=gm.id and r.user_id=${id})))::int as messages`);
 }
 
 export async function meInfo(id: number) {
