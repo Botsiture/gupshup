@@ -147,12 +147,19 @@ export async function sendPushToUser(
   notice: { title: string; body: string; url?: string },
 ): Promise<void> {
   if (!process.env.WEB_PUSH_VAPID_PRIVATE_JWK || !process.env.WEB_PUSH_VAPID_PUBLIC_KEY) return;
-  const rows = await db.select({
-    id: pushSubscriptions.id,
-    endpoint: pushSubscriptions.endpoint,
-    p256dh: pushSubscriptions.p256dh,
-    auth: pushSubscriptions.auth,
-  }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+  let rows: SubscriptionRow[];
+  try {
+    rows = await db.select({
+      id: pushSubscriptions.id,
+      endpoint: pushSubscriptions.endpoint,
+      p256dh: pushSubscriptions.p256dh,
+      auth: pushSubscriptions.auth,
+    }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+  } catch (error) {
+    // A missing migration or temporary push-table issue must never block a DM or activity action.
+    console.warn("[push] couldn't load subscriptions", error);
+    return;
+  }
   const payload = encoder.encode(JSON.stringify({
     title: notice.title.slice(0, 80),
     body: notice.body.slice(0, 180),
