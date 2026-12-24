@@ -163,7 +163,7 @@ export async function sendPushToUser(
   const payload = encoder.encode(JSON.stringify({
     title: notice.title.slice(0, 80),
     body: notice.body.slice(0, 180),
-    url: notice.url?.startsWith("/") ? notice.url : "/",
+    url: notice.url?.startsWith("/") && !notice.url.startsWith("//") ? notice.url : "/",
   }));
 
   await Promise.all(rows.map(async (subscription) => {
