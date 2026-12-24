@@ -554,7 +554,7 @@ function Thread({ chatId, chat, onBack, onChanged }: { chatId: number; chat: Cha
     } finally {
       polling.current = false;
     }
-  }, [chatId, toast]);
+  }, [chatId, toast, isGroup, groupId]);
 
   useEffect(() => {
     const cached = threadCache.get(chatId);
