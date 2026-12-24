@@ -63,7 +63,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Apply and verify database schema
-        run: npm run db:push
+        run: npm run db:push -- --force
 
       - name: Create Supabase API roles for migration validation
         run: |
