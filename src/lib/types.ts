@@ -145,6 +145,9 @@ export type MessageDTO = {
   createdAt: string;
   reactions: { emoji: string; userId: number }[] | null;
   post: { id: number; username: string; url: string | null; type: string | null; kind: "post" | "reel"; caption: string; aspect?: string | null } | null;
+  senderName?: string;
+  senderUsername?: string;
+  senderAvatarUrl?: string | null;
 };
 
 export type ChatDTO = {
@@ -162,6 +165,8 @@ export type ChatDTO = {
   hasStory: boolean;
   rel?: Rel;
   theyFollow?: boolean;
+  isGroup?: boolean;
+  memberCount?: number;
 };
 
 export type NotifDTO = {
