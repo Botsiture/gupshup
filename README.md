@@ -18,7 +18,7 @@ UI "Pulse · Liquid Glass Dashboard" ke design par bana hai: animated colour blo
 | **Create** | Post (10 tak photos/videos, drag & drop, filters, caption, location, hide likes, comments off), Vibe, Clip — client-side image compression + upload progress |
 | **Comments** | Replies (threaded), comment likes, delete (own / post owner), mentions |
 | **Explore & Search** | Mosaic grid, trending tags, suggestions, live search (people + tags), recent searches, `⌘K` / `/` shortcut, hashtag pages |
-| **Messages (DMs)** | Conversations, unread badges, seen receipts, photo/video/post sharing, ❤️ reactions (double-click), unsend, typing indicator, emoji picker, vibe replies |
+| **Messages** | One-to-one DMs and group chats (up to 32 members), group admins, add/remove/leave members, text/photo/video messages, reactions, unread counts, read tracking, seen receipts, post/audio sharing in DMs, unsend, typing indicator and vibe replies |
 | **Activity** | Likes, comments, replies, mentions, follows, follow requests (confirm / delete), unread badge |
 | **Profile** | Stats, followers/following lists, Posts / Clips / Saved / Tagged tabs, bio links, verified badge, private accounts, follow requests |
 | **Safety** | Private account, block / unblock, report, hide like counts, comments off |
@@ -86,7 +86,7 @@ git push -u origin main
 ## ⚠️ Notes
 
 - Seed images/videos Pexels se aate hain (internet chahiye). Apni uploads local `uploads/` me rehti hain — production me persistent disk / S3-style storage use karo.
-- Live video, AR filters, shopping, push notifications aur group chats abhi nahi hain.
+- Group chats are available after the latest schema is applied with `npm run db:push`. Live video broadcasting, AR filters and shopping integrations are not implemented yet. Browser notifications are permission-based; server push delivery (Web Push / APNs) is not implemented yet.
 - Chat/notifications polling se update hote hain (2.5s chat, 12s counts) — simple aur reliable.
 
 
