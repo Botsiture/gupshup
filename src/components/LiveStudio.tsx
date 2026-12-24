@@ -11,6 +11,7 @@ export default function LiveStudio({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState("");
   const [roomId, setRoomId] = useState<number | null>(null);
   const [viewerCount, setViewerCount] = useState(0);
+  const [cameraReady, setCameraReady] = useState(false);
   const [status, setStatus] = useState<"idle" | "starting" | "live" | "ending">("idle");
   const [error, setError] = useState("");
   const video = useRef<HTMLVideoElement>(null);
@@ -22,6 +23,34 @@ export default function LiveStudio({ onClose }: { onClose: () => void }) {
   const roomIdRef = useRef<number | null>(null);
 
   useEffect(() => { roomIdRef.current = roomId; }, [roomId]);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera preview is not supported in this browser.");
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 1280 } },
+        });
+        if (!alive) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (video.current) {
+          video.current.srcObject = stream;
+          await video.current.play().catch(() => {});
+        }
+        setCameraReady(true);
+      } catch (error) {
+        if (alive) setError((error as Error).message || "Allow camera and microphone access to preview Live.");
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const signal = useCallback(async (id: number, recipientId: number, kind: LiveSignal["kind"], payload: unknown) => {
     await api("/live/" + id + "/signals", { body: { recipientId, kind, payload } });
@@ -52,12 +81,16 @@ export default function LiveStudio({ onClose }: { onClose: () => void }) {
       if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined") {
         throw new Error("Live streaming is not supported in this browser.");
       }
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const stream = streamRef.current ?? await navigator.mediaDevices.getUserMedia({
         audio: true,
         video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 1280 } },
       });
       streamRef.current = stream;
-      if (video.current) video.current.srcObject = stream;
+      if (video.current) {
+        video.current.srcObject = stream;
+        await video.current.play().catch(() => {});
+      }
+      setCameraReady(true);
       const created = await api<{ id: number }>("/live", { body: { title } });
       setRoomId(created.id);
       lastSignal.current = 0;
@@ -66,6 +99,7 @@ export default function LiveStudio({ onClose }: { onClose: () => void }) {
     } catch (e) {
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
+      setCameraReady(false);
       setStatus("idle");
       setError((e as Error).message);
     }
@@ -167,8 +201,8 @@ export default function LiveStudio({ onClose }: { onClose: () => void }) {
         <span className="live-status">{status === "live" ? "LIVE" : status === "starting" ? "Starting…" : "Preview"}</span>
       </header>
       <div className="live-preview">
-        {status === "idle" && <div className="live-camera-empty"><Avatar u={me} size={68} /><b>Ready when you are</b><small>Camera and microphone permission will be requested when you start.</small></div>}
-        <video ref={video} autoPlay playsInline muted className={status === "live" || status === "starting" ? "on" : ""} />
+        {!cameraReady && status === "idle" && <div className="live-camera-empty"><Avatar u={me} size={68} /><b>Ready when you are</b><small>Allow camera and microphone access to preview your Live.</small></div>}
+        <video ref={video} autoPlay playsInline muted className={cameraReady || status === "live" || status === "starting" ? "on" : ""} />
         {status === "live" && <span className="live-pill"><i /> LIVE · {viewerCount} watching</span>}
       </div>
       {status === "idle" ? (
