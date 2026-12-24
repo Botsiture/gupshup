@@ -2,6 +2,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { notifications } from "@/db/schema";
+import { sendPushToUser } from "./push";
 
 export class HttpError extends Error {
   status: number;
@@ -137,13 +138,22 @@ export async function notify(
       sql`delete from notifications where user_id=${userId} and actor_id=${actorId} and type=${type} and coalesce(post_id,0)=${o.postId ?? 0} and coalesce(comment_id,0)=${o.commentId ?? 0}`,
     );
   }
+  const message = (o.text ?? "").trim().slice(0, 140);
   await db.insert(notifications).values({
     userId,
     actorId,
     type,
     postId: o.postId ?? null,
     commentId: o.commentId ?? null,
-    text: (o.text ?? "").slice(0, 140),
+    text: message,
+  });
+  const actor = await q1<{ username: string; name: string }>(sql`select username,name from users where id=${actorId}`);
+  const title = actor?.name || actor?.username || "Pinclips";
+  const body = message || (type === "follow" ? "started following you." : "You have a new notification.");
+  await sendPushToUser(userId, {
+    title,
+    body,
+    url: o.postId ? "/p/" + o.postId : "/activity",
   });
 }
 
