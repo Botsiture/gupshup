@@ -98,7 +98,7 @@ async function canReadMedia(viewerId: number, file: string) {
   if (file.startsWith(`${viewerId}-`)) return true;
   const path = `/api/media/${file}`;
 
-  const [avatars, banners, postMedia, postAudio, stories, highlights, messages] = await Promise.all([
+  const [avatars, banners, postMedia, postAudio, stories, highlights, messages, groupMessages] = await Promise.all([
     rows("users", { select: "id", avatar_url: `eq.${path}`, limit: "1" }),
     rows("users", { select: "id", banner_url: `eq.${path}`, limit: "10" }),
     rows("post_media", { select: "post_id,posts!inner(user_id)", url: `eq.${path}` }),
@@ -106,6 +106,7 @@ async function canReadMedia(viewerId: number, file: string) {
     rows("stories", { select: "user_id", url: `eq.${path}`, expires_at: `gt.${new Date().toISOString()}` }),
     rows("highlights", { select: "user_id", cover_url: `eq.${path}` }),
     rows("messages", { select: "conversation_id,conversations!inner(user_a,user_b)", media_url: `eq.${path}` }),
+    rows("group_messages", { select: "group_id", media_url: `eq.${path}` }),
   ]);
 
   // Profile avatars retain their previous visibility. Cover photos follow
@@ -131,6 +132,21 @@ async function canReadMedia(viewerId: number, file: string) {
   for (const item of messages) {
     const conversation = item.conversations;
     if (conversation && (Number(conversation.user_a) === viewerId || Number(conversation.user_b) === viewerId)) return true;
+  }
+
+  // Group media is visible only while the viewer is a current member of the
+  // group that contains the message. Do not expose it to former members.
+  const groupIds = [...new Set(groupMessages
+    .map((item: { group_id: number | string }) => Number(item.group_id))
+    .filter((id: number) => Number.isSafeInteger(id) && id > 0))];
+  if (groupIds.length) {
+    const memberships = await rows("group_members", {
+      select: "group_id",
+      user_id: `eq.${viewerId}`,
+      group_id: `in.(${groupIds.join(",")})`,
+      limit: "1",
+    });
+    if (memberships.length) return true;
   }
   return false;
 }

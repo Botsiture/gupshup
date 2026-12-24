@@ -119,6 +119,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
   const [spent, setSpent] = useState(0);
   const [word, setWord] = useState("");
   const [perm, setPerm] = useState<NotificationPermission | "unsupported">("default");
+  const [pushReady, setPushReady] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
 
   const loadSummary = useCallback(() => {
@@ -138,6 +139,16 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
     if (typeof Notification !== "undefined") setPerm(Notification.permission);
     else setPerm("unsupported");
   }, [loadSummary]);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    let alive = true;
+    navigator.serviceWorker.getRegistration("/")
+      .then((registration) => registration?.pushManager.getSubscription() ?? null)
+      .then((subscription) => { if (alive) setPushReady(!!subscription); })
+      .catch(() => { if (alive) setPushReady(false); });
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -529,21 +540,48 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
   };
 
   const enableNotifications = async () => {
-    if (typeof Notification === "undefined") {
-      toast("This browser doesn't support notifications");
+    if (typeof Notification === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+      toast("This browser doesn't support Web Push notifications.");
       return;
     }
     try {
-      const res = await Notification.requestPermission();
-      setPerm(res);
-      if (res === "granted") {
-        toast("Notifications enabled");
-        try {
-          new Notification("Pixora", { body: "You'll get alerts for new messages and activity." });
-        } catch {}
-      } else toast(res === "denied" ? "Notifications blocked in browser settings" : "Notifications not enabled");
-    } catch {
-      toast("Couldn't ask for notification permission");
+      const permission = await Notification.requestPermission();
+      setPerm(permission);
+      if (permission !== "granted") {
+        toast(permission === "denied" ? "Notifications blocked in browser settings" : "Notifications not enabled");
+        return;
+      }
+      const keyData = await api<{ publicKey: string }>("/push/vapid-public-key");
+      if (!keyData.publicKey) throw new Error("Web Push keys aren't configured on the server yet.");
+      const registration = await navigator.serviceWorker.register("/pinclips-sw.js", { scope: "/" });
+      await navigator.serviceWorker.ready;
+      const appKey = keyData.publicKey.replace(/-/g, "+").replace(/_/g, "/");
+      const binary = atob(appKey + "=".repeat((4 - (appKey.length % 4)) % 4));
+      const applicationServerKey = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+      const subscription = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: applicationServerKey as BufferSource,
+      });
+      await api("/push/subscriptions", { body: subscription.toJSON() });
+      setPushReady(true);
+      toast("Push notifications enabled on this device.");
+    } catch (error) {
+      toast((error as Error).message || "Couldn't enable push notifications.");
+    }
+  };
+
+  const disableNotifications = async () => {
+    try {
+      const registration = await navigator.serviceWorker.getRegistration("/");
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        await api("/push/subscriptions", { method: "DELETE", body: { endpoint: subscription.endpoint } });
+        await subscription.unsubscribe();
+      }
+      setPushReady(false);
+      toast("Push notifications disabled on this device.");
+    } catch (error) {
+      toast((error as Error).message || "Couldn't disable push notifications.");
     }
   };
 
@@ -946,9 +984,11 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
                   <span className="sh-ic"><Icon n="bell" /></span>
                   <div className="sh-tx">
                     <b>Notifications</b>
-                    <small>{perm === "granted" ? "Allowed in this browser" : perm === "denied" ? "Blocked in browser site settings" : perm === "unsupported" ? "Not supported in this browser" : "Not enabled yet"}</small>
+                    <small>{pushReady ? "Web Push enabled on this device" : perm === "granted" ? "Permission granted · push setup needed" : perm === "denied" ? "Blocked in browser site settings" : perm === "unsupported" ? "Not supported in this browser" : "Not enabled yet"}</small>
                   </div>
-                  {perm !== "granted" && perm !== "unsupported" && perm !== "denied" && (
+                  {pushReady ? (
+                    <GlassButton className="sh-glass-btn" onClick={() => void disableNotifications()}>Disable</GlassButton>
+                  ) : perm !== "unsupported" && perm !== "denied" && (
                     <GlassButton className="sh-glass-btn" onClick={() => void enableNotifications()}>Enable</GlassButton>
                   )}
                 </div>

@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { conversations, highlightStories, highlightStoryViews, highlights, messageReactions, messages, reports, stories, storyViews } from "@/db/schema";
 import { HttpError, canViewPost, notify, q, q1, relOf, storyAudienceOk, userRow, userSettings, visible, w1 } from "./q";
+import { sendPushToUser } from "./push";
 import { route } from "./registry";
 
 /* ---------------- stories (vibes) ---------------- */
@@ -333,7 +334,21 @@ route("GET", "/chats", async (c) => {
     where (c.user_a=${v} or c.user_b=${v})
       and not exists(select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${v}))
     order by coalesce(lm.created_at, c.created_at) desc`);
-  return { items };
+  const groupItems = await q(sql`
+    select -g.id as id, -g.id as "userId", 'group'::text as username,
+      coalesce(nullif(g.title,''),'New group') as name, g.avatar_url as "avatarUrl", false as verified,
+      lm.body, lm.kind, lm.sender_id as "lastSender", coalesce(lm.created_at,g.created_at) as "lastAt",
+      (select count(*) from group_messages m
+        where m.group_id=g.id and m.sender_id<>${v}
+          and not exists(select 1 from group_message_reads r where r.message_id=m.id and r.user_id=${v}))::int as unread,
+      false as "hasStory", 'none'::text as rel, false as "theyFollow", true as "isGroup",
+      (select count(*) from group_members gm2 where gm2.group_id=g.id)::int as "memberCount"
+    from group_members gm join group_conversations g on g.id=gm.group_id
+    left join lateral (select m.* from group_messages m where m.group_id=g.id order by m.id desc limit 1) lm on true
+    where gm.user_id=${v}
+    order by coalesce(lm.created_at,g.created_at) desc
+  `);
+  return { items: [...items, ...groupItems].sort((a,b) => new Date(b.lastAt).getTime() - new Date(a.lastAt).getTime()) };
 });
 
 route("POST", "/chats", async (c) => {
@@ -483,6 +498,11 @@ route("POST", "/chats/:id/messages", async (c) => {
     body = JSON.stringify({ key, title });
   }
   const [row] = await db.insert(messages).values({ conversationId: chatId, senderId: v, kind, body, mediaUrl, postId }).returning();
+  await sendPushToUser(m.other, {
+    title: c.me.name || c.me.username,
+    body: kind === "text" ? body : kind === "image" ? "Sent you a photo." : kind === "video" ? "Sent you a video." : kind === "post" ? "Shared a post with you." : kind === "story" ? "Replied to your story." : "Shared something with you.",
+    url: "/messages",
+  });
   // demo accounts reply on their own so the chat feels alive
   const o = await q1(sql`select is_demo as d from users where id=${m.other}`);
   if (o?.d) {
@@ -565,6 +585,11 @@ route("POST", "/chats/:id/calls", async (c) => {
     values (${chatId}, ${c.me.id}, ${chat.other}, ${mode}, 'ringing')
     returning id, caller_id as "callerId", callee_id as "calleeId", mode, status
   `);
+  await sendPushToUser(chat.other, {
+    title: c.me.name || c.me.username,
+    body: mode === "video" ? "Incoming video call." : "Incoming voice call.",
+    url: "/messages",
+  });
   return { call };
 });
 
@@ -643,6 +668,245 @@ route("PATCH", "/calls/:id/status", async (c) => {
     where id=${callId}
   `);
   return { status: next };
+});
+
+
+/* ---------------- multi-member group chats ---------------- */
+async function groupMember(groupId: number, userId: number) {
+  const member = await q1<{ role: string }>(sql`
+    select role from group_members where group_id=${groupId} and user_id=${userId}
+  `);
+  if (!member) throw new HttpError(404, "Group not found.");
+  return member;
+}
+
+route("POST", "/groups", async (c) => {
+  const title = String(c.body.title || "").trim().slice(0, 60);
+  const requested = Array.isArray(c.body.userIds) ? c.body.userIds : [];
+  const ids = [...new Set(requested.map((id: unknown) => Number(id)).filter((id: number) => Number.isSafeInteger(id) && id > 0 && id !== c.me.id))];
+  if (ids.length < 1) throw new HttpError(400, "Choose at least one person for the group.");
+  if (ids.length > 31) throw new HttpError(400, "Groups can have up to 32 members, including you.");
+  const users = await q<{ id: number }>(sql`select id from users where id = any(${ids})`);
+  if (users.length !== ids.length) throw new HttpError(400, "One or more selected accounts are unavailable.");
+  const blocked = await q1(sql`
+    select 1 from blocks where
+      (blocker_id=${c.me.id} and blocked_id=any(${ids}))
+      or (blocked_id=${c.me.id} and blocker_id=any(${ids}))
+    limit 1
+  `);
+  if (blocked) throw new HttpError(403, "A blocked account can't be added to this group.");
+  const group = await w1<{ id: number }>(sql`
+    insert into group_conversations (title, created_by)
+    values (${title || "New group"},${c.me.id}) returning id
+  `);
+  if (!group) throw new HttpError(500, "Couldn't create the group.");
+  await db.execute(sql`insert into group_members (group_id,user_id,role) values (${group.id},${c.me.id},'admin')`);
+  for (const id of ids) {
+    await db.execute(sql`insert into group_members (group_id,user_id,role) values (${group.id},${id},'member') on conflict do nothing`);
+  }
+  return { id: -group.id, groupId: group.id };
+});
+
+route("GET", "/groups/:id", async (c) => {
+  const id = Number(c.params.id);
+  const mine = await groupMember(id, c.me.id);
+  const group = await q1(sql`
+    select g.id, g.title, g.avatar_url as "avatarUrl", g.created_by as "createdBy",
+      g.created_at as "createdAt",
+      (select count(*) from group_members gm where gm.group_id=g.id)::int as "memberCount",
+      ${mine.role === "admin"} as "isAdmin"
+    from group_conversations g where g.id=${id}
+  `);
+  const members = await q(sql`
+    select u.id,u.username,u.name,u.avatar_url as "avatarUrl",u.is_verified as verified,
+      gm.role,gm.joined_at as "joinedAt"
+    from group_members gm join users u on u.id=gm.user_id
+    where gm.group_id=${id}
+    order by case when gm.role='admin' then 0 else 1 end,gm.joined_at asc
+  `);
+  return { group, members };
+});
+
+route("PATCH", "/groups/:id", async (c) => {
+  const id = Number(c.params.id);
+  const mine = await groupMember(id, c.me.id);
+  if (mine.role !== "admin") throw new HttpError(403, "Only group admins can edit group details.");
+  const title = String(c.body.title || "").trim().slice(0, 60);
+  if (!title) throw new HttpError(400, "Group name can't be empty.");
+  await db.execute(sql`update group_conversations set title=${title},updated_at=now() where id=${id}`);
+  return { ok: true, title };
+});
+
+route("POST", "/groups/:id/members", async (c) => {
+  const id = Number(c.params.id);
+  const mine = await groupMember(id, c.me.id);
+  if (mine.role !== "admin") throw new HttpError(403, "Only group admins can add members.");
+  const requested = Array.isArray(c.body.userIds) ? c.body.userIds : [];
+  const ids = [...new Set(requested.map((value: unknown) => Number(value)).filter((value: number) => Number.isSafeInteger(value) && value > 0 && value !== c.me.id))].slice(0, 20);
+  if (!ids.length) throw new HttpError(400, "Choose people to add.");
+  const users = await q<{ id: number }>(sql`select id from users where id=any(${ids})`);
+  if (users.length !== ids.length) throw new HttpError(400, "One or more selected accounts are unavailable.");
+  const existing = await q<{ userId: number }>(sql`
+    select user_id as "userId" from group_members where group_id=${id} and user_id=any(${ids})
+  `);
+  const existingIds = new Set(existing.map((row) => row.userId));
+  const additions = ids.filter((userId: number) => !existingIds.has(userId));
+  if (!additions.length) return { ok: true };
+  const total = await q1<{ n: number }>(sql`select count(*)::int as n from group_members where group_id=${id}`);
+  if ((total?.n ?? 0) + additions.length > 32) throw new HttpError(400, "Groups can have up to 32 members.");
+  const blocked = await q1(sql`
+    select 1 from blocks where
+      (blocker_id=${c.me.id} and blocked_id=any(${additions}))
+      or (blocked_id=${c.me.id} and blocker_id=any(${additions}))
+    limit 1
+  `);
+  if (blocked) throw new HttpError(403, "A blocked account can't be added.");
+  for (const userId of additions) {
+    await db.execute(sql`insert into group_members (group_id,user_id,role) values (${id},${userId},'member') on conflict do nothing`);
+  }
+  await db.execute(sql`update group_conversations set updated_at=now() where id=${id}`);
+  return { ok: true };
+});
+
+route("DELETE", "/groups/:id/members/:userId", async (c) => {
+  const id = Number(c.params.id);
+  const userId = Number(c.params.userId);
+  const mine = await groupMember(id, c.me.id);
+  const target = await groupMember(id, userId);
+  if (userId !== c.me.id && mine.role !== "admin") throw new HttpError(403, "Only group admins can remove another member.");
+  if (userId === c.me.id && target.role === "admin") {
+    const nextAdmin = await q1<{ userId: number }>(sql`
+      select user_id as "userId" from group_members
+      where group_id=${id} and user_id<>${userId} order by joined_at asc limit 1
+    `);
+    if (nextAdmin) await db.execute(sql`update group_members set role='admin' where group_id=${id} and user_id=${nextAdmin.userId}`);
+  }
+  await db.execute(sql`delete from group_members where group_id=${id} and user_id=${userId}`);
+  const remaining = await q1<{ n: number }>(sql`select count(*)::int as n from group_members where group_id=${id}`);
+  if (!remaining?.n) await db.execute(sql`delete from group_conversations where id=${id}`);
+  return { ok: true };
+});
+
+route("GET", "/groups/:id/messages", async (c) => {
+  const id = Number(c.params.id);
+  await groupMember(id, c.me.id);
+  const rawAfter = Number(c.query.get("after") || 0);
+  const after = Number.isSafeInteger(rawAfter) && rawAfter >= 0 ? rawAfter : 0;
+  if (!c.query.has("after")) {
+    await db.execute(sql`
+      insert into group_message_reads (message_id,user_id)
+      select id,${c.me.id} from group_messages where group_id=${id} and sender_id<>${c.me.id}
+      on conflict (message_id,user_id) do update set read_at=now()
+    `);
+  } else {
+    await db.execute(sql`
+      insert into group_message_reads (message_id,user_id)
+      select id,${c.me.id} from group_messages where group_id=${id} and sender_id<>${c.me.id} and id>${after}
+      on conflict (message_id,user_id) do update set read_at=now()
+    `);
+  }
+  const messages = c.query.has("after")
+    ? await q(sql`
+        select m.id,m.sender_id as "senderId",u.name as "senderName",u.username as "senderUsername",
+          u.avatar_url as "senderAvatarUrl",m.kind,m.body,m.media_url as "mediaUrl",m.post_id as "postId",
+          m.created_at as "createdAt",
+          (select json_agg(json_build_object('emoji',r.emoji,'userId',r.user_id)) from group_message_reactions r where r.message_id=m.id) as reactions,
+          null as "readAt",
+          (select json_build_object('id',p.id,'username',pu.username,'url',pm.url,'type',pm.type,'kind',p.kind,'caption',left(p.caption,80),'aspect',p.metadata->>'aspect')
+            from posts p join users pu on pu.id=p.user_id
+            left join post_media pm on pm.post_id=p.id and pm.position=0 where p.id=m.post_id) as post
+        from group_messages m join users u on u.id=m.sender_id
+        where m.group_id=${id} and m.id>${after} order by m.id asc limit 60
+      `)
+    : await q(sql`
+        select * from (
+          select m.id,m.sender_id as "senderId",u.name as "senderName",u.username as "senderUsername",
+            u.avatar_url as "senderAvatarUrl",m.kind,m.body,m.media_url as "mediaUrl",m.post_id as "postId",
+            m.created_at as "createdAt",
+            (select json_agg(json_build_object('emoji',r.emoji,'userId',r.user_id)) from group_message_reactions r where r.message_id=m.id) as reactions,
+            null as "readAt",
+            (select json_build_object('id',p.id,'username',pu.username,'url',pm.url,'type',pm.type,'kind',p.kind,'caption',left(p.caption,80),'aspect',p.metadata->>'aspect')
+              from posts p join users pu on pu.id=p.user_id
+              left join post_media pm on pm.post_id=p.id and pm.position=0 where p.id=m.post_id) as post
+          from group_messages m join users u on u.id=m.sender_id
+          where m.group_id=${id} order by m.id desc limit 120
+        ) recent order by id asc
+      `);
+  const group = await q1(sql`
+    select g.id,g.title,(select count(*) from group_members gm where gm.group_id=g.id)::int as "memberCount"
+    from group_conversations g where g.id=${id}
+  `);
+  return { messages, group, typing: false };
+});
+
+route("POST", "/groups/:id/messages", async (c) => {
+  const id = Number(c.params.id);
+  await groupMember(id, c.me.id);
+  const kind = ["text","image","video","post"].includes(c.body.kind) ? c.body.kind : "text";
+  const body = String(c.body.body || "").trim().slice(0,2000);
+  const rawMedia = c.body.mediaUrl ? String(c.body.mediaUrl) : null;
+  const mediaUrl = rawMedia && rawMedia.startsWith("/api/media/") ? rawMedia : null;
+  const postId = kind === "post" ? Number(c.body.postId) : null;
+  if (kind === "text" && !body) throw new HttpError(400,"Please enter a message");
+  if ((kind === "image" || kind === "video") && !mediaUrl) throw new HttpError(400,"Media upload is required.");
+  if (kind === "post" && (!Number.isSafeInteger(postId) || !postId || !(await canViewPost(c.me.id, postId)))) {
+    throw new HttpError(400,"This post can't be shared.");
+  }
+  if (kind === "post" && postId) {
+    const owner = await q1<{ userId: number }>(sql`select user_id as "userId" from posts where id=${postId}`);
+    if (owner && owner.userId !== c.me.id) {
+      const prefs = await userSettings(owner.userId);
+      if (prefs.allowSharing === false) throw new HttpError(403,"This post can't be shared.");
+    }
+  }
+  const message = await w1(sql`
+    insert into group_messages (group_id,sender_id,kind,body,media_url,post_id)
+    values (${id},${c.me.id},${kind},${body},${mediaUrl},${postId})
+    returning id,sender_id as "senderId",kind,body,media_url as "mediaUrl",post_id as "postId",created_at as "createdAt"
+  `);
+  await db.execute(sql`update group_conversations set updated_at=now() where id=${id}`);
+  const recipients = await q<{ userId: number }>(sql`
+    select user_id as "userId" from group_members where group_id=${id} and user_id<>${c.me.id}
+  `);
+  const pushBody = kind === "text" ? body : kind === "image" ? "Sent a photo." : kind === "video" ? "Sent a video." : "Shared a post.";
+  await Promise.all(recipients.map((recipient) => sendPushToUser(recipient.userId, {
+    title: c.me.name || c.me.username,
+    body: pushBody,
+    url: "/messages",
+  })));
+  const sharedPost = postId ? await q1(sql`
+    select json_build_object('id',p.id,'username',u.username,'url',pm.url,'type',pm.type,'kind',p.kind,'caption',left(p.caption,80),'aspect',p.metadata->>'aspect') as post
+    from posts p join users u on u.id=p.user_id
+    left join post_media pm on pm.post_id=p.id and pm.position=0 where p.id=${postId}
+  `) : null;
+  return { message: { ...message, senderName: c.me.name, senderUsername: c.me.username, senderAvatarUrl: c.me.avatarUrl, readAt: null, reactions: [], post: sharedPost?.post ?? null } };
+});
+
+route("DELETE", "/group-messages/:id", async (c) => {
+  const id = Number(c.params.id);
+  const msg = await q1<{ groupId: number; senderId: number }>(sql`
+    select group_id as "groupId",sender_id as "senderId" from group_messages where id=${id}
+  `);
+  if (!msg) throw new HttpError(404,"Message not found.");
+  const mine = await groupMember(msg.groupId,c.me.id);
+  if (msg.senderId !== c.me.id && mine.role !== "admin") throw new HttpError(403,"You can't delete this message.");
+  await db.execute(sql`delete from group_messages where id=${id}`);
+  return { ok: true };
+});
+
+route("POST", "/group-messages/:id/react", async (c) => {
+  const id = Number(c.params.id);
+  const msg = await q1<{ groupId: number }>(sql`select group_id as "groupId" from group_messages where id=${id}`);
+  if (!msg) throw new HttpError(404,"Message not found.");
+  await groupMember(msg.groupId,c.me.id);
+  const allowed = new Set(["heart","❤️","😂","😮","😢","🔥","👍","👎","🥰","🙏","💯"]);
+  const emoji = typeof c.body.emoji === "string" && allowed.has(c.body.emoji) ? c.body.emoji : null;
+  if (!emoji) await db.execute(sql`delete from group_message_reactions where message_id=${id} and user_id=${c.me.id}`);
+  else await db.execute(sql`
+    insert into group_message_reactions (message_id,user_id,emoji) values (${id},${c.me.id},${emoji})
+    on conflict (message_id,user_id) do update set emoji=excluded.emoji
+  `);
+  return { ok: true };
 });
 
 export { conversations };

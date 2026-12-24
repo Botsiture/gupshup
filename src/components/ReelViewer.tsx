@@ -272,6 +272,17 @@ function ReelItem({
           {!mine && p.rel === "none" && <FollowBtn username={p.username} rel={p.rel} />}
         </div>
         {p.caption && <p><Rich text={p.caption} /></p>}
+        {p.metadata?.productTag?.name && p.metadata.productTag.url && (
+          <a className="post-product-tag reel-product-tag" href={p.metadata.productTag.url} target="_blank" rel="noopener noreferrer">
+            <span className="post-product-icon"><Icon n="shopping-bag" size={16} /></span>
+            <span className="post-product-copy">
+              <small>SHOP THIS PRODUCT</small>
+              <b>{p.metadata.productTag.name}</b>
+              <em>{p.metadata.productTag.price || "View product"}</em>
+            </span>
+            <Icon n="external-link" size={14} />
+          </a>
+        )}
         {(p.metadata?.audioLabel || p.metadata?.audioUrl || m?.type === "video") && (
           <ReelAudioLine label={p.metadata?.audioLabel ?? ""} owner={p.username} postId={p.id} audioSourcePostId={p.metadata?.audioSourcePostId} onNavigate={onClose} />
         )}

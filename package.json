@@ -10,7 +10,8 @@
     "db:push": "drizzle-kit push",
     "preview": "opennextjs-cloudflare build --config=wrangler.worker.jsonc && opennextjs-cloudflare preview --config=wrangler.worker.jsonc",
     "cf-typegen": "wrangler types --config=wrangler.worker.jsonc --env-interface CloudflareEnv cloudflare-env.d.ts",
-    "pages:build": "opennextjs-cloudflare build --config=wrangler.worker.jsonc && node scripts/prepare-pages.mjs"
+    "pages:build": "opennextjs-cloudflare build --config=wrangler.worker.jsonc && node scripts/prepare-pages.mjs",
+    "generate:vapid-keys": "node scripts/generate-vapid-keys.mjs"
   },
   "dependencies": {
     "@types/adm-zip": "^0.5.8",
@@ -22,7 +23,8 @@
     "next": "16.4.6",
     "pg": "8.20.0",
     "react": "19.2.6",
-    "react-dom": "19.2.6"
+    "react-dom": "19.2.6",
+    "@mediapipe/tasks-vision": "^1.5.0"
   },
   "devDependencies": {
     "@ffmpeg-installer/ffmpeg": "^1.1.0",

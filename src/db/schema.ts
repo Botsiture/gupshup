@@ -308,6 +308,78 @@ export const messageReactions = pgTable(
   (t) => [primaryKey({ columns: [t.messageId, t.userId] })],
 );
 
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: serial("id").primaryKey(),
+    userId: uid("user_id"),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: ts("created_at"),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId, t.createdAt)],
+);
+
+export const groupConversations = pgTable(
+  "group_conversations",
+  {
+    id: serial("id").primaryKey(),
+    title: text("title").notNull().default(""),
+    avatarUrl: text("avatar_url"),
+    createdBy: uid("created_by"),
+    createdAt: ts("created_at"),
+    updatedAt: ts("updated_at"),
+  },
+  (t) => [index("group_conversations_created_idx").on(t.createdBy, t.updatedAt)],
+);
+
+export const groupMembers = pgTable(
+  "group_members",
+  {
+    groupId: integer("group_id").notNull().references(() => groupConversations.id, { onDelete: "cascade" }),
+    userId: uid("user_id"),
+    role: text("role").notNull().default("member"),
+    joinedAt: ts("joined_at"),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index("group_members_user_idx").on(t.userId, t.groupId)],
+);
+
+export const groupMessages = pgTable(
+  "group_messages",
+  {
+    id: serial("id").primaryKey(),
+    groupId: integer("group_id").notNull().references(() => groupConversations.id, { onDelete: "cascade" }),
+    senderId: uid("sender_id"),
+    kind: text("kind").notNull().default("text"),
+    body: text("body").notNull().default(""),
+    mediaUrl: text("media_url"),
+    postId: integer("post_id"),
+    createdAt: ts("created_at"),
+  },
+  (t) => [index("group_messages_group_idx").on(t.groupId, t.id)],
+);
+
+export const groupMessageReactions = pgTable(
+  "group_message_reactions",
+  {
+    messageId: integer("message_id").notNull().references(() => groupMessages.id, { onDelete: "cascade" }),
+    userId: uid("user_id"),
+    emoji: text("emoji").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.userId] })],
+);
+
+export const groupMessageReads = pgTable(
+  "group_message_reads",
+  {
+    messageId: integer("message_id").notNull().references(() => groupMessages.id, { onDelete: "cascade" }),
+    userId: uid("user_id"),
+    readAt: ts("read_at"),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.userId] }), index("group_message_reads_user_idx").on(t.userId, t.messageId)],
+);
+
 export const notes = pgTable(
   "notes",
   {
