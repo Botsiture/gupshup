@@ -467,6 +467,7 @@ function Thread({ chatId, chat, onBack, onChanged }: { chatId: number; chat: Cha
   const router = useRouter();
   const isGroup = chat.isGroup === true;
   const requestPending = !isGroup && chat.requestStatus === "pending";
+  const requestDeclined = !isGroup && chat.requestStatus === "declined";
   const groupId = Math.abs(chatId);
   const [groupDetails, setGroupDetails] = useState(false);
   const [actionMsg, setActionMsg] = useState<MessageDTO | null>(null);
@@ -773,7 +774,15 @@ function Thread({ chatId, chat, onBack, onChanged }: { chatId: number; chat: Cha
         )}
         {typing && <div className="typing" aria-label="typing"><i /><i /><i /></div>}
       </div>
-      {!requestPending && (
+      {requestDeclined && (
+        <section className="message-request-banner" aria-label="Declined message request">
+          <div>
+            <b>Message request declined</b>
+            <p className="sub">This conversation cannot receive new messages.</p>
+          </div>
+        </section>
+      )}
+      {!requestPending && !requestDeclined && (
         <form className="composer" onSubmit={sendText}>
           <button type="button" className="ib" aria-label="Send photo" onClick={() => file.current?.click()}><Icon n="image" /></button>
           <input ref={file} type="file" hidden accept="image/*,video/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f); e.target.value = ""; }} />
