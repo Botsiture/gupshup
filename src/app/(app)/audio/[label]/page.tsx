@@ -62,7 +62,7 @@ export default function AudioPage() {
         </span>
         <div className="audio-hero-copy">
           <h1>{displayTitle}</h1>
-          <p className="sub">{meta ? `${meta.count ?? items.length} reels using this audio` : "Loading audio…"}</p>
+          <p className="sub">{meta ? `${meta.count ?? items.length} clips using this audio` : "Loading audio…"}</p>
         </div>
         <div className="audio-hero-actions">
           <button type="button" className={"audio-action" + (saved ? " saved" : "")} aria-label={saved ? "Remove saved audio" : "Save audio"} aria-pressed={saved} onClick={() => void toggleSave()}>
@@ -74,7 +74,7 @@ export default function AudioPage() {
         </div>
       </header>
       <button className="btn lime audio-use-button" type="button" disabled={loading || !sourceUrl} onClick={useAudio}>Use audio</button>
-      {loading ? <Spinner /> : error ? <Empty icon="play" title="Could not load this audio" sub="Please try again." /> : items.length === 0 ? <Empty icon="play" title="No reels with this audio yet" sub="Use this audio in your own clip to appear here." /> : <PostGrid items={items} mosaic />}
+      {loading ? <Spinner /> : error ? <Empty icon="play" title="Could not load this audio" sub="Please try again." /> : items.length === 0 ? <Empty icon="play" title="No Clips with this audio yet" sub="Use this audio in your own clip to appear here." /> : <PostGrid items={items} mosaic />}
       {hasMore && <div ref={sentinel} className="audio-more"><Spinner /></div>}
     </div>
   );
