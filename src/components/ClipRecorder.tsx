@@ -13,7 +13,7 @@ const WASM_PATH = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wa
 const FACE_MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 type Point = { x: number; y: number };
 
-function drawFaceEffect(ctx: CanvasRenderingContext2D, points: Point[], effect: Exclude<ARFilter, "none">, draw: { x: number; y: number; width: number; height: number }, faceWidth: number) {
+function drawFaceEffect(ctx: CanvasRenderingContext2D, points: Point[], effect: Exclude<ARFilter, "none">, draw: { x: number; y: number; width: number; height: number }) {
   const point = (index: number): Point => ({
     x: draw.x + points[index].x * draw.width,
     y: draw.y + points[index].y * draw.height,
@@ -128,7 +128,7 @@ function drawFaceEffect(ctx: CanvasRenderingContext2D, points: Point[], effect: 
     ctx.fill();
   }
   ctx.restore();
-  void faceWidth;
+ 
 }
 
 export default function ClipRecorder({ audioUrl, audioLabel, onRecorded, mode = "clip" }: {
@@ -293,7 +293,7 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded, mode = 
         if (filter !== "none" && lastFace) {
           drawFaceEffect(context, lastFace, filter, {
             x: offsetX, y: offsetY, width: drawWidth, height: drawHeight,
-          }, outputWidth);
+          });
         }
         context.restore();
       }
