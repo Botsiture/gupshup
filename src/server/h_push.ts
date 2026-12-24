@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { pushSubscriptions } from "@/db/schema";
 import { HttpError } from "./q";
@@ -38,6 +38,9 @@ route("POST", "/push/subscriptions", async (c) => {
 route("DELETE", "/push/subscriptions", async (c) => {
   const endpoint = typeof c.body.endpoint === "string" ? c.body.endpoint.trim() : "";
   if (!endpoint) throw new HttpError(400, "Push endpoint is required.");
-  await db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, c.me.id));
+  await db.delete(pushSubscriptions).where(and(
+    eq(pushSubscriptions.userId, c.me.id),
+    eq(pushSubscriptions.endpoint, endpoint),
+  ));
   return { ok: true };
 });
