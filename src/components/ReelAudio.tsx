@@ -73,7 +73,7 @@ export function ReelAudioButton({
     try {
       if (action === "not-interested") {
         await api(`/posts/${postId}/not-interested`, { body: {} });
-        app.toast("We'll show you fewer reels like this");
+        app.toast("We'll show you fewer Clips like this");
         window.dispatchEvent(new Event("gs:posted"));
         setOpen(false);
         onNavigate?.();
@@ -100,7 +100,7 @@ export function ReelAudioButton({
       <button
         type="button"
         className={"ra-btn" + (open ? " is-open" : "")}
-        aria-label={open ? "Close reel options" : `More options for ${audioName(label, owner)}`}
+        aria-label={open ? "Close Clip options" : `More options for ${audioName(label, owner)}`}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((value) => !value)}
@@ -112,7 +112,7 @@ export function ReelAudioButton({
       </button>
       {open && (
         <div className="ra-menu-backdrop" role="presentation" onClick={() => setOpen(false)}>
-          <section className="ra-menu-sheet" role="dialog" aria-label="Reel options" onClick={(event) => event.stopPropagation()}>
+          <section className="ra-menu-sheet" role="dialog" aria-label="Clip options" onClick={(event) => event.stopPropagation()}>
             <div className="ra-menu-handle" />
             <div className="ra-menu-audio">
               {thumbnailUrl ? <img src={thumbnailUrl} alt="" /> : <span className="ra-menu-fallback">♫</span>}
