@@ -19,6 +19,9 @@ UI "Pulse · Liquid Glass Dashboard" ke design par bana hai: animated colour blo
 | **Comments** | Replies (threaded), comment likes, delete (own / post owner), mentions |
 | **Explore & Search** | Mosaic grid, trending tags, suggestions, live search (people + tags), recent searches, `⌘K` / `/` shortcut, hashtag pages |
 | **Messages** | One-to-one DMs and group chats (up to 32 members), group admins, add/remove/leave members, text/photo/video messages, reactions, unread counts, read tracking, seen receipts, post/audio sharing in DMs, unsend, typing indicator and vibe replies |
+| **Live rooms** | Host-to-viewer WebRTC video/audio broadcast with signalling, live links, viewer count and up to 4 concurrent viewers |
+| **Shopping links** | Product tags on posts and clips with product name, optional price and secure external seller URL; checkout remains on the seller site |
+| **Push notifications** | Web Push for supported browsers and installed PWAs, with VAPID encryption and per-device subscription management |
 | **Activity** | Likes, comments, replies, mentions, follows, follow requests (confirm / delete), unread badge |
 | **Profile** | Stats, followers/following lists, Posts / Clips / Saved / Tagged tabs, bio links, verified badge, private accounts, follow requests |
 | **Safety** | Private account, block / unblock, report, hide like counts, comments off |
@@ -88,7 +91,7 @@ git push -u origin main
 - Seed images/videos Pexels se aate hain (internet chahiye). Apni uploads local `uploads/` me rehti hain — production me persistent disk / S3-style storage use karo.
 - Group chats are available after applying `supabase/migrations/20261224010000_group_chats.sql`. Local development can create the same tables from `src/db/schema.ts` with `npm run db:push`.
 - Web Push notifications support browsers/PWAs. Apply `supabase/migrations/20261224020000_web_push.sql`, run `npm run generate:vapid-keys`, and configure `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_JWK`, and `WEB_PUSH_SUBJECT` as encrypted server-side environment variables. The private JWK must never be exposed to client code. Native iOS/Android push (APNs/FCM) is separate and not included.
-- Shoppable post/clip product tags with external seller links are available; in-app product catalogs, checkout and payment processing are not implemented. Live video broadcasting and AR face filters are not implemented yet.
+- Shoppable post/clip product tags with external seller links are available; in-app product catalogs, checkout and payment processing are not implemented. AR face-tracking filters and in-app shopping catalog/checkout are not implemented yet.
 - Chat/notifications polling se update hote hain (2.5s chat, 12s counts) — simple aur reliable.
 
 
