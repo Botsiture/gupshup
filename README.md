@@ -86,7 +86,7 @@ git push -u origin main
 ## ⚠️ Notes
 
 - Seed images/videos Pexels se aate hain (internet chahiye). Apni uploads local `uploads/` me rehti hain — production me persistent disk / S3-style storage use karo.
-- Group chats are available after the latest schema is applied with `npm run db:push`. Live video broadcasting, AR filters and shopping integrations are not implemented yet. Browser notifications are permission-based; server push delivery (Web Push / APNs) is not implemented yet.
+- Group chats are available after applying `supabase/migrations/20261224010000_group_chats.sql`. Local development can create the same tables from `src/db/schema.ts` with `npm run db:push`. Live video broadcasting, AR filters and shopping integrations are not implemented yet. Browser notifications are permission-based; server push delivery (Web Push / APNs) is not implemented yet.
 - Chat/notifications polling se update hote hain (2.5s chat, 12s counts) — simple aur reliable.
 
 
