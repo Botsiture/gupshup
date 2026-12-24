@@ -278,7 +278,18 @@ function GroupDetails({ groupId, onClose, onLeave }: { groupId: number; onClose:
     setIsAdmin(data.group.isAdmin);
     setMembers(data.members);
   }, [groupId]);
-  useEffect(() => { void load().catch((e) => toast((e as Error).message)); }, [load, toast]);
+  useEffect(() => {
+    let alive = true;
+    api<{ group: { title: string; isAdmin: boolean }; members: GroupMemberDTO[] }>("/groups/" + groupId)
+      .then((data) => {
+        if (!alive) return;
+        setTitle(data.group.title);
+        setIsAdmin(data.group.isAdmin);
+        setMembers(data.members);
+      })
+      .catch((error) => { if (alive) toast((error as Error).message); });
+    return () => { alive = false; };
+  }, [groupId, toast]);
   useEffect(() => {
     let alive = true;
     if (!query.trim()) return;
