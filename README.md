@@ -12,9 +12,9 @@ UI "Pulse · Liquid Glass Dashboard" ke design par bana hai: animated colour blo
 | --- | --- |
 | **Auth** | Signup / login / logout, secure httpOnly session cookie, scrypt password hashing |
 | **Feed** | Infinite scroll, multi-photo/video carousel (swipe), double-tap like + heart burst, save, share, caption `#hashtags` `@mentions` `links`, filters, location |
-| **Vibes (stories)** | 24h vibes, seen/unseen rings, progress bars, tap/hold/keys navigation, reply via DM, like, viewers list, photo / video / text-gradient vibes, delete |
+| **Vibes (stories)** | 24h vibes, seen/unseen rings, progress bars, tap/hold/keys navigation, camera recording with face-tracked AR effects, reply via DM, like, viewers list, photo / video / text-gradient vibes, delete |
 | **Highlights** | Purani vibes se profile highlights banao / hatao |
-| **Clips (reels)** | Vertical snap-scroll, autoplay-in-view, mute toggle, double-tap like, progress bar, follow, comments, share |
+| **Clips (reels)** | Vertical snap-scroll, autoplay-in-view, mute toggle, double-tap like, progress bar, on-device face-tracked AR effects (shades, cat ears, puppy), follow, comments, share |
 | **Create** | Post (10 tak photos/videos, drag & drop, filters, caption, location, hide likes, comments off), Vibe, Clip — client-side image compression + upload progress |
 | **Comments** | Replies (threaded), comment likes, delete (own / post owner), mentions |
 | **Explore & Search** | Mosaic grid, trending tags, suggestions, live search (people + tags), recent searches, `⌘K` / `/` shortcut, hashtag pages |
@@ -91,7 +91,7 @@ git push -u origin main
 - Seed images/videos Pexels se aate hain (internet chahiye). Apni uploads local `uploads/` me rehti hain — production me persistent disk / S3-style storage use karo.
 - Group chats are available after applying `supabase/migrations/20261224010000_group_chats.sql`. Local development can create the same tables from `src/db/schema.ts` with `npm run db:push`.
 - Web Push notifications support browsers/PWAs. Apply `supabase/migrations/20261224020000_web_push.sql`, run `npm run generate:vapid-keys`, and configure `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_JWK`, and `WEB_PUSH_SUBJECT` as encrypted server-side environment variables. The private JWK must never be exposed to client code. Native iOS/Android push (APNs/FCM) is separate and not included.
-- Shoppable post/clip product tags with external seller links are available; in-app product catalogs, checkout and payment processing are not implemented. AR face-tracking filters and in-app shopping catalog/checkout are not implemented yet.
+- Shoppable post/clip product tags with external seller links are available; in-app product catalogs, checkout and payment processing are not implemented. Advanced third-party AR lenses/face beautification and in-app shopping catalog/checkout/payment processing are not implemented. Face-effect tracking runs on-device; the MediaPipe package may send usage/performance metrics as described in its [privacy notice](https://goo.gle/mediapipe-privacy).
 - Chat/notifications polling se update hote hain (2.5s chat, 12s counts) — simple aur reliable.
 
 
