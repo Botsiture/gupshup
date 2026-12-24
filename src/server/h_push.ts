@@ -20,8 +20,17 @@ route("POST", "/push/subscriptions", async (c) => {
   let parsed: URL;
   try { parsed = new URL(endpoint); }
   catch { throw new HttpError(400, "Invalid push subscription endpoint."); }
-  if (parsed.protocol !== "https:" || !parsed.hostname || endpoint.length > 2048) {
-    throw new HttpError(400, "Invalid push subscription endpoint.");
+  const host = parsed.hostname.toLowerCase();
+  const allowedPushHost =
+    host === "fcm.googleapis.com" ||
+    host === "push.services.mozilla.com" ||
+    host.endsWith(".push.services.mozilla.com") ||
+    host === "web.push.apple.com" ||
+    host.endsWith(".push.apple.com") ||
+    host.endsWith(".notify.windows.com");
+  if (parsed.protocol !== "https:" || !parsed.hostname || endpoint.length > 2048 ||
+      parsed.username || parsed.password || !allowedPushHost) {
+    throw new HttpError(400, "Unsupported push service endpoint.");
   }
   if (!/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,32}$/.test(auth)) {
     throw new HttpError(400, "Invalid push subscription keys.");
