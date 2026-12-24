@@ -892,7 +892,7 @@ function MessagesInner() {
                   a.id !== b.id || a.name !== b.name || a.username !== b.username || a.avatarUrl !== b.avatarUrl ||
                   a.verified !== b.verified || a.body !== b.body || a.kind !== b.kind || a.lastSender !== b.lastSender ||
                   a.lastAt !== b.lastAt || a.unread !== b.unread || a.hasStory !== b.hasStory ||
-                  a.rel !== b.rel || a.theyFollow !== b.theyFollow
+                  a.rel !== b.rel || a.theyFollow !== b.theyFollow || a.isGroup !== b.isGroup || a.memberCount !== b.memberCount
                 ) {
                   same = false;
                   break;
