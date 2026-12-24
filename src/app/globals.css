@@ -1987,3 +1987,7 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
 .clip-recorder-hint{min-width:0;flex:1;color:var(--mu);font-size:11px;text-align:right}
 .clip-recorder-error{font-size:11px;margin:0}
 .audio-mode .top,.settings-mode .top{display:none!important}
+
+/* Group conversation identity and sender labels; no bottom-tab sizing changes. */
+.group-chat-avatar{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:15px;color:var(--tx);background:color-mix(in srgb,var(--lime) 18%,var(--card));border:1px solid color-mix(in srgb,var(--lime) 28%,transparent)}
+.group-sender{display:block;margin:0 0 4px 12px;font-size:10px;font-weight:650;letter-spacing:.01em}
