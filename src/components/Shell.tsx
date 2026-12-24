@@ -215,7 +215,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
           : p.startsWith("/clips") ? 2
             : p.startsWith("/messages") ? 3
               : /^\/[^/]+\/?$/.test(p) && !["/explore", "/messages", "/activity", "/settings"].includes(p) ? 4 : -1;
-    const blocked = "input,textarea,select,[contenteditable='true'],[data-profile-tabs-swipe],[data-swipe-locked],.tray,.notes-track,.notes-tray,.thumbs,.creator-shell,.call-overlay,.live-studio,.hub-ov,.ov,.sv,.pm-menu,.menu,.search,.inbox-chips";
+    const blocked = "input,textarea,select,[contenteditable='true'],[data-profile-tabs-swipe],[data-swipe-locked],.tray,.notes-track,.notes-tray,.thumbs,.creator-shell,.call-overlay,.live-studio,.hub-ov,.ov,.sv,.pm-menu,.menu,.search,.inbox-chips,.cl-s,.chat-person";
     type Gesture = {
       startX: number;
       startY: number;
