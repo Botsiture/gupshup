@@ -11,7 +11,7 @@ export default function PrivacyPage() {
       <Link href="/login" className="privacy-back">← Back to Pinclips</Link>
       <header className="privacy-head">
         <img src="/pixora-brand.jpg" alt="Pinclips" width={42} height={42} />
-        <div><h1>Privacy Policy</h1><p className="sub">Last updated: 19 December 2026</p></div>
+        <div><h1>Privacy Policy</h1><p className="sub">Last updated: 24 December 2026</p></div>
       </header>
       <section className="privacy-card">
         <p>This policy explains how Pinclips handles information when you create an account and use the social features on the service. It describes the information the app is designed to process; actual handling may also depend on the hosting and infrastructure providers used to operate Pinclips.</p>
@@ -23,20 +23,23 @@ export default function PrivacyPage() {
           <li><b>Google sign-in:</b> if you choose Google, Pinclips receives your Google account identifier, verified email address and the profile name returned during sign-in.</li>
           <li><b>Content you share:</b> profile details, photos, videos, stories, clips, captions, comments, messages and other content you choose to submit.</li>
           <li><b>Activity and preferences:</b> likes, follows, saves, story views, notifications, privacy settings, reports and related interactions needed to run the features.</li>
+          <li><b>Push notification registration:</b> when you enable browser notifications, Pinclips stores that browser's push-service endpoint and the subscription's encryption keys so it can deliver notifications to that device. You can disable notifications from Settings; the browser may also provide separate permission controls.</li>
           <li><b>Session and technical data:</b> authentication session information and basic request data needed to keep the service secure and functioning.</li>
         </ul>
       </section>
       <section className="privacy-card">
         <h2>2. How information is used</h2>
-        <p>Pinclips uses this information to create and secure accounts, display profiles and shared content, deliver messages and notifications, operate social features, apply your privacy settings, investigate reports and troubleshoot or protect the service.</p>
+        <p>Pinclips uses this information to create and secure accounts, display profiles and shared content, deliver messages and notifications, operate social features, apply your privacy settings, investigate reports and troubleshoot or protect the service. Push subscription information is used only to route notifications to a browser/device that has opted in.</p>
       </section>
       <section className="privacy-card">
         <h2>3. Content visibility and controls</h2>
         <p>Information you publish may be visible to other users according to the audience and privacy settings available in the app. Messages and interactions are processed to provide their respective features. Review your audience settings before sharing personal or sensitive content.</p>
       </section>
       <section className="privacy-card">
-        <h2>4. Service providers</h2>
-        <p>Pinclips relies on infrastructure and service providers to host the app, process authentication, store data and deliver the service. When you use Google sign-in, Google processes the authentication request under Google&apos;s own terms and privacy policy. Providers process information as needed to provide their services.</p>
+        <h2>4. Service providers and connected features</h2>
+        <p>Pinclips relies on infrastructure and service providers to host the app, process authentication, store data and deliver the service. When you use Google sign-in, Google processes the authentication request under Google&apos;s own terms and privacy policy. Browser push notifications are routed through the push service selected by your browser; notification payloads are encrypted before delivery, while the push service necessarily receives routing information such as the subscription endpoint.</p>
+        <p>Camera face effects use MediaPipe code and model assets loaded from third-party hosting. Face landmarks are processed locally in your browser to draw the effect; a recorded photo or video is uploaded only when you choose to submit it as content. Review the <a href="https://goo.gle/mediapipe-privacy" target="_blank" rel="noreferrer">MediaPipe privacy notice</a> for information about that provider's own handling of technical or usage data.</p>
+        <p>Product tags open external seller websites. Those sites are not operated by Pinclips and their own privacy policies and terms apply after you leave Pinclips.</p>
       </section>
       <section className="privacy-card">
         <h2>5. Security and retention</h2>
