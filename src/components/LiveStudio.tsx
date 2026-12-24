@@ -68,6 +68,7 @@ export default function LiveStudio({ onClose }: { onClose: () => void }) {
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (video.current) video.current.srcObject = null;
+    setCameraReady(false);
     setRoomId(null);
     setViewerCount(0);
     setStatus("idle");
