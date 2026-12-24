@@ -98,6 +98,9 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
     setCaption("");
     setLocation("");
     setExternalLink("");
+    setProductName("");
+    setProductPrice("");
+    setProductUrl("");
     setFilter("none");
     setCommentsOff(false);
     setHideLikes(false);
