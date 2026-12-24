@@ -294,7 +294,7 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
 
   if (tab === "live") {
     return (
-      <Modal onClose={onClose} width={720} title="Create">
+      <Modal onClose={onClose} width={720} title="Create" className="creator-fullscreen">
         <div className="creator-shell creator-live">
           <LiveStudio onClose={onClose} />
           <nav className="creator-modebar" aria-label="Create mode">
@@ -321,7 +321,7 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
   };
 
   return (
-    <Modal onClose={goBackStep} width={720} title="Create">
+    <Modal onClose={goBackStep} width={720} title="Create" className="creator-fullscreen">
       <div className={"creator-shell creator-" + step}>
         <header className="creator-header">
           <button className="ib" type="button" onClick={goBackStep} aria-label={step === "camera" ? "Close" : "Back"}>
@@ -332,7 +332,14 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
         </header>
 
         {step === "camera" && (
-          <div className="creator-camera">
+          <div className="creator-camera"
+            onTouchStart={(event) => { (event.currentTarget as HTMLDivElement).dataset.touchY = String(event.touches[0]?.clientY ?? 0); }}
+            onTouchEnd={(event) => {
+              const start = Number((event.currentTarget as HTMLDivElement).dataset.touchY || 0);
+              const end = event.changedTouches[0]?.clientY ?? start;
+              if (start - end > 65) input.current?.click();
+            }}
+          >
             <div className="creator-camera-preview">
               {tab === "vibe" ? <ClipRecorder key="story" mode="story" onRecorded={(file) => { void addFiles([file]); }} /> :
                tab === "clip" ? <ClipRecorder key="clip" audioUrl={initialAudio?.url} audioLabel={initialAudio?.label} onRecorded={(file) => { void addFiles([file]); }} /> :
