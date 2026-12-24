@@ -70,6 +70,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END \$\$;"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END \$\$;"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261224010000_group_chats.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261224020000_web_push.sql
 
       - name: Check Supabase Edge Function types
         run: deno check --no-config supabase/functions/pixora-media/index.ts
