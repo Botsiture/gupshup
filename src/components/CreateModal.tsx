@@ -193,6 +193,19 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
   const upload = async () => {
     if (busy) return;
     if (tab === "live") return;
+    const hasProductDetails = !!(productName.trim() || productPrice.trim() || productUrl.trim());
+    if (tab !== "vibe" && hasProductDetails) {
+      if (!productName.trim() || !productUrl.trim()) {
+        setErr("A product name and secure product URL are both required.");
+        return;
+      }
+      try {
+        if (new URL(productUrl.trim()).protocol !== "https:") throw new Error("Use an HTTPS product URL.");
+      } catch {
+        setErr("Enter a valid HTTPS product URL.");
+        return;
+      }
+    }
     setBusy(true);
     setErr("");
     setProg(0);
