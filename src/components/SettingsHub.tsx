@@ -887,14 +887,14 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
                   value={savedTab}
                   onValueChange={(value) => setSavedTab(value as "reels" | "audio")}
                   options={[
-                    { value: "reels", label: "Reels" },
+                    { value: "reels", label: "Clips" },
                     { value: "audio", label: "Audio" },
                   ]}
                 />
               </div>
               {savedTab === "reels" ? (
                 !saved ? <Spinner /> : saved.length === 0
-                  ? <p className="sh-empty">Your saved reels will appear here.</p>
+                  ? <p className="sh-empty">Your saved Clips will appear here.</p>
                   : <PostGrid items={saved} />
               ) : (
                 !savedAudios ? <Spinner /> : savedAudios.length === 0
@@ -906,7 +906,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
                             <Avatar u={{ username: audio.username, name: audio.name, avatarUrl: audio.avatarUrl }} size={42} />
                             <div className="sh-tx">
                               <b>{audio.title}</b>
-                              <small>{audio.count} {audio.count === 1 ? "reel" : "reels"} using this audio</small>
+                              <small>{audio.count} {audio.count === 1 ? "clip" : "clips"} using this audio</small>
                             </div>
                           </Link>
                           <button
