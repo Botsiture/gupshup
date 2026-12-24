@@ -135,7 +135,7 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded, mode = 
   audioUrl?: string;
   audioLabel?: string;
   onRecorded: (file: File) => void;
-  mode?: "clip" | "story";
+  mode?: "clip" | "story" | "post";
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -152,6 +152,7 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded, mode = 
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<ARFilter>("none");
+  const [captureMode, setCaptureMode] = useState<"photo" | "video">(() => mode === "clip" ? "video" : "photo");
   const [arStatus, setArStatus] = useState<"loading" | "ready" | "unavailable">("loading");
   const timer = useRef<number | null>(null);
   const cancelled = useRef(false);
@@ -304,6 +305,19 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded, mode = 
     return () => window.cancelAnimationFrame(frame);
   }, [stream, facing, filter, arStatus]);
 
+  const takePhoto = () => {
+    const output = canvas.current;
+    if (!output || !stream || recording) return;
+    output.toBlob((blob) => {
+      if (!blob) {
+        setError("Couldn't capture this photo. Please try again.");
+        return;
+      }
+      const name = mode === "story" ? "story-photo.jpg" : "post-photo.jpg";
+      onRecorded(new File([blob], name, { type: "image/jpeg" }));
+    }, "image/jpeg", 0.94);
+  };
+
   const startRecording = async () => {
     if (!stream || recording) return;
     setError("");
@@ -353,7 +367,7 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded, mode = 
         const blob = new Blob(chunks.current, { type });
         const extension = type.includes("mp4") ? "mp4" : "webm";
         if (blob.size && !cancelled.current) {
-          onRecorded(new File([blob], mode === "story" ? "story-recording." + extension : "reel-recording." + extension, { type }));
+          onRecorded(new File([blob], mode === "story" ? "story-recording." + extension : mode === "post" ? "post-recording." + extension : "clip-recording." + extension, { type }));
         }
         trackElement.current?.pause();
         trackElement.current = null;
@@ -411,6 +425,12 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded, mode = 
         <span className="clip-recorder-ar-status">{arStatus === "loading" ? "Loading AR effects…" : arStatus === "ready" ? "Face tracking ready" : "AR offline · camera still works"}</span>
         <span className="clip-recorder-ar-privacy">Face frames processed on this device</span>
       </div>
+      {mode !== "clip" && (
+        <div className="clip-recorder-capture-modes" role="group" aria-label="Capture mode">
+          <button type="button" className={captureMode === "photo" ? "on" : ""} aria-pressed={captureMode === "photo"} onClick={() => setCaptureMode("photo")}>Photo</button>
+          <button type="button" className={captureMode === "video" ? "on" : ""} aria-pressed={captureMode === "video"} onClick={() => setCaptureMode("video")}>Video</button>
+        </div>
+      )}
       <div className="clip-recorder-filters" role="group" aria-label="AR face effects">
         {FILTERS.map((item) => (
           <button key={item.id} type="button" className={filter === item.id ? "on" : ""} aria-pressed={filter === item.id} disabled={item.id !== "none" && arStatus !== "ready"} onClick={() => setFilter(item.id)}>
@@ -423,8 +443,10 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded, mode = 
         <button type="button" className="creator-fit-button" onClick={() => void switchCamera()} disabled={!stream || recording} aria-label="Switch camera"><Icon n="refresh-cw" /> Flip</button>
         {recording
           ? <button type="button" className="clip-recorder-stop" onClick={stopRecording} aria-label="Stop recording"><span /></button>
-          : <button type="button" className="clip-recorder-start" onClick={() => stream ? void startRecording() : void startCamera()} disabled={false} aria-label="Start recording"><span /></button>}
-        <span className="clip-recorder-hint">{recording ? "Tap to finish" : mode === "story" ? "Record a story · up to 60s" : audioUrl ? "Audio + microphone" : "Microphone on"}</span>
+          : captureMode === "photo"
+            ? <button type="button" className="clip-recorder-start clip-recorder-photo" onClick={takePhoto} disabled={!stream} aria-label="Take photo"><span /></button>
+            : <button type="button" className="clip-recorder-start" onClick={() => stream ? void startRecording() : void startCamera()} disabled={false} aria-label="Start recording"><span /></button>}
+        <span className="clip-recorder-hint">{recording ? "Tap to finish" : captureMode === "photo" ? "Tap to take a photo" : mode === "story" ? "Record a story · up to 60s" : audioUrl ? "Audio + microphone" : "Record a Clip · up to 60s"}</span>
       </div>
     </div>
   );
