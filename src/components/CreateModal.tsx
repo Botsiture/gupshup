@@ -41,6 +41,9 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
   const [caption, setCaption] = useState("");
   const [location, setLocation] = useState("");
   const [externalLink, setExternalLink] = useState("");
+  const [productName, setProductName] = useState("");
+  const [productPrice, setProductPrice] = useState("");
+  const [productUrl, setProductUrl] = useState("");
   const [filter, setFilter] = useState("none");
   const [commentsOff, setCommentsOff] = useState(() => app.me.settings?.allowComments === false);
   const [hideLikes, setHideLikes] = useState(false);
@@ -228,6 +231,7 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
       const metadata = {
         audience,
         externalLink,
+        productTag: productName.trim() && productUrl.trim() ? { name: productName.trim(), price: productPrice.trim(), url: productUrl.trim() } : null,
         aiLabel,
         hideShareCount,
         prompt,
@@ -384,6 +388,16 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
                 <>
                   <label className="creator-field"><b><Icon n="pin" size={14} /> Add location</b><input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Where was this taken?" maxLength={80} /></label>
                   <label className="creator-field"><b><Icon n="link" size={14} /> Add link</b><input value={externalLink} onChange={(event) => setExternalLink(event.target.value)} placeholder="https://example.com" maxLength={500} /></label>
+                  <div className="creator-field">
+                    <b><Icon n="shopping-bag" size={14} /> Tag a product</b>
+                    <input value={productName} onChange={(event) => setProductName(event.target.value)} placeholder="Product name" maxLength={80} />
+                    <div className="creator-product-row">
+                      <input value={productPrice} onChange={(event) => setProductPrice(event.target.value)} placeholder="Price (optional)" maxLength={40} />
+                      <input value={productUrl} onChange={(event) => setProductUrl(event.target.value)} placeholder="Secure product URL (https://…)" maxLength={500} />
+                    </div>
+                    <small className="sub">People can open your external store. Pinclips doesn't process payments.</small>
+                    {productName.trim() && productUrl.trim() && <button type="button" className="creator-text-button" onClick={() => { setProductName(""); setProductPrice(""); setProductUrl(""); }}>Remove product tag</button>}
+                  </div>
                   <div className="creator-field">
                     <b><Icon n="at" size={14} /> Tag people</b>
                     <input value={tagQuery} onChange={(event) => setTagQuery(event.target.value)} placeholder="Search usernames…" />
