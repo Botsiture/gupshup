@@ -229,6 +229,7 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded, mode = 
   }, [facing, stopCamera]);
 
   useEffect(() => {
+    const videoElement = video.current;
     cancelled.current = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- camera permission and stream setup synchronize with browser media APIs.
     void startCamera(facing);
@@ -243,7 +244,7 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded, mode = 
       canvasStreamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
       canvasStreamRef.current = null;
-      if (video.current) video.current.srcObject = null;
+      if (videoElement) videoElement.srcObject = null;
     };
   // Camera should be opened once when this recorder mounts.
   // eslint-disable-next-line react-hooks/exhaustive-deps
