@@ -411,7 +411,7 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
                       <input value={productPrice} onChange={(event) => setProductPrice(event.target.value)} placeholder="Price (optional)" maxLength={40} />
                       <input value={productUrl} onChange={(event) => setProductUrl(event.target.value)} placeholder="Secure product URL (https://…)" maxLength={500} />
                     </div>
-                    <small className="sub">People can open your external store. Pinclips doesn't process payments.</small>
+                    <small className="sub">People can open your external store. Pinclips doesn&apos;t process payments.</small>
                     {productName.trim() && productUrl.trim() && <button type="button" className="creator-text-button" onClick={() => { setProductName(""); setProductPrice(""); setProductUrl(""); }}>Remove product tag</button>}
                   </div>
                   <div className="creator-field">
