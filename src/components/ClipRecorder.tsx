@@ -253,7 +253,7 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded, mode = 
     const element = video.current;
     const output = canvas.current;
     const context = output?.getContext("2d", { alpha: false });
-    if (!element || !output || !context) return;
+    if (!element || !output || !context || !stream) return;
     let frame = 0;
     let lastDetectAt = 0;
     let lastVideoTime = -1;
@@ -408,6 +408,7 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded, mode = 
         {recording && <span className="clip-recorder-live"><i /> REC · 00:{String(seconds).padStart(2, "0")}</span>}
         {audioLabel && <span className="clip-recorder-audio"><Icon n="music" size={13} /> {audioLabel}</span>}
         <span className="clip-recorder-ar-status">{arStatus === "loading" ? "Loading AR effects…" : arStatus === "ready" ? "Face tracking ready" : "AR offline · camera still works"}</span>
+        <span className="clip-recorder-ar-privacy">Face frames processed on this device</span>
       </div>
       <div className="clip-recorder-filters" role="group" aria-label="AR face effects">
         {FILTERS.map((item) => (
