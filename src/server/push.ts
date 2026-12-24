@@ -120,7 +120,7 @@ async function encryptPayload(subscription: SubscriptionRow, payload: Uint8Array
   const prk = await hmac(salt, ikm);
   const cek = await hkdfExpand(prk, encoder.encode("Content-Encoding: aes128gcm\0"), 16);
   const nonce = await hkdfExpand(prk, encoder.encode("Content-Encoding: nonce\0"), 12);
-  const aesKey = await crypto.subtle.importKey("raw", cek, { name: "AES-GCM" }, false, ["encrypt"]);
+  const aesKey = await crypto.subtle.importKey("raw", toArrayBuffer(cek), { name: "AES-GCM" }, false, ["encrypt"]);
   const record = concat(payload, new Uint8Array([2]));
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
     { name: "AES-GCM", iv: toArrayBuffer(nonce), tagLength: 128 },
