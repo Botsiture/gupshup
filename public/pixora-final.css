@@ -343,3 +343,93 @@ body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv .mute{top:14px
 @keyframes raFadeIn{from{opacity:0}to{opacity:1}}
 @keyframes raSheetUp{from{transform:translateY(24px);opacity:.6}to{transform:translateY(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.ra-menu-wrap .ra-thumb,.ra-menu-lines,.ra-menu-lines i,.ra-menu-sheet,.ra-menu-backdrop{transition:none!important;animation:none!important}}
+
+
+/* --------------------------------------------------------------------------
+   Apple-native visual refinement (2026)
+   Intentionally does NOT target .side, .nav, .pill, or the mobile bottom bar.
+   Navigation geometry, icon sizing, active indicator and behavior remain unchanged.
+   -------------------------------------------------------------------------- */
+:root{
+  --apple-ease:cubic-bezier(.2,.8,.2,1);
+  --apple-glass:rgba(28,28,30,.76);
+  --apple-stroke:rgba(255,255,255,.105);
+  --apple-highlight:rgba(255,255,255,.075);
+}
+html,body{
+  -webkit-text-size-adjust:100%;
+  text-rendering:optimizeLegibility;
+  font-feature-settings:"kern" 1,"liga" 1;
+}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,system-ui,sans-serif;
+}
+/* Refined translucent page chrome; no changes to the existing tab bar. */
+.app main>.top,
+.app main>.home-top{
+  background:rgba(28,28,30,.72);
+  border:1px solid var(--apple-stroke);
+  box-shadow:0 8px 28px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.09);
+  -webkit-backdrop-filter:blur(28px) saturate(180%);
+  backdrop-filter:blur(28px) saturate(180%);
+}
+.app .top .ib,
+.app .top .feed-switch-btn{
+  transition:background .22s var(--apple-ease),transform .22s var(--apple-ease),opacity .22s ease;
+}
+.app .top .ib:active,
+.app .top .feed-switch-btn:active{transform:scale(.94)}
+/* iOS-like surfaces across content, without changing the bottom navigation. */
+.app #view .card,
+.app #view .lite,
+.app #view .glass{
+  border-color:var(--apple-stroke);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.075),0 8px 24px rgba(0,0,0,.14);
+}
+.app #view input:not([type=checkbox]):not([type=radio]),
+.app #view textarea,
+.app #view select,
+.app .search{
+  -webkit-appearance:none;
+  appearance:none;
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:14px;
+  background:rgba(118,118,128,.16);
+  color:var(--tx);
+  transition:border-color .2s ease,background .2s ease,box-shadow .2s ease;
+}
+.app #view input:focus,
+.app #view textarea:focus,
+.app #view select:focus,
+.app .search:focus-within{
+  border-color:rgba(var(--lr),.58);
+  background:rgba(118,118,128,.2);
+  box-shadow:0 0 0 3px rgba(var(--lr),.11);
+  outline:none;
+}
+.app #view .btn,
+.app #view button.btn,
+.app #view .ib{
+  transition:transform .2s var(--apple-ease),background .2s ease,border-color .2s ease,filter .2s ease;
+}
+.app #view .btn:active,
+.app #view button:active{transform:scale(.975)}
+/* Bottom sheets and dialogs use the softer iOS material treatment. */
+.ov,.sv,.hub-ov,.ra-menu-backdrop{
+  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  backdrop-filter:blur(18px) saturate(145%);
+}
+.sheet,.modal,.hub,.ra-menu-sheet{
+  border-color:rgba(255,255,255,.11);
+  box-shadow:0 -16px 52px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.08);
+}
+/* Safe-area spacing for app content only; preserve existing nav/tab-bar sizing. */
+@supports(padding:max(0px)){
+  .app #view{scroll-padding-top:max(8px,env(safe-area-inset-top));}
+}
+@media(hover:none){
+  .app #view button:hover{filter:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .app #view *, .app main>.top *{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
