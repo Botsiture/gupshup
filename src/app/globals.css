@@ -2011,3 +2011,6 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
 .clip-recorder-filters button{flex:none;padding:8px 12px;border:1px solid var(--ln);border-radius:999px;background:var(--card);color:var(--mu);font:inherit;font-size:11px}
 .clip-recorder-filters button.on{border-color:color-mix(in srgb,var(--lime) 70%,var(--ln));background:color-mix(in srgb,var(--lime) 17%,var(--card));color:var(--tx);font-weight:750}
 .clip-recorder-filters button:disabled{opacity:.45}
+
+.clip-recorder-ar-privacy{position:absolute;z-index:2;left:10px;bottom:10px;max-width:75%;padding:5px 8px;border-radius:99px;background:rgba(0,0,0,.48);color:rgba(255,255,255,.82);font-size:8px;pointer-events:none}
+.clip-recorder-ar-preview:has(.clip-recorder-audio) .clip-recorder-ar-privacy{bottom:49px}
