@@ -585,6 +585,11 @@ route("POST", "/chats/:id/calls", async (c) => {
     values (${chatId}, ${c.me.id}, ${chat.other}, ${mode}, 'ringing')
     returning id, caller_id as "callerId", callee_id as "calleeId", mode, status
   `);
+  await sendPushToUser(chat.other, {
+    title: c.me.name || c.me.username,
+    body: mode === "video" ? "Incoming video call." : "Incoming voice call.",
+    url: "/messages",
+  });
   return { call };
 });
 
