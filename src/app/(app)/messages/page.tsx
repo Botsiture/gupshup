@@ -208,6 +208,137 @@ function NewChat({ onPick, onClose }: { onPick: (id: number) => void; onClose: (
   );
 }
 
+
+type GroupMemberDTO = UserLite & { role: "admin" | "member"; joinedAt?: string };
+function CreateGroup({ onPick, onClose }: { onPick: (id: number) => void; onClose: () => void }) {
+  const { toast } = useApp();
+  const [title, setTitle] = useState("");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<UserLite[] | null>(null);
+  const [selected, setSelected] = useState<UserLite[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      const request = query.trim()
+        ? api<{ users: UserLite[] }>("/search?q=" + encodeURIComponent(query.trim())).then((d) => d.users)
+        : api<{ items: UserLite[] }>("/share/targets").then((d) => d.items);
+      request.then((items) => { if (alive) setResults(items.filter((u) => !selected.some((s) => s.id === u.id))); })
+        .catch(() => { if (alive) setResults([]); });
+    }, 180);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [query, selected]);
+  const create = async () => {
+    if (!selected.length || busy) return;
+    setBusy(true);
+    try {
+      const result = await api<{ id: number }>("/groups", { body: { title, userIds: selected.map((u) => u.id) } });
+      window.dispatchEvent(new Event("gs:chats"));
+      toast("Group created.");
+      onPick(result.id);
+      onClose();
+    } catch (error) {
+      toast((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal onClose={onClose} title="Create group" width={460}>
+      <div style={{ padding: "12px 16px", display: "grid", gap: 12 }}>
+        <input className="inp" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} placeholder="Group name (optional)" aria-label="Group name" />
+        <input className="inp" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search people to add…" aria-label="Search people to add" />
+        {selected.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+          {selected.map((u) => <button type="button" className="btn sm lime" key={u.id} onClick={() => setSelected((v) => v.filter((x) => x.id !== u.id))}>{u.username} ×</button>)}
+        </div>}
+        <div style={{ maxHeight: "42dvh", minHeight: 150, overflowY: "auto" }}>
+          {!results ? <Spinner /> : results.length === 0 ? <p className="sub" style={{ padding: 18, textAlign: "center" }}>No more people found.</p> : results.map((u) => (
+            <button type="button" className="li" key={u.id} style={{ width: "100%", textAlign: "left", border: 0, background: "transparent" }} onClick={() => setSelected((v) => [...v, u])}>
+              <Avatar u={u} size={40} /><span style={{ flex: 1 }}><b>{u.username}<VB show={u.verified} /></b><small>{u.name}</small></span><Icon n="plus-circle" size={18} />
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn lime" disabled={!selected.length || busy} onClick={() => void create()}>{busy ? "Creating…" : "Create group · " + selected.length + " selected"}</button>
+      </div>
+    </Modal>
+  );
+}
+
+function GroupDetails({ groupId, onClose, onLeave }: { groupId: number; onClose: () => void; onLeave: () => void }) {
+  const { me, toast } = useApp();
+  const [title, setTitle] = useState("");
+  const [members, setMembers] = useState<GroupMemberDTO[] | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<UserLite[]>([]);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const data = await api<{ group: { title: string; isAdmin: boolean }; members: GroupMemberDTO[] }>("/groups/" + groupId);
+    setTitle(data.group.title);
+    setIsAdmin(data.group.isAdmin);
+    setMembers(data.members);
+  }, [groupId]);
+  useEffect(() => { void load().catch((e) => toast((e as Error).message)); }, [load, toast]);
+  useEffect(() => {
+    let alive = true;
+    if (!query.trim()) return;
+    const timer = window.setTimeout(() => {
+      api<{ users: UserLite[] }>("/search?q=" + encodeURIComponent(query.trim()))
+        .then((d) => { if (alive) setResults(d.users.filter((u) => !members?.some((m) => m.id === u.id))); })
+        .catch(() => { if (alive) setResults([]); });
+    }, 180);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [query, members]);
+  const save = async () => {
+    try {
+      await api("/groups/" + groupId, { method: "PATCH", body: { title } });
+      toast("Group name updated.");
+      window.dispatchEvent(new Event("gs:chats"));
+    } catch (e) { toast((e as Error).message); }
+  };
+  const add = async (user: UserLite) => {
+    setBusy(true);
+    try {
+      await api("/groups/" + groupId + "/members", { body: { userIds: [user.id] } });
+      setQuery("");
+      await load();
+      toast("Added @" + user.username + ".");
+      window.dispatchEvent(new Event("gs:chats"));
+    } catch (e) { toast((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const remove = async (userId: number) => {
+    setBusy(true);
+    try {
+      await api("/groups/" + groupId + "/members/" + userId, { method: "DELETE" });
+      if (userId === me.id) { onClose(); onLeave(); return; }
+      await load();
+      window.dispatchEvent(new Event("gs:chats"));
+    } catch (e) { toast((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Modal onClose={onClose} title="Group details" width={460}>
+      <div style={{ padding: "12px 16px", display: "grid", gap: 12, maxHeight: "72dvh", overflowY: "auto" }}>
+        {isAdmin ? <div style={{ display: "flex", gap: 8 }}><input className="inp" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} aria-label="Group name" /><button className="btn lime" onClick={() => void save()}>Save</button></div> : <h3>{title}</h3>}
+        <b>Members · {members?.length ?? "…"}</b>
+        {!members ? <Spinner /> : members.map((u) => (
+          <div className="li" key={u.id}>
+            <Avatar u={u} size={38} />
+            <p style={{ flex: 1 }}><b>{u.name}</b><small>@{u.username} · {u.role}</small></p>
+            {(isAdmin || u.id === me.id) && <button type="button" className="btn sm" disabled={busy} onClick={() => void remove(u.id)}>{u.id === me.id ? "Leave" : "Remove"}</button>}
+          </div>
+        ))}
+        {isAdmin && <>
+          <b>Add people</b>
+          <input className="inp" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search people…" aria-label="Search group members" />
+          {results.map((u) => <button type="button" className="li" key={u.id} disabled={busy} onClick={() => void add(u)}><Avatar u={u} size={36} /><span style={{ flex: 1, textAlign: "left" }}><b>{u.username}</b><small>{u.name}</small></span><Icon n="plus" size={16} /></button>)}
+        </>}
+      </div>
+    </Modal>
+  );
+}
+
 const MSG_REACTIONS = ["❤️", "😂", "😮", "😢", "🔥", "👍", "🙏"];
 const reactionChar = (emoji: string) => (emoji === "heart" ? "❤️" : emoji);
 
@@ -320,9 +451,12 @@ function Bubble({ m, mine, tight, onReact, onDelete, onActions }: { m: MessageDT
   );
 }
 
-function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => void; onChanged: () => void }) {
+function Thread({ chatId, chat, onBack, onChanged }: { chatId: number; chat: ChatDTO; onBack: () => void; onChanged: () => void }) {
   const { me, toast } = useApp();
   const router = useRouter();
+  const isGroup = chat.isGroup === true;
+  const groupId = Math.abs(chatId);
+  const [groupDetails, setGroupDetails] = useState(false);
   const [actionMsg, setActionMsg] = useState<MessageDTO | null>(null);
   const [chatMenu, setChatMenu] = useState(false);
   const [chatMuted, setChatMuted] = useState(() => {
@@ -351,7 +485,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
     try {
       const incremental = initialized.current && !forceFull;
       const after = latestMessageId.current;
-      const endpoint = `/chats/${chatId}/messages${incremental ? `?after=${after}` : ""}`;
+      const endpoint = isGroup ? "/groups/" + groupId + "/messages" + (incremental ? "?after=" + after : "") : "/chats/" + chatId + "/messages" + (incremental ? "?after=" + after : "");
       const d = await api<{
         messages: MessageDTO[];
         other?: UserLite & { hasStory?: boolean };
@@ -466,7 +600,8 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
   const post = async (b: Record<string, unknown>, optimisticId?: number): Promise<boolean> => {
     stick.current = true;
     try {
-      const result = await api<{ message: Partial<MessageDTO> & { id: number; senderId: number; kind: string; createdAt: string | Date } }>(`/chats/${chatId}/messages`, { body: b });
+      const endpoint = isGroup ? "/groups/" + groupId + "/messages" : "/chats/" + chatId + "/messages";
+      const result = await api<{ message: Partial<MessageDTO> & { id: number; senderId: number; kind: string; createdAt: string | Date } }>(endpoint, { body: b });
       const raw = result.message;
       if (!raw?.id) throw new Error("The server did not confirm the sent message.");
       const saved: MessageDTO = {
@@ -480,6 +615,9 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
         createdAt: raw.createdAt ? new Date(String(raw.createdAt)).toISOString() : new Date().toISOString(),
         reactions: raw.reactions ?? null,
         post: raw.post ?? null,
+        senderName: raw.senderName,
+        senderUsername: raw.senderUsername,
+        senderAvatarUrl: raw.senderAvatarUrl ?? null,
       };
       latestMessageId.current = Math.max(latestMessageId.current, saved.id);
       setMsgs((current) => {
@@ -534,7 +672,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
         : item,
     ));
     try {
-      await api(`/messages/${m.id}/react`, { body: { emoji } });
+      await api(isGroup ? "/group-messages/" + m.id + "/react" : "/messages/" + m.id + "/react", { body: { emoji } });
     } catch (e) {
       setMsgs((items) => (items ?? []).map((item) => item.id === m.id ? { ...item, reactions: current } : item));
       toast((e as Error).message);
@@ -542,7 +680,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
   };
   const del = async (m: MessageDTO) => {
     setMsgs((l) => (l ?? []).filter((x) => x.id !== m.id));
-    await api(`/messages/${m.id}`, { method: "DELETE" }).catch(() => {});
+    await api(isGroup ? "/group-messages/" + m.id : "/messages/" + m.id, { method: "DELETE" }).catch(() => {});
     onChanged();
   };
 
@@ -552,7 +690,16 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
     <>
       <div className="thr-h">
         <button className="ib back" onClick={onBack} aria-label="Back"><Icon n="back" /></button>
-        {other && (
+        {isGroup ? (
+          <>
+            <span className="group-chat-avatar"><Icon n="users" size={20} /></span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <b>{chat.name}</b>
+              <small className="sub" style={{ display: "block" }}>Group · {chat.memberCount ?? " "} members</small>
+            </div>
+            <button className="ib" type="button" aria-label="Group details" onClick={() => setGroupDetails(true)}><Icon n="more" /></button>
+          </>
+        ) : other && (
           <>
             <Link href={`/${other.username}`}><Avatar u={other} size={42} ring={other.hasStory ? "new" : undefined} /></Link>
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -582,6 +729,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
             const tight = i > 0 && msgs[i - 1].senderId === m.senderId;
             return (
               <div key={m.id}>
+                {isGroup && (i === 0 || msgs[i - 1].senderId !== m.senderId) && <small className="sub group-sender">{m.senderName ?? m.senderUsername ?? "Member"}</small>}
                 <Bubble m={m} mine={mine} tight={tight} onReact={(e) => react(m, e)} onDelete={() => del(m)} onActions={() => setActionMsg(m)} />
                 {lastMine?.id === m.id && <div className="seen">{m.readAt ? `Seen · ${timeAgo(m.readAt)}` : "Sent"}</div>}
               </div>
@@ -644,6 +792,7 @@ function Thread({ chatId, onBack, onChanged }: { chatId: number; onBack: () => v
           </div>
         </Modal>
       )}
+      {isGroup && groupDetails && <GroupDetails groupId={groupId} onClose={() => setGroupDetails(false)} onLeave={() => { window.dispatchEvent(new Event("gs:chats")); onBack(); }} />}
       {chatMenu && other && (
         <Menu
           onClose={() => setChatMenu(false)}
@@ -697,6 +846,7 @@ function MessagesInner() {
   const [chats, setChats] = useState<ChatDTO[] | null>(() => chatListCache);
   const [active, setActive] = useState<number | null>(null);
   const [newChat, setNewChat] = useState(false);
+  const [newGroup, setNewGroup] = useState(false);
   const [inboxTab, setInboxTab] = useState<"primary" | "requests" | "general">("primary");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortBy, setSortBy] = useState<"recent" | "unread" | "name">("recent");
@@ -792,7 +942,7 @@ function MessagesInner() {
 
   const bucketOf = useCallback(
     (c: ChatDTO): "primary" | "requests" | "general" => {
-      if (c.rel === "accepted" || c.theyFollow) return "primary";
+      if (c.isGroup || c.rel === "accepted" || c.theyFollow) return "primary";
       const inbound = c.lastSender !== me.id || c.unread > 0;
       return inbound ? "requests" : "general";
     },
@@ -831,6 +981,7 @@ function MessagesInner() {
       <aside className="cl lite rise">
         <div className="mhead">
           <button type="button" className="ib lime" onClick={() => setNewChat(true)} aria-label="New message"><Icon n="edit" /></button>
+          <button type="button" className="ib" onClick={() => setNewGroup(true)} aria-label="Create group"><Icon n="users" /></button>
           <button type="button" className="mhead-user" onClick={() => router.push(`/${me.username}`)} aria-label="Your profile">
             <span>{me.username}</span>
             <Icon n="chevron-down" size={16} />
@@ -932,7 +1083,7 @@ function MessagesInner() {
       </aside>
       <section className="thr lite rise" style={{ ["--i" as string]: 1 }}>
         {active ? (
-          <Thread key={active} chatId={active} onBack={closeThread} onChanged={loadChats} />
+          <Thread key={active} chatId={active} chat={(chats ?? []).find((item) => item.id === active) ?? ({ id: active, userId: 0, username: "group", name: "Group", avatarUrl: null, verified: false, body: null, kind: null, lastSender: null, lastAt: new Date().toISOString(), unread: 0, hasStory: false, isGroup: active < 0 })} onBack={closeThread} onChanged={loadChats} />
         ) : (
           <div style={{ flex: 1, display: "grid", placeItems: "center" }}>
             <Empty icon="mail" title="Your conversations will appear here" sub="Start a conversation with someone you follow." />
@@ -940,6 +1091,7 @@ function MessagesInner() {
         )}
       </section>
       {newChat && <NewChat onPick={(id) => { openThread(id); loadChats(); }} onClose={() => setNewChat(false)} />}
+      {newGroup && <CreateGroup onPick={(id) => { openThread(id); loadChats(); }} onClose={() => setNewGroup(false)} />}
     </div>
   );
 }
