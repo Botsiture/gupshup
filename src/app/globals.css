@@ -2116,3 +2116,196 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
  .profile-cover{width:100%;border-radius:0!important}
  .profile-card-backdrop{border-radius:0!important}
 }
+
+
+/* Final mobile viewport correction: true edge-to-edge pages without negative-margin zoom/cropping. */
+@media (max-width:760px) {
+  /* Inbox occupies the full available viewport. The bottom tab bar is an overlay,
+     so the conversation scroller gets its own safe clearance at the end. */
+  .app.messages-mode {
+    width:100%;
+    max-width:none;
+    min-width:0;
+    padding:0!important;
+    margin:0;
+    gap:0!important;
+  }
+  .app.messages-mode main {
+    width:100%;
+    min-width:0;
+    min-height:0;
+    flex:1 1 auto;
+    gap:0!important;
+    overflow:hidden;
+  }
+  .app.messages-mode #view {
+    display:flex;
+    flex:1 1 auto;
+    flex-direction:column;
+    width:100%;
+    min-width:0;
+    min-height:0;
+    height:auto;
+    padding:0 0 calc(88px + env(safe-area-inset-bottom))!important;
+    overflow:hidden;
+  }
+  .app.messages-mode #view>.chat {
+    display:flex;
+    flex:1 1 auto;
+    flex-direction:column;
+    width:100%;
+    height:100%;
+    min-width:0;
+    min-height:0;
+    gap:0;
+    overflow:hidden;
+  }
+  .app.messages-mode .chat>.cl {
+    display:flex;
+    flex:1 1 auto;
+    flex-direction:column;
+    width:100%;
+    height:100%;
+    min-width:0;
+    min-height:0;
+    padding:10px 0 0!important;
+    overflow:hidden;
+    border:0!important;
+    border-radius:0!important;
+    box-shadow:none!important;
+    background:transparent!important;
+  }
+  .app.messages-mode .chat .cl-s {
+    display:block;
+    flex:1 1 0%;
+    width:100%;
+    min-width:0;
+    min-height:0;
+    height:0;
+    padding:0 0 calc(112px + env(safe-area-inset-bottom))!important;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:none;
+  }
+  .app.messages-mode .chat .cl-s::-webkit-scrollbar {display:none}
+  .app.messages-mode .chat-person {
+    width:100%;
+    min-height:76px;
+    padding:12px 18px;
+    gap:14px;
+    border:0!important;
+    border-radius:0!important;
+    box-shadow:none!important;
+  }
+  .app.messages-mode .chat-person>p {flex:1 1 0%;width:0;min-width:0}
+  .app.messages-mode .chat-person .chat-person-name {
+    display:block;
+    width:100%;
+    max-width:100%;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .app.messages-mode .chat-person>p>small {
+    display:block;
+    width:100%;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  /* Remove the unwanted vertical panel rails and card outline from the inbox. */
+  .app.messages-mode .chat,
+  .app.messages-mode .chat>.cl,
+  .app.messages-mode .chat .cl-s {
+    border-left:0!important;
+    border-right:0!important;
+    outline:0!important;
+  }
+
+  /* Profile is viewport-wide by layout, not by expanding beyond the viewport.
+     This prevents the banner, tabs and action buttons being clipped at either edge. */
+  .app.profile-mode {
+    width:100%;
+    max-width:none;
+    min-width:0;
+    padding:0!important;
+    margin:0;
+    gap:0!important;
+  }
+  .app.profile-mode main {
+    width:100%;
+    min-width:0;
+    min-height:0;
+    flex:1 1 auto;
+    gap:0!important;
+    overflow:hidden;
+  }
+  .app.profile-mode #view {
+    width:100%;
+    min-width:0;
+    min-height:0;
+    height:100%;
+    padding:0 0 calc(92px + env(safe-area-inset-bottom))!important;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+  }
+  .app.profile-mode .profile-shell {
+    display:grid;
+    width:100%!important;
+    max-width:none!important;
+    min-width:0;
+    margin:0!important;
+    padding:0;
+    gap:0!important;
+    overflow:visible;
+  }
+  .app.profile-mode .profile-card {
+    display:block;
+    width:100%!important;
+    max-width:none!important;
+    min-width:0;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:0!important;
+    outline:0!important;
+    box-shadow:none!important;
+    overflow:hidden!important;
+  }
+  .app.profile-mode .profile-card .profile-topbar {
+    top:calc(12px + env(safe-area-inset-top))!important;
+    left:12px!important;
+    right:12px!important;
+    width:auto;
+    margin:0!important;
+    padding:0!important;
+  }
+  .app.profile-mode .profile-card .profile-cover {
+    display:block;
+    width:100%!important;
+    max-width:none!important;
+    margin:0!important;
+    border:0!important;
+    border-radius:0!important;
+    background-position:center center;
+  }
+  .app.profile-mode .profile-tabs-wrap,
+  .app.profile-mode .profile-tabs {
+    width:100%!important;
+    max-width:none!important;
+    margin-left:0!important;
+    margin-right:0!important;
+    border-left:0!important;
+    border-right:0!important;
+    border-radius:0!important;
+  }
+  .app.profile-mode .profile-tabs button {
+    min-width:0;
+    padding-left:6px;
+    padding-right:6px;
+  }
+}
