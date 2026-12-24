@@ -230,7 +230,7 @@ function ReelItem({
         <div className="clip-like-action">
           <button
             className={"rv-action" + (p.liked ? " liked" : "")}
-            aria-label="Like reel"
+            aria-label="Like Clip"
             aria-pressed={p.liked}
             onClick={() => like(!p.liked)}
           >
@@ -388,11 +388,11 @@ export default function ReelViewer({
   if (!posts.length) return null;
 
   return (
-    <div className="rv" role="dialog" aria-modal="true" aria-label="Reels">
+    <div className="rv" role="dialog" aria-modal="true" aria-label="Clips">
       <div className="rv-stage">
         <div className="rv-top">
-          <button type="button" aria-label="Close reels" onClick={onClose}><Icon n="back" /></button>
-          <b>Reels</b>
+          <button type="button" aria-label="Close Clips" onClick={onClose}><Icon n="back" /></button>
+          <b>Clips</b>
           <button type="button" aria-label={muted ? "Sound on" : "Mute"} onClick={toggleMute}>
             <Icon n={muted ? "mute" : "volume"} />
           </button>
