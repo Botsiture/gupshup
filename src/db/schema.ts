@@ -308,6 +308,19 @@ export const messageReactions = pgTable(
   (t) => [primaryKey({ columns: [t.messageId, t.userId] })],
 );
 
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: serial("id").primaryKey(),
+    userId: uid("user_id"),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: ts("created_at"),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId, t.createdAt)],
+);
+
 export const groupConversations = pgTable(
   "group_conversations",
   {
