@@ -158,6 +158,10 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded, mode = 
   const cancelled = useRef(false);
 
   useEffect(() => {
+    setCaptureMode(mode === "clip" ? "video" : "photo");
+  }, [mode]);
+
+  useEffect(() => {
     let active = true;
     void (async () => {
       try {
