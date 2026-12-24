@@ -165,6 +165,21 @@ route("POST", "/posts", async (c) => {
     const parsed = new URL(rawLink);
     if (parsed.protocol === "https:" || parsed.protocol === "http:") externalLink = parsed.toString();
   } catch {}
+  const rawProduct = rawMetadata.productTag && typeof rawMetadata.productTag === "object" && !Array.isArray(rawMetadata.productTag)
+    ? rawMetadata.productTag as Record<string, unknown>
+    : null;
+  let productTag: { name: string; price: string; url: string } | null = null;
+  if (rawProduct) {
+    const name = typeof rawProduct.name === "string" ? rawProduct.name.trim().slice(0, 80) : "";
+    const price = typeof rawProduct.price === "string" ? rawProduct.price.trim().slice(0, 40) : "";
+    const rawProductUrl = typeof rawProduct.url === "string" ? rawProduct.url.trim().slice(0, 500) : "";
+    try {
+      const parsedProductUrl = new URL(rawProductUrl);
+      if (name && parsedProductUrl.protocol === "https:" && !parsedProductUrl.username && !parsedProductUrl.password) {
+        productTag = { name, price, url: parsedProductUrl.toString() };
+      }
+    } catch {}
+  }
   const pollQuestion = typeof rawMetadata.pollQuestion === "string" ? rawMetadata.pollQuestion.trim().slice(0, 120) : "";
   const pollOptions = Array.isArray(rawMetadata.pollOptions)
     ? rawMetadata.pollOptions.map((option: unknown) => String(option).trim().slice(0, 60)).filter(Boolean).slice(0, 4)
@@ -172,6 +187,7 @@ route("POST", "/posts", async (c) => {
   const metadata = {
     audience: rawMetadata.audience === "followers" ? "followers" : "everyone",
     externalLink,
+    productTag,
     aiLabel: rawMetadata.aiLabel === true,
     hideShareCount: rawMetadata.hideShareCount === true,
     prompt: typeof rawMetadata.prompt === "string" ? rawMetadata.prompt.trim().slice(0, 160) : "",
