@@ -792,7 +792,10 @@ route("GET", "/groups/:id/messages", async (c) => {
           u.avatar_url as "senderAvatarUrl",m.kind,m.body,m.media_url as "mediaUrl",m.post_id as "postId",
           m.created_at as "createdAt",
           (select json_agg(json_build_object('emoji',r.emoji,'userId',r.user_id)) from group_message_reactions r where r.message_id=m.id) as reactions,
-          null as "readAt", null as post
+          null as "readAt",
+          (select json_build_object('id',p.id,'username',pu.username,'url',pm.url,'type',pm.type,'kind',p.kind,'caption',left(p.caption,80),'aspect',p.metadata->>'aspect')
+            from posts p join users pu on pu.id=p.user_id
+            left join post_media pm on pm.post_id=p.id and pm.position=0 where p.id=m.post_id) as post
         from group_messages m join users u on u.id=m.sender_id
         where m.group_id=${id} and m.id>${after} order by m.id asc limit 60
       `)
@@ -802,7 +805,10 @@ route("GET", "/groups/:id/messages", async (c) => {
             u.avatar_url as "senderAvatarUrl",m.kind,m.body,m.media_url as "mediaUrl",m.post_id as "postId",
             m.created_at as "createdAt",
             (select json_agg(json_build_object('emoji',r.emoji,'userId',r.user_id)) from group_message_reactions r where r.message_id=m.id) as reactions,
-            null as "readAt", null as post
+            null as "readAt",
+            (select json_build_object('id',p.id,'username',pu.username,'url',pm.url,'type',pm.type,'kind',p.kind,'caption',left(p.caption,80),'aspect',p.metadata->>'aspect')
+              from posts p join users pu on pu.id=p.user_id
+              left join post_media pm on pm.post_id=p.id and pm.position=0 where p.id=m.post_id) as post
           from group_messages m join users u on u.id=m.sender_id
           where m.group_id=${id} order by m.id desc limit 120
         ) recent order by id asc
@@ -817,19 +823,35 @@ route("GET", "/groups/:id/messages", async (c) => {
 route("POST", "/groups/:id/messages", async (c) => {
   const id = Number(c.params.id);
   await groupMember(id, c.me.id);
-  const kind = ["text","image","video"].includes(c.body.kind) ? c.body.kind : "text";
+  const kind = ["text","image","video","post"].includes(c.body.kind) ? c.body.kind : "text";
   const body = String(c.body.body || "").trim().slice(0,2000);
   const rawMedia = c.body.mediaUrl ? String(c.body.mediaUrl) : null;
   const mediaUrl = rawMedia && rawMedia.startsWith("/api/media/") ? rawMedia : null;
+  const postId = kind === "post" ? Number(c.body.postId) : null;
   if (kind === "text" && !body) throw new HttpError(400,"Please enter a message");
   if ((kind === "image" || kind === "video") && !mediaUrl) throw new HttpError(400,"Media upload is required.");
+  if (kind === "post" && (!Number.isSafeInteger(postId) || !postId || !(await canViewPost(c.me.id, postId)))) {
+    throw new HttpError(400,"This post can't be shared.");
+  }
+  if (kind === "post" && postId) {
+    const owner = await q1<{ userId: number }>(sql`select user_id as "userId" from posts where id=${postId}`);
+    if (owner && owner.userId !== c.me.id) {
+      const prefs = await userSettings(owner.userId);
+      if (prefs.allowSharing === false) throw new HttpError(403,"This post can't be shared.");
+    }
+  }
   const message = await w1(sql`
-    insert into group_messages (group_id,sender_id,kind,body,media_url)
-    values (${id},${c.me.id},${kind},${body},${mediaUrl})
-    returning id,sender_id as "senderId",kind,body,media_url as "mediaUrl",created_at as "createdAt"
+    insert into group_messages (group_id,sender_id,kind,body,media_url,post_id)
+    values (${id},${c.me.id},${kind},${body},${mediaUrl},${postId})
+    returning id,sender_id as "senderId",kind,body,media_url as "mediaUrl",post_id as "postId",created_at as "createdAt"
   `);
   await db.execute(sql`update group_conversations set updated_at=now() where id=${id}`);
-  return { message: { ...message, senderName: c.me.name, senderUsername: c.me.username, senderAvatarUrl: c.me.avatarUrl, postId: null, readAt: null, reactions: [], post: null } };
+  const sharedPost = postId ? await q1(sql`
+    select json_build_object('id',p.id,'username',u.username,'url',pm.url,'type',pm.type,'kind',p.kind,'caption',left(p.caption,80),'aspect',p.metadata->>'aspect') as post
+    from posts p join users u on u.id=p.user_id
+    left join post_media pm on pm.post_id=p.id and pm.position=0 where p.id=${postId}
+  `) : null;
+  return { message: { ...message, senderName: c.me.name, senderUsername: c.me.username, senderAvatarUrl: c.me.avatarUrl, readAt: null, reactions: [], post: sharedPost?.post ?? null } };
 });
 
 route("DELETE", "/group-messages/:id", async (c) => {
