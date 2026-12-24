@@ -12,7 +12,7 @@ export default function ImageCropModal({ file, kind, onClose, onSave }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const drag = useRef<{ x: number; y: number; offset: Point } | null>(null);
-  const [source, setSource] = useState("");
+  const source = useMemo(() => URL.createObjectURL(file), [file]);
   const [natural, setNatural] = useState<Size>({ width: 0, height: 0 });
   const [stageSize, setStageSize] = useState<Size>({ width: 0, height: 0 });
   const [offset, setOffset] = useState<Point>({ x: 0, y: 0 });
@@ -21,7 +21,6 @@ export default function ImageCropModal({ file, kind, onClose, onSave }: Props) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const url = URL.createObjectURL(file);
     const image = new Image();
     image.onload = () => {
       imageRef.current = image;
@@ -30,13 +29,12 @@ export default function ImageCropModal({ file, kind, onClose, onSave }: Props) {
       setZoom(1);
     };
     image.onerror = () => setError("Image could not be opened.");
-    image.src = url;
-    setSource(url);
+    image.src = source;
     return () => {
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(source);
       imageRef.current = null;
     };
-  }, [file]);
+  }, [file, source]);
 
   useEffect(() => {
     const el = stage.current;
