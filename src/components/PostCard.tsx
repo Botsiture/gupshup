@@ -424,6 +424,13 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved, onOpenR
           </div>
         )}
         {p.metadata?.externalLink && <a className="post-external-link" href={p.metadata.externalLink} target="_blank" rel="noreferrer">Open link <Icon n="link" size={12} /></a>}
+        {p.metadata?.productTag?.name && p.metadata.productTag.url && (
+          <a className="post-product-tag" href={p.metadata.productTag.url} target="_blank" rel="noopener noreferrer">
+            <span className="post-product-icon"><Icon n="shopping-bag" size={17} /></span>
+            <span className="post-product-copy"><small>SHOP THIS PRODUCT</small><b>{p.metadata.productTag.name}</b><em>{p.metadata.productTag.price || "View product"}</em></span>
+            <Icon n="external-link" size={15} />
+          </a>
+        )}
         {long && !more && (
           <button className="mu" onClick={() => setMore(true)}>
             See more…
