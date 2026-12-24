@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { conversations, highlightStories, highlightStoryViews, highlights, messageReactions, messages, reports, stories, storyViews } from "@/db/schema";
 import { HttpError, canViewPost, notify, q, q1, relOf, storyAudienceOk, userRow, userSettings, visible, w1 } from "./q";
+import { sendPushToUser } from "./push";
 import { route } from "./registry";
 
 /* ---------------- stories (vibes) ---------------- */
@@ -497,6 +498,11 @@ route("POST", "/chats/:id/messages", async (c) => {
     body = JSON.stringify({ key, title });
   }
   const [row] = await db.insert(messages).values({ conversationId: chatId, senderId: v, kind, body, mediaUrl, postId }).returning();
+  await sendPushToUser(m.other, {
+    title: c.me.name || c.me.username,
+    body: kind === "text" ? body : kind === "image" ? "Sent you a photo." : kind === "video" ? "Sent you a video." : kind === "post" ? "Shared a post with you." : kind === "story" ? "Replied to your story." : "Shared something with you.",
+    url: "/messages",
+  });
   // demo accounts reply on their own so the chat feels alive
   const o = await q1(sql`select is_demo as d from users where id=${m.other}`);
   if (o?.d) {
@@ -846,6 +852,15 @@ route("POST", "/groups/:id/messages", async (c) => {
     returning id,sender_id as "senderId",kind,body,media_url as "mediaUrl",post_id as "postId",created_at as "createdAt"
   `);
   await db.execute(sql`update group_conversations set updated_at=now() where id=${id}`);
+  const recipients = await q<{ userId: number }>(sql`
+    select user_id as "userId" from group_members where group_id=${id} and user_id<>${c.me.id}
+  `);
+  const pushBody = kind === "text" ? body : kind === "image" ? "Sent a photo." : kind === "video" ? "Sent a video." : "Shared a post.";
+  await Promise.all(recipients.map((recipient) => sendPushToUser(recipient.userId, {
+    title: c.me.name || c.me.username,
+    body: pushBody,
+    url: "/messages",
+  })));
   const sharedPost = postId ? await q1(sql`
     select json_build_object('id',p.id,'username',u.username,'url',pm.url,'type',pm.type,'kind',p.kind,'caption',left(p.caption,80),'aspect',p.metadata->>'aspect') as post
     from posts p join users u on u.id=p.user_id
