@@ -338,7 +338,6 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
                tab === "clip" ? <ClipRecorder key="clip" audioUrl={initialAudio?.url} audioLabel={initialAudio?.label} onRecorded={(file) => { void addFiles([file]); }} /> :
                <ClipRecorder key="post" mode="post" onRecorded={(file) => { void addFiles([file]); }} />}
             </div>
-            <button className="creator-open-gallery" type="button" onClick={() => input.current?.click()}><Icon n="image" /> Open gallery</button>
             {tab === "vibe" && <button className="btn" type="button" onClick={() => { setTextMode(true); setStep("edit"); }}>Create text-only story</button>}
             <input
               ref={input}
@@ -465,14 +464,14 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
           </div>
         )}
 
-        <nav className="creator-modebar" aria-label="Create mode">
+        {step === "camera" && <nav className="creator-modebar" aria-label="Create mode">
           {([
             ["post", "Post", "image"],
             ["clip", "Clips", "clips"],
             ["vibe", "Story", "camera"],
             ["live", "Live", "radio"],
           ] as const).map(([key, label, icon]) => <button key={key} type="button" className={tab === key ? "on" : ""} aria-pressed={tab === key} onClick={() => changeTab(key)}><Icon n={icon} /><span>{label}</span></button>)}
-        </nav>
+        </nav>}
       </div>
     </Modal>
   );
