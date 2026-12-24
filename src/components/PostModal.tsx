@@ -212,23 +212,23 @@ function Detail({ post, onClose, onOpenComments, onView, mode = "comments" }: {
       {mode === "post" && (
         <div className="pd-topbar">
           <button type="button" className="pd-back" aria-label="Back to profile" onClick={onClose}><Icon n="back" /></button>
-          <strong>{p.kind === "reel" ? "Reels" : "Posts"}</strong><span />
+          <strong>{p.kind === "reel" ? "Clips" : "Posts"}</strong><span />
         </div>
       )}
       {mode === "post" && p.kind === "reel" && (
         <div className="pd-reel-stage">
           <PostMedia post={p} onLike={() => like(true)} onView={onView} fill />
           <div className="pd-reel-rail">
-            <button type="button" className={"pd-reel-action" + (p.liked ? " liked" : "")} aria-label="Like reel" onClick={() => like(!p.liked)}>
+            <button type="button" className={"pd-reel-action" + (p.liked ? " liked" : "")} aria-label="Like Clip" onClick={() => like(!p.liked)}>
               <Icon n="heart" fill /><span>{compact(p.likeCount)}</span>
             </button>
             <button type="button" className="pd-reel-action" aria-label="Comments" onClick={onOpenComments}>
               <Icon n="comment" /><span>{compact(p.commentCount)}</span>
             </button>
-            <button type="button" className="pd-reel-action" aria-label="Share reel" onClick={() => app.share(p.id)}>
+            <button type="button" className="pd-reel-action" aria-label="Share Clip" onClick={() => app.share(p.id)}>
               <Icon n="send" />{p.shareCount > 0 && <span>{compact(p.shareCount)}</span>}
             </button>
-            <button type="button" className={"pd-reel-action" + (p.saved ? " saved" : "")} aria-label="Save reel" onClick={save}>
+            <button type="button" className={"pd-reel-action" + (p.saved ? " saved" : "")} aria-label="Save Clip" onClick={save}>
               <Icon n="bookmark" />{p.saveCount > 0 && <span>{compact(p.saveCount)}</span>}
             </button>
             <button type="button" className="pd-reel-action" aria-label="More options" onClick={openMenu}><Icon n="more" /></button>
