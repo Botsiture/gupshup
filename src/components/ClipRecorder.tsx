@@ -53,6 +53,7 @@ export default function ClipRecorder({ audioUrl, audioLabel, onRecorded }: {
 
   useEffect(() => {
     cancelled.current = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- camera permission and stream setup synchronize with browser media APIs.
     void startCamera(facing);
     return () => {
       if (timer.current !== null) window.clearInterval(timer.current);
