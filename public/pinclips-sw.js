@@ -3,7 +3,7 @@ self.addEventListener("push", (event) => {
   try { payload = event.data ? event.data.json() : {}; } catch {}
   const title = typeof payload.title === "string" ? payload.title : "Pinclips";
   const body = typeof payload.body === "string" ? payload.body : "You have a new notification.";
-  const url = typeof payload.url === "string" && payload.url.startsWith("/") ? payload.url : "/";
+  const url = typeof payload.url === "string" && payload.url.startsWith("/") && !payload.url.startsWith("//") ? payload.url : "/";
   event.waitUntil(self.registration.showNotification(title, {
     body,
     icon: "/pixora-mark.svg",
@@ -16,9 +16,10 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = event.notification.data && typeof event.notification.data.url === "string"
+  const requested = event.notification.data && typeof event.notification.data.url === "string"
     ? event.notification.data.url
     : "/";
+  const target = requested.startsWith("/") && !requested.startsWith("//") ? requested : "/";
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
