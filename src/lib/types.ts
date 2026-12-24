@@ -166,6 +166,8 @@ export type ChatDTO = {
   hasStory: boolean;
   rel?: Rel;
   theyFollow?: boolean;
+  folder?: "all" | "general";
+  requestStatus?: "none" | "pending" | "accepted" | "declined";
   isGroup?: boolean;
   memberCount?: number;
 };
