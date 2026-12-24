@@ -164,6 +164,7 @@ export async function sendPushToUser(
     title: notice.title.slice(0, 80),
     body: notice.body.slice(0, 180),
     url: notice.url?.startsWith("/") && !notice.url.startsWith("//") ? notice.url : "/",
+    tag: "pinclips-" + crypto.randomUUID(),
   }));
 
   await Promise.all(rows.map(async (subscription) => {
