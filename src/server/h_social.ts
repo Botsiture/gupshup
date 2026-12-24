@@ -401,7 +401,7 @@ route("POST", "/chats/:id/request/:action", async (c) => {
   }
   if (c.params.action === "decline") {
     await db.execute(sql`update conversation_inbox set request_status='declined',updated_at=now()
-      where conversation_id=${chatId} and user_id=${c.me.id}`);
+      where conversation_id=${chatId} and user_id in (${inList([c.me.id, other])})`);
     return { ok: true, requestStatus: "declined" };
   }
   throw new HttpError(400, "Unknown request action.");
