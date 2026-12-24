@@ -10,6 +10,15 @@ type SubscriptionRow = {
 };
 
 const encoder = new TextEncoder();
+
+// Copy typed-array views into a concrete ArrayBuffer. This avoids SharedArrayBuffer
+// ambiguity in WebCrypto and Fetch typings while preserving the exact bytes.
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer;
+}
+
 const concat = (...parts: Uint8Array[]) => {
   const size = parts.reduce((sum, part) => sum + part.byteLength, 0);
   const out = new Uint8Array(size);
@@ -36,13 +45,13 @@ function fromB64url(value: string): Uint8Array {
 }
 
 async function hmac(keyBytes: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return new Uint8Array(await crypto.subtle.sign("HMAC", key, data));
+  const key = await crypto.subtle.importKey("raw", toArrayBuffer(keyBytes), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, toArrayBuffer(data)));
 }
 
 async function hkdfExpand(prk: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
   const out = new Uint8Array(length);
-  let previous = new Uint8Array(0);
+  let previous: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
   let offset = 0;
   let counter = 1;
   while (offset < length) {
@@ -72,7 +81,7 @@ async function createVapidToken(endpoint: string): Promise<string> {
   const signature = new Uint8Array(await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },
     key,
-    encoder.encode(unsigned),
+    toArrayBuffer(encoder.encode(unsigned)),
   ));
   return unsigned + "." + b64url(signature);
 }
@@ -87,7 +96,7 @@ async function encryptPayload(subscription: SubscriptionRow, payload: Uint8Array
 
   const clientKey = await crypto.subtle.importKey(
     "raw",
-    clientPublic,
+    toArrayBuffer(clientPublic),
     { name: "ECDH", namedCurve: "P-256" },
     false,
     [],
@@ -114,9 +123,9 @@ async function encryptPayload(subscription: SubscriptionRow, payload: Uint8Array
   const aesKey = await crypto.subtle.importKey("raw", cek, { name: "AES-GCM" }, false, ["encrypt"]);
   const record = concat(payload, new Uint8Array([2]));
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv: nonce, tagLength: 128 },
+    { name: "AES-GCM", iv: toArrayBuffer(nonce), tagLength: 128 },
     aesKey,
-    record,
+    toArrayBuffer(record),
   ));
 
   // RFC 8291 aes128gcm single-record body: salt | rs | key-id length | key-id | ciphertext.
@@ -138,7 +147,7 @@ async function sendOne(subscription: SubscriptionRow, payload: Uint8Array): Prom
       "Content-Type": "application/octet-stream",
       TTL: "60",
     },
-    body: encrypted,
+    body: toArrayBuffer(encrypted),
   });
 }
 
