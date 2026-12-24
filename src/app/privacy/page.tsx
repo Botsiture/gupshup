@@ -23,7 +23,7 @@ export default function PrivacyPage() {
           <li><b>Google sign-in:</b> if you choose Google, Pinclips receives your Google account identifier, verified email address and the profile name returned during sign-in.</li>
           <li><b>Content you share:</b> profile details, photos, videos, stories, clips, captions, comments, messages and other content you choose to submit.</li>
           <li><b>Activity and preferences:</b> likes, follows, saves, story views, notifications, privacy settings, reports and related interactions needed to run the features.</li>
-          <li><b>Push notification registration:</b> when you enable browser notifications, Pinclips stores that browser's push-service endpoint and the subscription's encryption keys so it can deliver notifications to that device. You can disable notifications from Settings; the browser may also provide separate permission controls.</li>
+          <li><b>Push notification registration:</b> when you enable browser notifications, Pinclips stores that browser&apos;s push-service endpoint and the subscription&apos;s encryption keys so it can deliver notifications to that device. You can disable notifications from Settings; the browser may also provide separate permission controls.</li>
           <li><b>Session and technical data:</b> authentication session information and basic request data needed to keep the service secure and functioning.</li>
         </ul>
       </section>
@@ -38,7 +38,7 @@ export default function PrivacyPage() {
       <section className="privacy-card">
         <h2>4. Service providers and connected features</h2>
         <p>Pinclips relies on infrastructure and service providers to host the app, process authentication, store data and deliver the service. When you use Google sign-in, Google processes the authentication request under Google&apos;s own terms and privacy policy. Browser push notifications are routed through the push service selected by your browser; notification payloads are encrypted before delivery, while the push service necessarily receives routing information such as the subscription endpoint.</p>
-        <p>Camera face effects use MediaPipe code and model assets loaded from third-party hosting. Face landmarks are processed locally in your browser to draw the effect; a recorded photo or video is uploaded only when you choose to submit it as content. Review the <a href="https://goo.gle/mediapipe-privacy" target="_blank" rel="noreferrer">MediaPipe privacy notice</a> for information about that provider's own handling of technical or usage data.</p>
+        <p>Camera face effects use MediaPipe code and model assets loaded from third-party hosting. Face landmarks are processed locally in your browser to draw the effect; a recorded photo or video is uploaded only when you choose to submit it as content. Review the <a href="https://goo.gle/mediapipe-privacy" target="_blank" rel="noreferrer">MediaPipe privacy notice</a> for information about that provider&apos;s own handling of technical or usage data.</p>
         <p>Product tags open external seller websites. Those sites are not operated by Pinclips and their own privacy policies and terms apply after you leave Pinclips.</p>
       </section>
       <section className="privacy-card">
