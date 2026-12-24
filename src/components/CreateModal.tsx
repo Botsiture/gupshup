@@ -334,9 +334,9 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
         {step === "camera" && (
           <div className="creator-camera">
             <div className="creator-camera-preview">
-              {tab === "vibe" ? <ClipRecorder mode="story" onRecorded={(file) => { void addFiles([file]); }} /> :
-               tab === "clip" ? <ClipRecorder audioUrl={initialAudio?.url} audioLabel={initialAudio?.label} onRecorded={(file) => { void addFiles([file]); }} /> :
-               <ClipRecorder mode="post" onRecorded={(file) => { void addFiles([file]); }} />}
+              {tab === "vibe" ? <ClipRecorder key="story" mode="story" onRecorded={(file) => { void addFiles([file]); }} /> :
+               tab === "clip" ? <ClipRecorder key="clip" audioUrl={initialAudio?.url} audioLabel={initialAudio?.label} onRecorded={(file) => { void addFiles([file]); }} /> :
+               <ClipRecorder key="post" mode="post" onRecorded={(file) => { void addFiles([file]); }} />}
             </div>
             <button className="creator-open-gallery" type="button" onClick={() => input.current?.click()}><Icon n="image" /> Open gallery</button>
             {tab === "vibe" && <button className="btn" type="button" onClick={() => { setTextMode(true); setStep("edit"); }}>Create text-only story</button>}
