@@ -26,12 +26,12 @@ route("POST", "/push/subscriptions", async (c) => {
   if (!/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,32}$/.test(auth)) {
     throw new HttpError(400, "Invalid push subscription keys.");
   }
-  await db.execute(sql\`
+  await db.execute(sql`
     insert into push_subscriptions (user_id,endpoint,p256dh,auth)
-    values (\${c.me.id},\${endpoint},\${p256dh},\${auth})
+    values (${c.me.id},${endpoint},${p256dh},${auth})
     on conflict (endpoint) do update
       set user_id=excluded.user_id,p256dh=excluded.p256dh,auth=excluded.auth,created_at=now()
-  \`);
+  `);
   return { ok: true };
 });
 
