@@ -2014,3 +2014,48 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
 
 .clip-recorder-ar-privacy{position:absolute;z-index:2;left:10px;bottom:10px;max-width:75%;padding:5px 8px;border-radius:99px;background:rgba(0,0,0,.48);color:rgba(255,255,255,.82);font-size:8px;pointer-events:none}
 .clip-recorder-ar-preview:has(.clip-recorder-audio) .clip-recorder-ar-privacy{bottom:49px}
+
+
+/* Pinclips camera-first creation: vertical live preview, clear capture modes and a persistent four-way mode switcher. */
+.creator-shell{height:min(90dvh,900px);min-height:0;max-height:90dvh;overflow:hidden}
+.creator-camera{min-height:0;grid-template-rows:minmax(0,1fr) auto;align-content:stretch;justify-items:center;overflow:hidden;padding:10px 14px;background:#05070b}
+.creator-camera-preview{width:min(100%,326px);height:min(58dvh,620px);aspect-ratio:9/16;min-height:0;display:block;position:relative;overflow:hidden;border-radius:22px;background:#05070b;border:1px solid rgba(255,255,255,.1)}
+.creator-camera-preview>.clip-recorder{width:100%;max-width:100%;height:100%;min-height:0;grid-template-rows:minmax(0,1fr) auto auto auto;align-content:stretch;gap:7px}
+.creator-camera-preview .clip-recorder-preview{width:100%;height:100%;min-height:0;max-height:none;aspect-ratio:auto;border:0;border-radius:20px}
+.creator-camera-preview .clip-recorder-controls{justify-content:center;gap:18px}
+.creator-camera-preview .clip-recorder-controls .clip-recorder-hint{flex:0 1 145px;text-align:left}
+.clip-recorder-capture-modes{display:flex;justify-content:center;gap:6px}
+.clip-recorder-capture-modes button{min-width:82px;padding:7px 14px;border:1px solid var(--ln);border-radius:999px;background:rgba(255,255,255,.06);color:var(--mu);font-size:11px;font-weight:650}
+.clip-recorder-capture-modes button.on{background:var(--lime);border-color:var(--lime);color:#111}
+.clip-recorder-photo span{width:38px;height:38px;border-radius:11px;background:#fff}
+.creator-open-gallery{min-height:42px;padding:10px 18px}
+.creator-modebar{position:relative;z-index:3;grid-template-columns:repeat(4,minmax(0,1fr));padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.creator-modebar button{min-width:0;min-height:46px;align-content:center}
+.creator-modebar button:focus-visible,.clip-recorder-capture-modes button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.creator-live{height:min(90dvh,900px);max-height:90dvh}
+.creator-live .live-studio{position:relative;inset:auto;z-index:auto;flex:1 1 auto;width:100%;min-height:0;height:100%;padding:0;overflow:hidden}
+.creator-live .live-studio .creator-header{min-height:54px}
+.creator-live .live-preview{min-height:0;flex:1 1 auto}
+.creator-live .live-controls{padding:12px 14px;background:#0d1119}
+.creator-live .creator-modebar{flex:none}
+.message-request-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid var(--ln);background:color-mix(in srgb,var(--card) 84%,var(--lime) 16%)}
+.message-request-banner>div:first-child{min-width:0}
+.message-request-banner p{margin:3px 0 0;font-size:11px;line-height:1.4}
+.message-request-actions{display:flex;align-items:center;gap:7px;flex:none}
+.chat-inbox-actions{display:flex;align-items:center;gap:6px;flex:none;margin-left:auto}
+.chat-inbox-actions .btn{min-height:30px;padding:5px 10px;font-size:11px}
+.chat-folder-action{padding:6px 9px;border:1px solid var(--ln);border-radius:999px;background:rgba(255,255,255,.055);color:var(--mu);font-size:10px;white-space:nowrap}
+.chat-folder-action:active{background:rgba(255,255,255,.12)}
+@media(max-width:760px){
+  .creator-shell{height:min(92dvh,920px);max-height:92dvh;margin:-10px}
+  .creator-camera{padding:8px 10px;gap:9px}
+  .creator-camera-preview{width:min(100%,min(326px,42dvh));height:min(54dvh,500px)}
+  .creator-modebar{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+  .creator-modebar button{padding:6px 2px}
+  .message-request-banner{align-items:stretch;flex-direction:column;gap:9px}
+  .message-request-actions{width:100%}
+  .message-request-actions .btn{flex:1}
+  .chat-inbox-actions{width:100%;margin:4px 0 0;justify-content:flex-end}
+  .chat-inbox-actions .btn{flex:1}
+  .chat-folder-action{font-size:10px}
+}

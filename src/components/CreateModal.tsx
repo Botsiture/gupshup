@@ -158,7 +158,7 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
       }
     } else if (tab === "clip") {
       const video = valid.find((file) => file.type.startsWith("video/"));
-      if (!video) { app.toast("A Reel needs a video. Choose a video file."); return; }
+      if (!video) { app.toast("A Clip needs a video. Choose a video file."); return; }
       chosenFiles = [video];
     } else {
       chosenFiles = valid.slice(0, 5);
@@ -278,7 +278,7 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
         emit("gs:stories");
       }
       emit("gs:posted");
-      app.toast(tab === "clip" ? "Your Reel is live." : "Your post is live.");
+      app.toast(tab === "clip" ? "Your Clip is live." : "Your post is live.");
       onClose();
     } catch (error) {
       setErr((error as Error).message || "Upload failed. Try again.");
@@ -293,7 +293,25 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
   const previewAspect = tab === "post" ? (postSize === "4:5" ? "4 / 5" : "1 / 1") : "9 / 16";
 
   if (tab === "live") {
-    return <LiveStudio onClose={onClose} />;
+    return (
+      <Modal onClose={onClose} width={720} title="Create">
+        <div className="creator-shell creator-live">
+          <LiveStudio onClose={onClose} />
+          <nav className="creator-modebar" aria-label="Create mode">
+            {([
+              ["post", "Post", "image"],
+              ["clip", "Clips", "clips"],
+              ["vibe", "Story", "camera"],
+              ["live", "Live", "radio"],
+            ] as const).map(([key, label, icon]) => (
+              <button key={key} type="button" className={tab === key ? "on" : ""} aria-pressed={tab === key} onClick={() => changeTab(key)}>
+                <Icon n={icon} /><span>{label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+      </Modal>
+    );
   }
 
   const goBackStep = () => {
@@ -309,18 +327,17 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
           <button className="ib" type="button" onClick={goBackStep} aria-label={step === "camera" ? "Close" : "Back"}>
             <Icon n={step === "camera" ? "close" : "back"} />
           </button>
-          <b>{step === "camera" ? "Create" : step === "edit" ? (tab === "vibe" ? "Edit story" : tab === "clip" ? "Edit Reel" : "Edit post") : tab === "vibe" ? "Add to story" : "New post"}</b>
+          <b>{step === "camera" ? "Create" : step === "edit" ? (tab === "vibe" ? "Edit story" : tab === "clip" ? "Edit Clip" : "Edit post") : tab === "vibe" ? "Add to story" : "New post"}</b>
           {step === "edit" ? <button className="creator-next" type="button" disabled={!ready} onClick={() => setStep("details")}>Next <Icon n="chevron-down" /></button> : step === "details" ? <span className="creator-step-label">Share details</span> : <button className="creator-gallery" type="button" onClick={() => input.current?.click()}><Icon n="image" /> Gallery</button>}
         </header>
 
         {step === "camera" && (
           <div className="creator-camera">
             <div className="creator-camera-preview">
-              {tab === "vibe" ? <ClipRecorder mode="story" onRecorded={(file) => { void addFiles([file]); }} /> :
-               tab === "clip" ? <ClipRecorder audioUrl={initialAudio?.url} audioLabel={initialAudio?.label} onRecorded={(file) => { void addFiles([file]); }} /> :
-               <div className="creator-story-placeholder"><Icon n="image" size={46} /><b>Create a post</b><small>Select up to 10 photos or videos. Choose a 1:1 or 4:5 size.</small></div>}
+              {tab === "vibe" ? <ClipRecorder key="story" mode="story" onRecorded={(file) => { void addFiles([file]); }} /> :
+               tab === "clip" ? <ClipRecorder key="clip" audioUrl={initialAudio?.url} audioLabel={initialAudio?.label} onRecorded={(file) => { void addFiles([file]); }} /> :
+               <ClipRecorder key="post" mode="post" onRecorded={(file) => { void addFiles([file]); }} />}
             </div>
-            <button className="creator-open-gallery" type="button" onClick={() => input.current?.click()}><Icon n="image" /> Open gallery</button>
             {tab === "vibe" && <button className="btn" type="button" onClick={() => { setTextMode(true); setStep("edit"); }}>Create text-only story</button>}
             <input
               ref={input}
@@ -395,7 +412,7 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
           <div className="creator-details">
             <div className="creator-detail-preview">
               {current && (current.type === "video" ? <video src={current.url} muted playsInline /> : <img src={current.url} alt="" />)}
-              <span>{tab === "vibe" ? "Story · 24 hours" : tab === "clip" ? "Reel · Clips" : "Post · " + (postSize === "4:5" ? "4:5 portrait" : "1:1 square")}</span>
+              <span>{tab === "vibe" ? "Story · 24 hours" : tab === "clip" ? "Clip · Clips" : "Post · " + (postSize === "4:5" ? "4:5 portrait" : "1:1 square")}</span>
             </div>
             <div className="creator-detail-fields">
               <label className="creator-field"><b>{tab === "vibe" ? "Add a caption" : "Write a caption"}</b><textarea value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Write a caption… #hashtags and @mentions" maxLength={tab === "vibe" ? 280 : 2200} /></label>
@@ -441,20 +458,20 @@ export default function CreateModal({ tab: initialTab, initialAudio, onClose }: 
               {err && <p className="err">{err}</p>}
               {busy && <div className="upl"><i style={{ width: Math.max(4, prog * 100) + "%" }} /></div>}
               <button className="btn creator-share-button" type="button" disabled={!ready || busy || (tab === "vibe" && !textMode && files.length === 0)} onClick={() => void upload()}>
-                {busy ? "Uploading " + Math.round(prog * 100) + "%" : tab === "vibe" ? "Share story" : tab === "clip" ? "Share Reel" : "Share post"}
+                {busy ? "Uploading " + Math.round(prog * 100) + "%" : tab === "vibe" ? "Share story" : tab === "clip" ? "Share Clip" : "Share post"}
               </button>
             </div>
           </div>
         )}
 
-        <nav className="creator-modebar" aria-label="Create mode">
+        {step === "camera" && <nav className="creator-modebar" aria-label="Create mode">
           {([
             ["post", "Post", "image"],
+            ["clip", "Clips", "clips"],
             ["vibe", "Story", "camera"],
-            ["clip", "Reel", "clips"],
-            ["live", "Live", "clips"],
-          ] as const).map(([key, label, icon]) => <button key={key} type="button" className={tab === key ? "on" : ""} onClick={() => changeTab(key)}><Icon n={icon} /><span>{label}</span></button>)}
-        </nav>
+            ["live", "Live", "radio"],
+          ] as const).map(([key, label, icon]) => <button key={key} type="button" className={tab === key ? "on" : ""} aria-pressed={tab === key} onClick={() => changeTab(key)}><Icon n={icon} /><span>{label}</span></button>)}
+        </nav>}
       </div>
     </Modal>
   );

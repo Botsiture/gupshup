@@ -319,6 +319,9 @@ async function member(chatId: number, v: number) {
   return c as { id: number; other: number };
 }
 
+const inList = (ids: number[]) => sql.join(ids.map((id) => sql`${id}`), sql`, `);
+
+
 route("GET", "/chats", async (c) => {
   const v = c.me.id;
   const items = await q(sql`
@@ -327,11 +330,15 @@ route("GET", "/chats", async (c) => {
       (select count(*) from messages m where m.conversation_id=c.id and m.sender_id<>${v} and m.read_at is null)::int as unread,
       ${relOf(v, sql`u.id`)} as rel,
       exists(select 1 from follows f where f.follower_id=u.id and f.following_id=${v} and f.status='accepted') as "theyFollow",
-      exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now() and ${storyAudienceOk(v)}) as "hasStory"
+      exists(select 1 from stories s where s.user_id=u.id and s.expires_at>now() and ${storyAudienceOk(v)}) as "hasStory",
+      coalesce(ci.folder,'all') as folder,
+      coalesce(ci.request_status,'accepted') as "requestStatus"
     from conversations c
     join users u on u.id = case when c.user_a=${v} then c.user_b else c.user_a end
+    left join conversation_inbox ci on ci.conversation_id=c.id and ci.user_id=${v}
     left join lateral (select m.* from messages m where m.conversation_id=c.id order by m.id desc limit 1) lm on true
     where (c.user_a=${v} or c.user_b=${v})
+      and exists(select 1 from messages cm where cm.conversation_id=c.id)
       and not exists(select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${v}))
     order by coalesce(lm.created_at, c.created_at) desc`);
   const groupItems = await q(sql`
@@ -359,9 +366,45 @@ route("POST", "/chats", async (c) => {
   if (await q1(sql`select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=${other}) or (b.blocker_id=${other} and b.blocked_id=${v})`))
     throw new HttpError(403, "You can't send this message");
   const [a, b] = v < other ? [v, other] : [other, v];
-  await db.execute(sql`insert into conversations (user_a, user_b) values (${a}, ${b}) on conflict do nothing`);
-  const conv = await q1(sql`select id from conversations where user_a=${a} and user_b=${b}`);
+  const inserted = await w1<{ id: number }>(sql`insert into conversations (user_a, user_b) values (${a}, ${b}) on conflict do nothing returning id`);
+  const conv = inserted ?? await q1<{ id: number }>(sql`select id from conversations where user_a=${a} and user_b=${b}`);
+  if (!conv) throw new HttpError(500, "Couldn't open this conversation.");
+  if (inserted) await db.execute(sql`insert into conversation_inbox (conversation_id,user_id,folder,request_status)
+    values (${conv.id},${v},'all','none'),(${conv.id},${other},'all','none')
+    on conflict (conversation_id,user_id) do nothing`);
   return { id: conv.id };
+});
+
+route("PATCH", "/chats/:id/folder", async (c) => {
+  const chatId = Number(c.params.id);
+  await member(chatId, c.me.id);
+  const folder = c.body.folder === "general" ? "general" : c.body.folder === "all" ? "all" : "";
+  if (!folder) throw new HttpError(400, "Choose All or General.");
+  const current = await q1<{ requestStatus: string }>(sql`select request_status as "requestStatus" from conversation_inbox where conversation_id=${chatId} and user_id=${c.me.id}`);
+  if (current?.requestStatus === "pending" || current?.requestStatus === "declined") throw new HttpError(409, "Accept this message request before moving the chat.");
+  await db.execute(sql`insert into conversation_inbox (conversation_id,user_id,folder,request_status)
+    values (${chatId},${c.me.id},${folder},'accepted')
+    on conflict (conversation_id,user_id) do update set folder=excluded.folder,updated_at=now()`);
+  return { ok: true, folder };
+});
+
+route("POST", "/chats/:id/request/:action", async (c) => {
+  const chatId = Number(c.params.id);
+  const { other } = await member(chatId, c.me.id);
+  const current = await q1<{ requestStatus: string }>(sql`select request_status as "requestStatus" from conversation_inbox where conversation_id=${chatId} and user_id=${c.me.id}`);
+  if (current?.requestStatus !== "pending") throw new HttpError(409, "This message request is no longer pending.");
+  if (c.params.action === "accept") {
+    await db.execute(sql`update conversation_inbox set request_status='accepted',
+      folder=case when user_id=${c.me.id} then 'all' else folder end,updated_at=now()
+      where conversation_id=${chatId} and user_id in (${inList([c.me.id, other])})`);
+    return { ok: true, requestStatus: "accepted" };
+  }
+  if (c.params.action === "decline") {
+    await db.execute(sql`update conversation_inbox set request_status='declined',updated_at=now()
+      where conversation_id=${chatId} and user_id in (${inList([c.me.id, other])})`);
+    return { ok: true, requestStatus: "declined" };
+  }
+  throw new HttpError(400, "Unknown request action.");
 });
 
 route("GET", "/chats/:id/messages", async (c) => {
@@ -445,6 +488,12 @@ route("POST", "/chats/:id/messages", async (c) => {
   const v = c.me.id;
   const chatId = Number(c.params.id);
   const m = await member(chatId, v);
+  const inboxRows = await q<{ userId: number; requestStatus: string }>(sql`select user_id as "userId",request_status as "requestStatus"
+    from conversation_inbox where conversation_id=${chatId} and user_id in (${inList([v, m.other])})`);
+  const ownRequest = inboxRows.find((row) => row.userId === v)?.requestStatus ?? "accepted";
+  const otherRequest = inboxRows.find((row) => row.userId === m.other)?.requestStatus ?? "accepted";
+  if (ownRequest === "pending") throw new HttpError(403, "Accept this message request before replying.");
+  if (ownRequest === "declined" || otherRequest === "declined") throw new HttpError(403, "This message request was declined.");
   if (await q1(sql`select 1 from blocks b where (b.blocker_id=${v} and b.blocked_id=${m.other}) or (b.blocker_id=${m.other} and b.blocked_id=${v})`))
     throw new HttpError(403, "You can't send this message");
   const kind = ["text", "image", "video", "post", "story", "audio"].includes(c.body.kind) ? c.body.kind : "text";
@@ -498,6 +547,10 @@ route("POST", "/chats/:id/messages", async (c) => {
     body = JSON.stringify({ key, title });
   }
   const [row] = await db.insert(messages).values({ conversationId: chatId, senderId: v, kind, body, mediaUrl, postId }).returning();
+  if (ownRequest === "none" && otherRequest === "none") {
+    await db.execute(sql`update conversation_inbox set request_status='pending',updated_at=now()
+      where conversation_id=${chatId} and user_id=${m.other} and request_status='none'`);
+  }
   await sendPushToUser(m.other, {
     title: c.me.name || c.me.username,
     body: kind === "text" ? body : kind === "image" ? "Sent you a photo." : kind === "video" ? "Sent you a video." : kind === "post" ? "Shared a post with you." : kind === "story" ? "Replied to your story." : "Shared something with you.",
@@ -686,12 +739,12 @@ route("POST", "/groups", async (c) => {
   const ids = [...new Set(requested.map((id: unknown) => Number(id)).filter((id: number) => Number.isSafeInteger(id) && id > 0 && id !== c.me.id))];
   if (ids.length < 1) throw new HttpError(400, "Choose at least one person for the group.");
   if (ids.length > 31) throw new HttpError(400, "Groups can have up to 32 members, including you.");
-  const users = await q<{ id: number }>(sql`select id from users where id = any(${ids})`);
+  const users = await q<{ id: number }>(sql`select id from users where id in (${inList(ids)})`);
   if (users.length !== ids.length) throw new HttpError(400, "One or more selected accounts are unavailable.");
   const blocked = await q1(sql`
     select 1 from blocks where
-      (blocker_id=${c.me.id} and blocked_id=any(${ids}))
-      or (blocked_id=${c.me.id} and blocker_id=any(${ids}))
+      (blocker_id=${c.me.id} and blocked_id in (${inList(ids)}))
+      or (blocked_id=${c.me.id} and blocker_id in (${inList(ids)}))
     limit 1
   `);
   if (blocked) throw new HttpError(403, "A blocked account can't be added to this group.");
@@ -744,10 +797,10 @@ route("POST", "/groups/:id/members", async (c) => {
   const requested = Array.isArray(c.body.userIds) ? c.body.userIds : [];
   const ids = [...new Set(requested.map((value: unknown) => Number(value)).filter((value: number) => Number.isSafeInteger(value) && value > 0 && value !== c.me.id))].slice(0, 20);
   if (!ids.length) throw new HttpError(400, "Choose people to add.");
-  const users = await q<{ id: number }>(sql`select id from users where id=any(${ids})`);
+  const users = await q<{ id: number }>(sql`select id from users where id in (${inList(ids)})`);
   if (users.length !== ids.length) throw new HttpError(400, "One or more selected accounts are unavailable.");
   const existing = await q<{ userId: number }>(sql`
-    select user_id as "userId" from group_members where group_id=${id} and user_id=any(${ids})
+    select user_id as "userId" from group_members where group_id=${id} and user_id in (${inList(ids)})
   `);
   const existingIds = new Set(existing.map((row) => row.userId));
   const additions = ids.filter((userId: number) => !existingIds.has(userId));
@@ -756,8 +809,8 @@ route("POST", "/groups/:id/members", async (c) => {
   if ((total?.n ?? 0) + additions.length > 32) throw new HttpError(400, "Groups can have up to 32 members.");
   const blocked = await q1(sql`
     select 1 from blocks where
-      (blocker_id=${c.me.id} and blocked_id=any(${additions}))
-      or (blocked_id=${c.me.id} and blocker_id=any(${additions}))
+      (blocker_id=${c.me.id} and blocked_id in (${inList(additions)}))
+      or (blocked_id=${c.me.id} and blocker_id in (${inList(additions)}))
     limit 1
   `);
   if (blocked) throw new HttpError(403, "A blocked account can't be added.");

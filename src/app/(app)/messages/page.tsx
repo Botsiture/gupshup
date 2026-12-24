@@ -466,6 +466,8 @@ function Thread({ chatId, chat, onBack, onChanged }: { chatId: number; chat: Cha
   const { me, toast } = useApp();
   const router = useRouter();
   const isGroup = chat.isGroup === true;
+  const requestPending = !isGroup && chat.requestStatus === "pending";
+  const requestDeclined = !isGroup && chat.requestStatus === "declined";
   const groupId = Math.abs(chatId);
   const [groupDetails, setGroupDetails] = useState(false);
   const [actionMsg, setActionMsg] = useState<MessageDTO | null>(null);
@@ -695,6 +697,17 @@ function Thread({ chatId, chat, onBack, onChanged }: { chatId: number; chat: Cha
     onChanged();
   };
 
+  const respondToRequest = async (action: "accept" | "decline") => {
+    try {
+      await api("/chats/" + chatId + "/request/" + action, { method: "POST" });
+      toast(action === "accept" ? "Message request accepted." : "Message request declined.");
+      onChanged();
+      if (action === "decline") onBack();
+    } catch (error) {
+      toast((error as Error).message);
+    }
+  };
+
   const lastMine = [...(msgs ?? [])].reverse().find((m) => m.senderId === me.id && m.id > 0);
 
   return (
@@ -723,6 +736,18 @@ function Thread({ chatId, chat, onBack, onChanged }: { chatId: number; chat: Cha
           </>
         )}
       </div>
+      {requestPending && (
+        <section className="message-request-banner" aria-label="Message request">
+          <div>
+            <b>Message request</b>
+            <p className="sub">This person wants to chat with you. Accept to reply and move this conversation to All.</p>
+          </div>
+          <div className="message-request-actions">
+            <button type="button" className="btn lime" onClick={() => void respondToRequest("accept")}>Accept</button>
+            <button type="button" className="btn" onClick={() => void respondToRequest("decline")}>Delete</button>
+          </div>
+        </section>
+      )}
       <div className="msgs" ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90; }}>
         {!msgs ? (
           loadError ? (
@@ -749,14 +774,24 @@ function Thread({ chatId, chat, onBack, onChanged }: { chatId: number; chat: Cha
         )}
         {typing && <div className="typing" aria-label="typing"><i /><i /><i /></div>}
       </div>
-      <form className="composer" onSubmit={sendText}>
-        <button type="button" className="ib" aria-label="Send photo" onClick={() => file.current?.click()}><Icon n="image" /></button>
-        <input ref={file} type="file" hidden accept="image/*,video/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f); e.target.value = ""; }} />
-        <input className="inp" placeholder="Write a message…" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} aria-label="Message" />
-        <button className="ib lime" aria-label="Send" disabled={!text.trim()}>
-          <Icon n="send" />
-        </button>
-      </form>
+      {requestDeclined && (
+        <section className="message-request-banner" aria-label="Declined message request">
+          <div>
+            <b>Message request declined</b>
+            <p className="sub">This conversation cannot receive new messages.</p>
+          </div>
+        </section>
+      )}
+      {!requestPending && !requestDeclined && (
+        <form className="composer" onSubmit={sendText}>
+          <button type="button" className="ib" aria-label="Send photo" onClick={() => file.current?.click()}><Icon n="image" /></button>
+          <input ref={file} type="file" hidden accept="image/*,video/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f); e.target.value = ""; }} />
+          <input className="inp" placeholder="Write a message…" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} aria-label="Message" />
+          <button className="ib lime" aria-label="Send" disabled={!text.trim()}>
+            <Icon n="send" />
+          </button>
+        </form>
+      )}
       {actionMsg && (
         <Modal onClose={() => setActionMsg(null)} title="Message" width={380}>
           <div className="msg-actions">
@@ -851,14 +886,14 @@ function Thread({ chatId, chat, onBack, onChanged }: { chatId: number; chat: Cha
 }
 
 function MessagesInner() {
-  const { me, counts, chatSearch, setChatSearch } = useApp();
+  const { me, counts, chatSearch, setChatSearch, toast } = useApp();
   const router = useRouter();
   const sp = useSearchParams();
   const [chats, setChats] = useState<ChatDTO[] | null>(() => chatListCache);
   const [active, setActive] = useState<number | null>(null);
   const [newChat, setNewChat] = useState(false);
   const [newGroup, setNewGroup] = useState(false);
-  const [inboxTab, setInboxTab] = useState<"primary" | "requests" | "general">("primary");
+  const [inboxTab, setInboxTab] = useState<"all" | "general" | "requests">("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortBy, setSortBy] = useState<"recent" | "unread" | "name">("recent");
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -892,7 +927,8 @@ function MessagesInner() {
                   a.id !== b.id || a.name !== b.name || a.username !== b.username || a.avatarUrl !== b.avatarUrl ||
                   a.verified !== b.verified || a.body !== b.body || a.kind !== b.kind || a.lastSender !== b.lastSender ||
                   a.lastAt !== b.lastAt || a.unread !== b.unread || a.hasStory !== b.hasStory ||
-                  a.rel !== b.rel || a.theyFollow !== b.theyFollow || a.isGroup !== b.isGroup || a.memberCount !== b.memberCount
+                  a.rel !== b.rel || a.theyFollow !== b.theyFollow || a.folder !== b.folder || a.requestStatus !== b.requestStatus ||
+                  a.isGroup !== b.isGroup || a.memberCount !== b.memberCount
                 ) {
                   same = false;
                   break;
@@ -951,21 +987,22 @@ function MessagesInner() {
       .finally(() => router.replace("/messages"));
   }, [u, router, loadChats, openThread]);
 
-  const bucketOf = useCallback(
-    (c: ChatDTO): "primary" | "requests" | "general" => {
-      if (c.isGroup || c.rel === "accepted" || c.theyFollow) return "primary";
-      const inbound = c.lastSender !== me.id || c.unread > 0;
-      return inbound ? "requests" : "general";
-    },
-    [me.id],
-  );
-
-  const unreadFor = (bucket: "primary" | "requests" | "general") =>
-    (chats ?? []).filter((c) => bucketOf(c) === bucket && c.unread > 0).length;
+  const unreadFor = (bucket: "all" | "general" | "requests") =>
+    (chats ?? []).filter((c) => {
+      if (bucket === "requests") return c.requestStatus === "pending" && c.unread > 0;
+      if (c.requestStatus === "pending" || c.requestStatus === "declined") return false;
+      if (bucket === "general") return !c.isGroup && c.folder === "general" && c.unread > 0;
+      return c.unread > 0;
+    }).length;
 
   const query = chatSearch.trim().toLowerCase();
   const list = useMemo(() => {
-    let rows = (chats ?? []).filter((c) => bucketOf(c) === inboxTab);
+    let rows = (chats ?? []).filter((c) => {
+      if (inboxTab === "requests") return c.requestStatus === "pending";
+      if (c.requestStatus === "pending" || c.requestStatus === "declined") return false;
+      if (inboxTab === "general") return !c.isGroup && c.folder === "general";
+      return true;
+    });
     if (query) rows = rows.filter((c) => `${c.name} ${c.username} ${preview(c, me.id)}`.toLowerCase().includes(query));
     if (unreadOnly) rows = rows.filter((c) => c.unread > 0);
     if (verifiedOnly) rows = rows.filter((c) => c.verified);
@@ -978,13 +1015,30 @@ function MessagesInner() {
       sorted.sort((a, b) => new Date(b.lastAt).getTime() - new Date(a.lastAt).getTime());
     }
     return sorted;
-  }, [chats, bucketOf, inboxTab, me.id, query, sortBy, unreadOnly, verifiedOnly]);
+  }, [chats, inboxTab, me.id, query, sortBy, unreadOnly, verifiedOnly]);
 
   const filtersActive = sortBy !== "recent" || unreadOnly || verifiedOnly;
+  const updateFolder = async (chatId: number, folder: "all" | "general") => {
+    try {
+      await api("/chats/" + chatId + "/folder", { method: "PATCH", body: { folder } });
+      await loadChats();
+    } catch (error) {
+      toast((error as Error).message);
+    }
+  };
+  const respondInList = async (chatId: number, action: "accept" | "decline") => {
+    try {
+      await api("/chats/" + chatId + "/request/" + action, { method: "POST" });
+      await loadChats();
+      if (action === "accept") toast("Message request accepted.");
+    } catch (error) {
+      toast((error as Error).message);
+    }
+  };
   const emptyCopy = inboxTab === "requests"
-    ? { title: "No message requests", sub: "Messages from people you don't follow will appear here." }
+    ? { title: "No message requests", sub: "New messages from people who want to chat with you will appear here." }
     : inboxTab === "general"
-      ? { title: "Nothing in General", sub: "Conversations outside Primary and Requests will show up here." }
+      ? { title: "Nothing in General", sub: "Move a conversation to General to keep it here." }
       : { title: "No conversations yet", sub: "Start a conversation with someone." };
 
   return (
@@ -1026,8 +1080,8 @@ function MessagesInner() {
           >
             <Icon n="sliders" size={13} /> Filters <Icon n="chevron-down" size={11} />
           </button>
-          {(["primary", "requests", "general"] as const).map((key) => {
-            const label = key === "primary" ? "Primary" : key === "requests" ? "Requests" : "General";
+          {(["all", "general", "requests"] as const).map((key) => {
+            const label = key === "all" ? "All" : key === "requests" ? "Requests" : "General";
             const unread = unreadFor(key);
             return (
               <button
@@ -1038,7 +1092,7 @@ function MessagesInner() {
                 className={"inbox-chip" + (inboxTab === key ? " on" : "")}
                 onClick={() => setInboxTab(key)}
               >
-                {key === "primary" && unread > 0 && <i className="chip-dot" />}
+                {key === "all" && unread > 0 && <i className="chip-dot" />}
                 {label}
                 {unread > 0 && <span className="chip-n">{unread}</span>}
               </button>
@@ -1066,7 +1120,7 @@ function MessagesInner() {
             <Spinner />
           ) : list.length === 0 ? (
             <Empty icon={inboxTab === "requests" ? "mail" : "message"} title={emptyCopy.title} sub={emptyCopy.sub}>
-              {inboxTab === "primary" && <button className="btn lime" style={{ marginTop: 12 }} onClick={() => setNewChat(true)}>Send a message</button>}
+              {inboxTab === "all" && <button className="btn lime" style={{ marginTop: 12 }} onClick={() => setNewChat(true)}>Send a message</button>}
             </Empty>
           ) : (
             list.map((c, i) => (
@@ -1087,6 +1141,18 @@ function MessagesInner() {
                   </small>
                 </p>
                 {c.unread > 0 && <span className="unr">{c.unread}</span>}
+                {inboxTab === "requests" ? (
+                  <span className="chat-inbox-actions">
+                    <button type="button" className="btn sm lime" onClick={(event) => { event.stopPropagation(); void respondInList(c.id, "accept"); }}>Accept</button>
+                    <button type="button" className="btn sm" onClick={(event) => { event.stopPropagation(); void respondInList(c.id, "decline"); }}>Delete</button>
+                  </span>
+                ) : !c.isGroup ? (
+                  <span className="chat-inbox-actions">
+                    <button type="button" className="chat-folder-action" onClick={(event) => { event.stopPropagation(); void updateFolder(c.id, c.folder === "general" ? "all" : "general"); }}>
+                      {c.folder === "general" ? "Move to All" : "Move to General"}
+                    </button>
+                  </span>
+                ) : null}
               </div>
             ))
           )}

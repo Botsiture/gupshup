@@ -282,6 +282,19 @@ export const conversations = pgTable(
   (t) => [uniqueIndex("conv_pair_idx").on(t.userA, t.userB)],
 );
 
+export const conversationInbox = pgTable(
+  "conversation_inbox",
+  {
+    conversationId: integer("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
+    userId: uid("user_id"),
+    folder: text("folder").notNull().default("all"),
+    requestStatus: text("request_status").notNull().default("accepted"),
+    createdAt: ts("created_at"),
+    updatedAt: ts("updated_at"),
+  },
+  (t) => [primaryKey({ columns: [t.conversationId, t.userId] }), index("conversation_inbox_user_status_idx").on(t.userId, t.requestStatus, t.folder)],
+);
+
 export const messages = pgTable(
   "messages",
   {

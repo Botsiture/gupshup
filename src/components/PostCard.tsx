@@ -349,7 +349,7 @@ export const PostCard = memo(function PostCard({ post, i = 0, onRemoved, onOpenR
             </b>
           </Link>
           <small>
-            {p.kind === "reel" ? "Reel · " : ""}
+            {p.kind === "reel" ? "Clip · " : ""}
             {p.location ? p.location + " · " : ""}
             {timeAgo(p.createdAt)}
           </small>
