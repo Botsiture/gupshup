@@ -343,7 +343,7 @@ function GroupDetails({ groupId, onClose, onLeave }: { groupId: number; onClose:
         {isAdmin && <>
           <b>Add people</b>
           <input className="inp" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search people…" aria-label="Search group members" />
-          {results.map((u) => <button type="button" className="li" key={u.id} disabled={busy} onClick={() => void add(u)}><Avatar u={u} size={36} /><span style={{ flex: 1, textAlign: "left" }}><b>{u.username}</b><small>{u.name}</small></span><Icon n="plus" size={16} /></button>)}
+          {query.trim() && results.map((u) => <button type="button" className="li" key={u.id} disabled={busy} onClick={() => void add(u)}><Avatar u={u} size={36} /><span style={{ flex: 1, textAlign: "left" }}><b>{u.username}</b><small>{u.name}</small></span><Icon n="plus" size={16} /></button>)}
         </>}
       </div>
     </Modal>
