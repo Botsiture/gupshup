@@ -898,6 +898,9 @@ function MessagesInner() {
   const [sortBy, setSortBy] = useState<"recent" | "unread" | "name">("recent");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [chatMenu, setChatMenu] = useState<ChatDTO | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressFired = useRef(false);
 
   // An open conversation is its own history entry, so Back returns to the chat list.
   useBackLayer(active !== null, () => setActive(null));
@@ -1026,6 +1029,10 @@ function MessagesInner() {
       toast((error as Error).message);
     }
   };
+  const cancelLongPress = () => {
+    if (longPressTimer.current) clearTimeout(longPressTimer.current);
+    longPressTimer.current = null;
+  };
   const respondInList = async (chatId: number, action: "accept" | "decline") => {
     try {
       await api("/chats/" + chatId + "/request/" + action, { method: "POST" });
@@ -1129,35 +1136,45 @@ function MessagesInner() {
                 className={"li chat-person" + (active === c.id ? " on" : "")}
                 style={{ ["--i" as string]: Math.min(i, 10) }}
                 onClick={() => {
+                  if (longPressFired.current) { longPressFired.current = false; return; }
                   openThread(c.id);
                   setChats((l) => (l ?? []).map((x) => (x.id === c.id ? { ...x, unread: 0 } : x)));
                 }}
+                onContextMenu={(event) => { event.preventDefault(); setChatMenu(c); }}
+                onTouchStart={() => {
+                  longPressFired.current = false;
+                  cancelLongPress();
+                  longPressTimer.current = setTimeout(() => { longPressFired.current = true; setChatMenu(c); }, 520);
+                }}
+                onTouchEnd={cancelLongPress}
+                onTouchMove={cancelLongPress}
+                onTouchCancel={cancelLongPress}
               >
                 <Avatar u={c} size={52} ring={c.hasStory ? "new" : undefined} />
                 <p>
-                  <b style={{ fontWeight: c.unread ? 700 : 600 }}>{c.name}<VB show={c.verified} /></b>
+                  <b className="chat-person-name" style={{ fontWeight: c.unread ? 700 : 600 }}>{c.name}<VB show={c.verified} /></b>
                   <small style={{ color: c.unread ? "var(--tx)" : undefined, fontWeight: c.unread ? 600 : 400 }}>
                     {preview(c, me.id)} · {timeAgo(c.lastAt)}
                   </small>
                 </p>
                 {c.unread > 0 && <span className="unr">{c.unread}</span>}
-                {inboxTab === "requests" ? (
-                  <span className="chat-inbox-actions">
-                    <button type="button" className="btn sm lime" onClick={(event) => { event.stopPropagation(); void respondInList(c.id, "accept"); }}>Accept</button>
-                    <button type="button" className="btn sm" onClick={(event) => { event.stopPropagation(); void respondInList(c.id, "decline"); }}>Delete</button>
-                  </span>
-                ) : !c.isGroup ? (
-                  <span className="chat-inbox-actions">
-                    <button type="button" className="chat-folder-action" onClick={(event) => { event.stopPropagation(); void updateFolder(c.id, c.folder === "general" ? "all" : "general"); }}>
-                      {c.folder === "general" ? "Move to All" : "Move to General"}
-                    </button>
-                  </span>
-                ) : null}
+                {inboxTab === "requests" && <span className="chat-request-hint">New request</span>}
               </div>
             ))
           )}
         </div>
       </aside>
+      {chatMenu && (
+        <Menu onClose={() => setChatMenu(null)} items={[
+          ...(chatMenu.requestStatus === "pending" ? [
+            { label: "Accept request", run: async () => { await respondInList(chatMenu.id, "accept"); setChatMenu(null); } },
+            { label: "Delete request", red: true, run: async () => { await respondInList(chatMenu.id, "decline"); setChatMenu(null); } },
+          ] : [
+            ...(!chatMenu.isGroup ? [{ label: chatMenu.folder === "general" ? "Move to All" : "Move to General", run: async () => { await updateFolder(chatMenu.id, chatMenu.folder === "general" ? "all" : "general"); setChatMenu(null); } }] : []),
+            { label: "Open chat", run: () => { openThread(chatMenu.id); setChatMenu(null); } },
+          ]),
+        ]} />
+      )}
       <section className="thr lite rise" style={{ ["--i" as string]: 1 }}>
         {active ? (
           <Thread key={active} chatId={active} chat={(chats ?? []).find((item) => item.id === active) ?? ({ id: active, userId: 0, username: "group", name: "Group", avatarUrl: null, verified: false, body: null, kind: null, lastSender: null, lastAt: new Date().toISOString(), unread: 0, hasStory: false, isGroup: active < 0 })} onBack={closeThread} onChanged={loadChats} />
