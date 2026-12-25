@@ -329,20 +329,6 @@ export default function ProfilePage() {
       });
   };
 
-  const toggleAlert = () => {
-    if (!u) return;
-    const on = !u.alertOn;
-    setData((current) => (current ? { ...current, user: { ...current.user, alertOn: on } } : current));
-    app.toast(on ? `Post notifications on for @${u.username}` : `Post notifications off for @${u.username}`);
-    api<{ alertOn: boolean }>(`/users/${encodeURIComponent(u.username)}/alert`, { body: { on } })
-      .then((d) => {
-        if (d.alertOn !== on) setData((current) => (current ? { ...current, user: { ...current.user, alertOn: d.alertOn } } : current));
-      })
-      .catch((e) => {
-        setData((current) => (current ? { ...current, user: { ...current.user, alertOn: !on } } : current));
-        app.toast((e as Error).message);
-      });
-  };
 
   const copy = async () => {
     try {
@@ -427,17 +413,7 @@ export default function ProfilePage() {
           )}
           <span aria-hidden="true" />
           <div className="profile-topbar-right">
-            {!isMe && (
-              <button
-                className={"ib" + (u.alertOn ? " alert-on" : "")}
-                aria-label={u.alertOn ? "Post notifications are on" : "Turn on post notifications"}
-                aria-pressed={u.alertOn}
-                onClick={toggleAlert}
-              >
-                <Icon n="bell" />
-              </button>
-            )}
-            {isMe ? (
+                        {isMe ? (
               <ProfileMenu />
             ) : (
               <button className="ib" aria-label="Profile menu" onClick={() => setMenu(true)}><Icon n="menu" /></button>

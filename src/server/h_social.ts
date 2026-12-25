@@ -62,7 +62,7 @@ route("GET", "/stories/user/:username", async (c) => {
 route("POST", "/stories", async (c) => {
   const type = ["image", "video", "text"].includes(c.body.type) ? c.body.type : "image";
   const url = String(c.body.url || "");
-  if (type !== "text" && !url.startsWith("/api/media/")) throw new HttpError(400, "Photo ya video chahiye");
+  if (type !== "text" && !url.startsWith("/api/media/")) throw new HttpError(400, "A photo or video is required");
   const text = String(c.body.text || "").slice(0, 280);
   if (type === "text" && !text.trim()) throw new HttpError(400, "Please enter a message");
   const [s] = await db
@@ -502,7 +502,7 @@ route("POST", "/chats/:id/messages", async (c) => {
   const mediaUrl = rawMedia && (rawMedia.startsWith("/api/media/") || rawMedia.startsWith("https://")) ? rawMedia : null;
   const postId = c.body.postId ? Number(c.body.postId) : null;
   if (kind === "text" && !body) throw new HttpError(400, "Please enter a message");
-  if ((kind === "image" || kind === "video") && !mediaUrl?.startsWith("/api/media/")) throw new HttpError(400, "Media chahiye");
+  if ((kind === "image" || kind === "video") && !mediaUrl?.startsWith("/api/media/")) throw new HttpError(400, "Media is required");
   if (kind === "post" && (!postId || !(await canViewPost(v, postId)))) throw new HttpError(400, "This post can't be shared");
   if (kind === "story") {
     const prefs = await userSettings(m.other);
