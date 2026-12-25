@@ -152,7 +152,7 @@ export default function ProfileMenu() {
                   <Icon n="send" /> Sharing and reuse
                 </button>
 
-                <div className="pm-group-label">How you use Pixora</div>
+                <div className="pm-group-label">How you use Pinclips</div>
                 <button type="button" role="menuitem" className={rowCls} onClick={() => choose(() => openSettings("saved"), true)}>
                   <Icon n="bookmark" /> Saved
                   <span className="pm-val">{summary?.saved ?? 0}</span>
@@ -240,7 +240,7 @@ export default function ProfileMenu() {
       </button>
       {menu}
       {logoutOpen && (
-        <Modal onClose={() => setLogoutOpen(false)} title="Log out of Pixora?" width={380}>
+        <Modal onClose={() => setLogoutOpen(false)} title="Log out of Pinclips?" width={380}>
           <div className="mb">
             <p className="sub" style={{ marginBottom: 16 }}>You&apos;ll need to log in again to see your feed, clips and messages.</p>
             <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>

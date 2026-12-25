@@ -662,7 +662,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
                   <span className="sh-ic"><Icon n={me.isPrivate ? "lock" : "globe"} /></span>
                   <div className="sh-tx">
                     <b>{me.isPrivate ? "Your account is private" : "Your account is public"}</b>
-                    <small>{me.isPrivate ? "Only approved followers can see your posts." : "Anyone on Pixora can see your posts and clips."}</small>
+                    <small>{me.isPrivate ? "Only approved followers can see your posts." : "Anyone on Pinclips can see your posts and clips."}</small>
                   </div>
                 </div>
               </div>
@@ -773,7 +773,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
 
           {screen === "time" && (
             <>
-              <p className="sh-note">Set a daily limit for Pixora. When you reach it, you&apos;ll get a gentle reminder to take a break.</p>
+              <p className="sh-note">Set a daily limit for Pinclips. When you reach it, you&apos;ll get a gentle reminder to take a break.</p>
               <div className="sh-tabs">
                 <GlassTabs<string>
                   aria-label="Daily time limit"
@@ -978,7 +978,7 @@ export default function SettingsHub({ screen: initial, onClose }: { screen: stri
 
           {screen === "device" && (
             <>
-              <p className="sh-note">Browser notifications alert you about new messages and activity when Pixora isn&apos;t the active tab.</p>
+              <p className="sh-note">Browser notifications alert you about new messages and activity when Pinclips isn&apos;t the active tab.</p>
               <div className="sh-card">
                 <div className="sh-row static">
                   <span className="sh-ic"><Icon n="bell" /></span>

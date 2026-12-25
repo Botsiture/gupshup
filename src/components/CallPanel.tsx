@@ -271,7 +271,7 @@ export default function CallPanel({ chatId, meId, other }: { chatId: number; meI
         <button type="button" className="ib call-icon" aria-label="Video call" title="Video call" disabled={busy || !!call} onClick={() => void start("video")}><Icon n="video-call" /></button>
       </div>
       {call && (
-        <div className="call-overlay" role="dialog" aria-modal="true" aria-label="Pixora call">
+        <div className="call-overlay" role="dialog" aria-modal="true" aria-label="Pinclips call">
           <div className="call-card">
             {call.mode === "video" ? (
               <div className="call-video-stage">

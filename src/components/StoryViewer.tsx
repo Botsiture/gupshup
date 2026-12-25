@@ -205,7 +205,7 @@ export default function StoryViewer({ groups: initial, start, highlightId, story
     const url = storyLink();
     try {
       if (navigator.share) {
-        await navigator.share({ title: `Story by @${g.user.username}`, text: "View this story on Pixora", url });
+        await navigator.share({ title: `Story by @${g.user.username}`, text: "View this story on Pinclips", url });
       } else {
         await navigator.clipboard.writeText(url);
         app.toast("Story link copied");

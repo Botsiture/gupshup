@@ -433,3 +433,73 @@ body{
 @media(prefers-reduced-motion:reduce){
   .app #view *, .app main>.top *{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+/* ---- 2026-12-25 polish: Pinclips wordmark, English UI, IG-like behaviour ---- */
+/* Stylish script wordmark (Instagram-like), system fonts only. */
+.top-wordmark,.app .brand b,.auth-wordmark{
+  font-family:"Segoe Script","Brush Script MT","Apple Chancery",Georgia,"Times New Roman",serif!important;
+  font-style:italic;font-weight:700;letter-spacing:.02em!important;
+  background:linear-gradient(110deg,#fff 5%,#ff9ce5 52%,#ff55ce 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent!important;
+}
+.app .brand b{font-size:21px;line-height:1.15;padding-right:4px}
+/* Search fields: only the outer capsule, never an inner box, at any size. */
+.app #view .search input,.app #view .chat-search input,.app .search input{
+  background:transparent!important;background-image:none!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;outline:none!important;
+  -webkit-appearance:none;appearance:none;
+}
+.app #view .search input:focus,.app #view .chat-search input:focus{
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+/* Profile action buttons: one slim IG-like size for own and other profiles. */
+.profile-actions>.btn,.app.profile-mode .profile-actions>.btn{
+  height:34px!important;min-height:34px!important;padding:0 14px!important;
+  border-radius:10px!important;font-size:13px!important;font-weight:600!important;line-height:1!important;
+}
+/* Clips comments: no backdrop blur over the clip; the same live video shrinks
+   into a clear full-frame preview above the sheet (no crop, no blur). */
+.ov.clip-comments-mode{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  background:transparent!important;pointer-events:none!important;
+}
+body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv,
+html.clip-comments-open .app.clips-mode .clip.active .cv{
+  position:fixed!important;z-index:90!important;
+  top:calc(14px + env(safe-area-inset-top))!important;left:50%!important;right:auto!important;bottom:auto!important;
+  width:var(--clip-comment-width,min(21dvh,calc(100vw - 32px)))!important;
+  height:var(--clip-comment-height,37dvh)!important;
+  max-width:calc(100vw - 32px)!important;max-height:37dvh!important;min-height:0!important;
+  aspect-ratio:auto!important;margin:0!important;transform:translateX(-50%)!important;
+  overflow:hidden!important;border:1px solid rgba(255,255,255,.13)!important;border-radius:12px!important;
+  background:#000!important;box-shadow:0 12px 36px rgba(0,0,0,.38)!important;
+  transition:top .38s cubic-bezier(.2,.8,.2,1),width .38s cubic-bezier(.2,.8,.2,1),height .38s cubic-bezier(.2,.8,.2,1),border-radius .38s ease!important;
+}
+body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv>video,
+html.clip-comments-open .app.clips-mode .clip.active .cv>video{
+  width:100%!important;height:100%!important;object-fit:contain!important;background:#000;filter:none!important;
+}
+body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv>.info,
+body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv>.shade,
+body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .rail2{
+  display:none!important;
+}
+body:has(.ov.clip-comments-mode) .app.clips-mode .clip.active .cv>.prog{
+  position:absolute;left:0;right:0;bottom:0!important;height:3px;
+}
+/* Messages on mobile: the whole page scrolls (header, search, notes, filters
+   and chats together), like Instagram's DM list. Tablet/desktop two-pane
+   keeps its own list-pane scroll. */
+@media(max-width:760px){
+  .app.messages-mode .chat:not(.open)>.cl{
+    overflow-x:hidden!important;overflow-y:auto!important;
+    overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;
+    scrollbar-width:none;
+  }
+  .app.messages-mode .chat:not(.open)>.cl::-webkit-scrollbar{display:none}
+  .app.messages-mode .chat:not(.open)>.cl>*{flex:none!important}
+  .app.messages-mode .chat:not(.open) .cl-s{
+    display:block!important;flex:none!important;height:auto!important;min-height:0!important;max-height:none!important;
+    overflow:visible!important;padding-bottom:calc(28px + env(safe-area-inset-bottom))!important;
+  }
+}

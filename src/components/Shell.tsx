@@ -263,7 +263,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       // Clips has its own full-height vertical scroller. Pull-to-refresh is only
       // allowed when that scroller is already at its first item; otherwise a
       // downward gesture must reveal the previous clip natively.
-      const clipsScroller = pathname === "/clips" ? view.querySelector<HTMLElement>(".clips") : null;
+      const clipsScroller = pathname === "/clips" ? view.querySelector<HTMLElement>(".clips") : pathname === "/messages" ? view.querySelector<HTMLElement>(".chat .cl") : null;
       const pullScroller = clipsScroller ?? view;
       const pullStart = pullScroller.scrollTop;
       // On Clips, pull-to-refresh exists only at the very first clip
@@ -315,7 +315,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
             }
           }
         }
-        const clipsScroller = pathname === "/clips" ? view.querySelector<HTMLElement>(".clips") : null;
+        const clipsScroller = pathname === "/clips" ? view.querySelector<HTMLElement>(".clips") : pathname === "/messages" ? view.querySelector<HTMLElement>(".chat .cl") : null;
         const pullScroller = clipsScroller ?? view;
         if (!g.horizontal && dy > 12 && g.pullStart <= 1 && g.pullEligible && pullScroller.scrollTop <= 1) {
           g.pulling = true;
@@ -426,8 +426,8 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     const newMsgs = counts.messages > prev.messages;
     if (!newNotifs && !newMsgs) return;
     try {
-      new Notification("Pixora", {
-        body: newMsgs && newNotifs ? "New messages and activity on Pixora" : newMsgs ? "You have new messages" : "New activity on your posts",
+      new Notification("Pinclips", {
+        body: newMsgs && newNotifs ? "New messages and activity on Pinclips" : newMsgs ? "You have new messages" : "New activity on your posts",
         tag: "pixora-activity",
       });
     } catch {}
@@ -447,10 +447,10 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         const key = `gs-time-reminded-${today}`;
         if (localStorage.getItem(key) === String(limit)) return;
         localStorage.setItem(key, String(limit));
-        glassToast(`Daily time limit reached — ${limit >= 60 ? Math.round(limit / 60) + " hour" : limit + " min"} on Pixora today. Take a little break!`, { duration: 6000 });
+        glassToast(`Daily time limit reached — ${limit >= 60 ? Math.round(limit / 60) + " hour" : limit + " min"} on Pinclips today. Take a little break!`, { duration: 6000 });
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
           try {
-            new Notification("Pixora — time check", { body: "You've reached your daily time limit. Take a break!" });
+            new Notification("Pinclips — time check", { body: "You've reached your daily time limit. Take a break!" });
           } catch {}
         }
       } catch {}
@@ -562,7 +562,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
             ))}
           </Liquid>
           <button className="btn lime hide-m" onClick={() => setCreate({ tab: "post" })}>
-            <Icon n="plus" size={14} /> Create something
+            <Icon n="plus" size={14} /> Create
           </button>
           <div className="plan glass">
             <b>Profile {pct}% ready</b>
@@ -631,7 +631,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
                     aria-label="Switch feed"
                     onClick={() => setFeedMenu((v) => !v)}
                   >
-                    Pixora
+                    Pinclips
                   </button>
                   {feedMenu && (
                     <div className="feed-switch-menu" role="menu" aria-label="Feed">
@@ -679,7 +679,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       {sharingAudio && <ShareSheet audio={sharingAudio} onClose={() => setSharingAudio(null)} />}
       {hub && <SettingsHub screen={hub.screen} onClose={() => setHub(null)} />}
       <CallNotifier />
-      <GlassToaster side="bottom" align="center" offset={82} title="Pixora" labels={{ less: "Kam dikhao", clear: "Clear" }} gather={false} />
+      <GlassToaster side="bottom" align="center" offset={82} title="Pinclips" labels={{ less: "Show less", clear: "Clear" }} gather={false} />
     </AppCtx.Provider>
   );
 }
