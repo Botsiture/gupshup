@@ -171,6 +171,13 @@ const Clip = memo(function Clip({
           draggable={false}
           onContextMenu={(e) => e.preventDefault()}
           onClick={tap}
+          onLoadedMetadata={(e) => {
+            const video = e.currentTarget;
+            if (!video.videoWidth || !video.videoHeight) return;
+            const previewHeight = window.innerHeight * 0.37;
+            const previewWidth = Math.min(previewHeight * (video.videoWidth / video.videoHeight), window.innerWidth - 32);
+            wrap.current?.style.setProperty("--clip-comment-width", previewWidth + "px");
+          }}
           onPlaying={() => { setBuffering(false); setMediaError(false); }}
           onLoadedData={() => setBuffering(false)}
           onCanPlay={() => setBuffering(false)}
@@ -298,6 +305,7 @@ export default function ClipsPage() {
   const { items, setItems, loading, sentinel, hasMore, reload } = useInfinite<PostDTO>("/clips", ".clips");
   useEvent("gs:posted", reload);
   useEvent("gs:views", reload);
+  useEvent("gs:refresh", reload);
   const rootRef = useRef<HTMLDivElement>(null);
   const direction = useRef(1);
   const lastTop = useRef(0);
