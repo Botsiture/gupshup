@@ -192,6 +192,7 @@ export function Modal({ children, onClose, width = 520, title, className }: { ch
     let startX = 0;
     let startY = 0;
     let dy = 0;
+    let startedAt = 0;
     let active = false;
     let dragging = false;
     let scroller: HTMLElement | null = null;
@@ -204,6 +205,7 @@ export function Modal({ children, onClose, width = 520, title, className }: { ch
       startX = touch.clientX;
       startY = touch.clientY;
       dy = 0;
+      startedAt = performance.now();
       active = true;
       dragging = false;
       scroller = null;
@@ -247,8 +249,13 @@ export function Modal({ children, onClose, width = 520, title, className }: { ch
       dragging = false;
       el.classList.remove("dragging");
       el.parentElement?.classList.remove("dragging");
-      const threshold = Math.min(110, (el.offsetHeight || 420) * 0.16);
-      if (dy > threshold) {
+      const isClipComments = el.parentElement?.classList.contains("clip-comments-mode") ?? false;
+      const elapsed = Math.max(1, performance.now() - startedAt);
+      const velocity = dy / elapsed;
+      const threshold = isClipComments
+        ? (el.offsetHeight || 420) * 0.30
+        : Math.min(110, (el.offsetHeight || 420) * 0.16);
+      if (dy > threshold || (isClipComments && velocity > 0.6)) {
         el.style.transition = "transform .2s ease-out";
         el.style.transform = "translateY(105%)";
         window.clearTimeout(closeTimer);
