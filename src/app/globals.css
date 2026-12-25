@@ -2898,3 +2898,312 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
     height:3px;
   }
 }
+
+
+/* ===== Final mobile tuning: compact profile tabs, clean inbox search, reel comments ===== */
+@media (max-width:760px) {
+  /* Keep the profile selector slim, inset, and pill-rounded like the bottom nav. */
+  .app.profile-mode .profile-tabs-wrap {
+    width:calc(100% - 32px)!important;
+    max-width:620px!important;
+    margin:8px auto 9px!important;
+  }
+  .app.profile-mode .profile-tabs {
+    width:100%!important;
+    height:44px!important;
+    min-height:44px!important;
+    padding:2px!important;
+    border-radius:999px!important;
+    overflow:hidden;
+  }
+  .app.profile-mode .profile-tabs button {
+    height:38px!important;
+    min-height:38px!important;
+    padding:0 6px!important;
+    border-radius:999px!important;
+    font-size:12px!important;
+  }
+  .app.profile-mode .profile-tabs .pill {border-radius:999px!important}
+
+  /* Remove the second, pale input capsule inside the outer inbox search capsule. */
+  .app.messages-mode .chat .chat-list-search input,
+  .app.messages-mode .chat .chat-list-search input[type="search"] {
+    background:transparent!important;
+    background-color:transparent!important;
+    border:0!important;
+    border-radius:0!important;
+    outline:0!important;
+    box-shadow:none!important;
+    -webkit-appearance:none!important;
+    appearance:none!important;
+    padding:0 3px!important;
+  }
+  .app.messages-mode .chat .chat-list-search input:focus,
+  .app.messages-mode .chat .chat-list-search input:focus-visible {
+    background:transparent!important;
+    border:0!important;
+    outline:0!important;
+    box-shadow:none!important;
+  }
+
+  /* Give the inbox one constrained flex column and one genuinely scrollable list. */
+  .app.messages-mode main {min-height:0!important;overflow:hidden!important}
+  .app.messages-mode #view {
+    display:flex!important;
+    flex:1 1 0%!important;
+    flex-direction:column!important;
+    height:0!important;
+    min-height:0!important;
+    overflow:hidden!important;
+  }
+  .app.messages-mode #view>.chat {
+    display:flex!important;
+    flex:1 1 0%!important;
+    flex-direction:column!important;
+    width:100%;
+    height:100%!important;
+    min-height:0!important;
+    overflow:hidden!important;
+  }
+  .app.messages-mode .chat>.cl {
+    display:flex!important;
+    flex:1 1 0%!important;
+    flex-direction:column!important;
+    width:100%;
+    height:100%!important;
+    min-height:0!important;
+    overflow:hidden!important;
+  }
+  .app.messages-mode .chat .cl-s {
+    display:block!important;
+    flex:1 1 0%!important;
+    width:100%;
+    height:0!important;
+    min-height:0!important;
+    max-height:none!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    overscroll-behavior-y:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-y;
+  }
+
+  /* Instagram-style comments sheet. It is a transparent overlay; only the
+     bottom panel receives pointer input, so the same live clip remains visible. */
+  .ov.clip-comments-mode {
+    display:block!important;
+    position:fixed;
+    inset:0;
+    z-index:96;
+    padding:0!important;
+    overflow:hidden;
+    background:transparent!important;
+    animation:none!important;
+    pointer-events:none;
+  }
+  .ov.clip-comments-mode>.mod {
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:0;
+    width:100%!important;
+    max-width:none!important;
+    height:57dvh!important;
+    max-height:78dvh!important;
+    min-height:0!important;
+    display:flex;
+    flex-direction:column;
+    padding:0!important;
+    overflow:hidden!important;
+    border:1px solid rgba(255,255,255,.13);
+    border-bottom:0;
+    border-radius:16px 16px 0 0!important;
+    background:rgba(24,26,31,.985)!important;
+    -webkit-backdrop-filter:blur(24px) saturate(145%);
+    backdrop-filter:blur(24px) saturate(145%);
+    box-shadow:0 -16px 48px rgba(0,0,0,.32);
+    animation:clipCommentsSheetIn .38s cubic-bezier(.2,.8,.2,1) both!important;
+    pointer-events:auto;
+    will-change:transform;
+  }
+  @keyframes clipCommentsSheetIn {
+    from {transform:translate3d(0,100%,0)}
+    to {transform:translate3d(0,0,0)}
+  }
+  .ov.clip-comments-mode.dragging>.mod {animation:none!important}
+
+  .ov.clip-comments-mode .pd-clip-comments {
+    display:flex!important;
+    flex:1 1 0%;
+    flex-direction:column;
+    width:100%;
+    height:100%;
+    min-width:0;
+    min-height:0;
+    overflow:hidden;
+    background:transparent;
+  }
+  .ov.clip-comments-mode .pd-clip-comments>.pd-r {
+    display:flex;
+    flex:1 1 0%;
+    flex-direction:column;
+    width:100%;
+    height:100%;
+    min-width:0;
+    min-height:0;
+    overflow:hidden;
+    border:0!important;
+    background:transparent;
+  }
+  .ov.clip-comments-mode .pd-r>.comment-sheet-head {
+    position:relative;
+    display:flex;
+    flex:0 0 46px;
+    min-height:46px;
+    align-items:center;
+    gap:10px;
+    padding:17px 14px 5px!important;
+    border:0;
+  }
+  .ov.clip-comments-mode .pd-r>.comment-sheet-head:before {
+    content:"";
+    position:absolute;
+    top:7px;
+    left:50%;
+    width:36px;
+    height:4px;
+    transform:translateX(-50%);
+    border-radius:99px;
+    background:rgba(255,255,255,.38);
+    pointer-events:none;
+  }
+  .ov.clip-comments-mode .pd-r>.comment-sheet-head>strong {
+    flex:1;
+    min-width:0;
+    font-size:14px;
+  }
+  .ov.clip-comments-mode .pd-r>.comment-sheet-head .xbtn {
+    width:28px;
+    height:28px;
+  }
+  .ov.clip-comments-mode .pd-r>.cm-search {
+    flex:none;
+    margin:0 12px 5px;
+  }
+  .ov.clip-comments-mode .pd-r>.pd-c {
+    display:block;
+    flex:1 1 0%;
+    width:100%;
+    height:0;
+    min-height:0;
+    max-height:none!important;
+    padding:10px 14px 14px;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    overscroll-behavior-y:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-y;
+    scrollbar-width:none;
+  }
+  .ov.clip-comments-mode .pd-r>.pd-c::-webkit-scrollbar {display:none}
+  .ov.clip-comments-mode .pd-r>.pd-f {
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    flex:none;
+    min-width:0;
+    padding:7px 10px calc(9px + env(safe-area-inset-bottom))!important;
+    border-top:1px solid rgba(255,255,255,.1);
+    background:rgba(17,19,24,.98);
+  }
+  .ov.clip-comments-mode .pd-f>.pa {
+    flex:none;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    min-height:30px;
+  }
+  .ov.clip-comments-mode .pd-f>.pd-likes-meta {flex:none}
+  .ov.clip-comments-mode .pd-f>.cm-quick {
+    flex:none;
+    min-height:38px;
+    padding:5px 4px 7px;
+    border:0;
+  }
+  .ov.clip-comments-mode .pd-f>.cm-quick .cm-quick-btn {
+    font-size:21px;
+    padding:3px 4px;
+  }
+  .ov.clip-comments-mode .pd-f>.cm-composer {
+    display:flex;
+    flex:none;
+    flex-wrap:nowrap;
+    align-items:center;
+    gap:7px;
+    min-width:0;
+    margin:0;
+    padding:3px 2px 0;
+    border:0;
+    background:transparent;
+  }
+  .ov.clip-comments-mode .pd-f>.cm-composer>.inp {
+    flex:1 1 0%;
+    width:0;
+    min-width:0;
+    height:38px;
+    min-height:38px;
+    padding:0 13px;
+    border-radius:999px;
+    font-size:13px;
+  }
+  .ov.clip-comments-mode .pd-f>.cm-composer .cm-tool {
+    width:30px;
+    height:30px;
+  }
+
+  /* The live feed video itself moves into the compact top preview. No clone,
+     remount or second playback element is created when comments open. */
+  html.clip-comments-open .app.clips-mode .clips {
+    overflow:hidden!important;
+    touch-action:pan-y;
+  }
+  html.clip-comments-open .app.clips-mode .clip.active .cv {
+    position:fixed!important;
+    z-index:90!important;
+    top:4.4dvh!important;
+    left:50%!important;
+    right:auto!important;
+    bottom:auto!important;
+    width:var(--clip-comment-width,min(21dvh,calc(100vw - 32px)))!important;
+    height:37dvh!important;
+    max-width:calc(100vw - 32px)!important;
+    aspect-ratio:auto!important;
+    margin:0!important;
+    transform:translateX(-50%)!important;
+    overflow:hidden!important;
+    border:1px solid rgba(255,255,255,.13);
+    border-radius:10px!important;
+    background:#000!important;
+    box-shadow:0 12px 36px rgba(0,0,0,.38);
+    transition:top .38s cubic-bezier(.2,.8,.2,1),width .38s cubic-bezier(.2,.8,.2,1),height .38s cubic-bezier(.2,.8,.2,1),border-radius .38s ease!important;
+  }
+  html.clip-comments-open .app.clips-mode .clip.active .cv>video {
+    width:100%!important;
+    height:100%!important;
+    object-fit:contain!important;
+    background:#000;
+  }
+  html.clip-comments-open .app.clips-mode .clip.active .cv>.info,
+  html.clip-comments-open .app.clips-mode .clip.active .rail2 {
+    display:none!important;
+  }
+  html.clip-comments-open .app.clips-mode .clip.active .cv>.prog {
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:0!important;
+    height:3px;
+  }
+  html.clip-comments-open .app.clips-mode .clip:not(.active) {visibility:hidden}
+  html.clip-comments-open .app.clips-mode .side {pointer-events:none}
+}

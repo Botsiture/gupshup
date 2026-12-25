@@ -165,6 +165,15 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
     return () => document.documentElement.classList.remove("overlay-open");
   }, [overlayOpen]);
 
+  // The clip-comments sheet animates the already-playing feed video into a
+  // compact preview. Keep a document-level state so the portalled sheet and
+  // the original feed element can coordinate without mounting a second video.
+  const clipCommentsOpen = postId !== null && postMode === "clip-comments";
+  useEffect(() => {
+    document.documentElement.classList.toggle("clip-comments-open", clipCommentsOpen);
+    return () => document.documentElement.classList.remove("clip-comments-open");
+  }, [clipCommentsOpen]);
+
   // Hardware/keyboard volume-up unmutes the reel that is on screen. Some browsers expose
   // these keys as AudioVolumeUp / VolumeUp / keyCode 175; others consume them at OS level,
   // where the tap-to-unmute and the sound button stay the fallback.
@@ -251,6 +260,12 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       const carousel = target?.closest?.(".car") as HTMLElement | null;
       const multiCarousel = carousel && carousel.scrollWidth > carousel.clientWidth + 8 ? carousel : null;
       const allowed = !target?.closest?.(blocked) && !isEditable;
+      // Clips has its own full-height vertical scroller. Pull-to-refresh is only
+      // allowed when that scroller is already at its first item; otherwise a
+      // downward gesture must reveal the previous clip natively.
+      const clipsScroller = pathname === "/clips" ? view.querySelector<HTMLElement>(".clips") : null;
+      const pullScroller = clipsScroller ?? view;
+      const pullStart = pullScroller.scrollTop;
       g = {
         startX: touch.clientX,
         startY: touch.clientY,
@@ -258,12 +273,12 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         lastY: touch.clientY,
         horizontal: null,
         eligible: allowed,
-        pullEligible: allowed,
+        pullEligible: allowed && pullStart <= 1,
         carousel: multiCarousel,
         page: pageEl(),
         width: window.innerWidth,
         pulling: false,
-        pullStart: view.scrollTop,
+        pullStart,
       };
     };
 
@@ -294,7 +309,9 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
             }
           }
         }
-        if (!g.horizontal && dy > 0 && g.pullStart <= 0 && g.pullEligible && view.scrollTop <= 0) {
+        const clipsScroller = pathname === "/clips" ? view.querySelector<HTMLElement>(".clips") : null;
+        const pullScroller = clipsScroller ?? view;
+        if (!g.horizontal && dy > 0 && g.pullStart <= 1 && g.pullEligible && pullScroller.scrollTop <= 1) {
           g.pulling = true;
         }
       }
