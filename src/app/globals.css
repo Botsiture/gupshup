@@ -2910,19 +2910,20 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
   }
   .app.profile-mode .profile-tabs {
     width:100%!important;
-    height:44px!important;
-    min-height:44px!important;
+    height:36px!important;
+    min-height:36px!important;
     padding:2px!important;
     border-radius:999px!important;
     overflow:hidden;
   }
   .app.profile-mode .profile-tabs button {
-    height:38px!important;
-    min-height:38px!important;
+    height:32px!important;
+    min-height:32px!important;
     padding:0 6px!important;
     border-radius:999px!important;
-    font-size:12px!important;
+    font-size:11.5px!important;
   }
+  .app.profile-mode .profile-tabs button svg {width:13px;height:13px}
   .app.profile-mode .profile-tabs .pill {border-radius:999px!important}
 
   /* Remove the second, pale input capsule inside the outer inbox search capsule. */
@@ -2930,6 +2931,8 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
   .app.messages-mode .chat .chat-list-search input[type="search"] {
     background:transparent!important;
     background-color:transparent!important;
+    background-image:none!important;
+    -webkit-text-fill-color:var(--tx);
     border:0!important;
     border-radius:0!important;
     outline:0!important;
@@ -2946,8 +2949,12 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
     box-shadow:none!important;
   }
 
-  /* Give the inbox one constrained flex column and one genuinely scrollable list. */
-  .app.messages-mode main {min-height:0!important;overflow:hidden!important}
+  /* Give the inbox one constrained flex column and one genuinely scrollable list.
+     The route template wraps the page in .page.full, so the chain must go
+     #view > .page.full > .chat; a direct #view > .chat selector never matches
+     and the list then grows past the viewport instead of scrolling. */
+  .app.messages-mode {grid-template-rows:minmax(0,1fr)!important}
+  .app.messages-mode main {height:100%!important;min-height:0!important;overflow:hidden!important}
   .app.messages-mode #view {
     display:flex!important;
     flex:1 1 0%!important;
@@ -2956,7 +2963,16 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
     min-height:0!important;
     overflow:hidden!important;
   }
-  .app.messages-mode #view>.chat {
+  .app.messages-mode #view>.page.full {
+    display:flex!important;
+    flex:1 1 0%!important;
+    flex-direction:column!important;
+    width:100%;
+    height:auto!important;
+    min-height:0!important;
+    overflow:hidden!important;
+  }
+  .app.messages-mode #view>.page.full>.chat {
     display:flex!important;
     flex:1 1 0%!important;
     flex-direction:column!important;
@@ -3175,7 +3191,7 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
     right:auto!important;
     bottom:auto!important;
     width:var(--clip-comment-width,min(21dvh,calc(100vw - 32px)))!important;
-    height:37dvh!important;
+    height:var(--clip-comment-height,37dvh)!important;
     max-width:calc(100vw - 32px)!important;
     aspect-ratio:auto!important;
     margin:0!important;
@@ -3206,4 +3222,6 @@ img,a{-webkit-touch-callout:none;-webkit-user-drag:none}
   }
   html.clip-comments-open .app.clips-mode .clip:not(.active) {visibility:hidden}
   html.clip-comments-open .app.clips-mode .side {pointer-events:none}
+  /* Returning to full screen animates with the same timing as opening. */
+  .app.clips-mode .cv {transition:width .38s cubic-bezier(.2,.8,.2,1),height .38s cubic-bezier(.2,.8,.2,1),border-radius .38s ease}
 }

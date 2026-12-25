@@ -266,6 +266,12 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       const clipsScroller = pathname === "/clips" ? view.querySelector<HTMLElement>(".clips") : null;
       const pullScroller = clipsScroller ?? view;
       const pullStart = pullScroller.scrollTop;
+      // On Clips, pull-to-refresh exists only at the very first clip
+      // (scrollTop ~0 when the finger lands). Starting the gesture on any
+      // later clip can never become a refresh, even if the native scroller
+      // reaches the top during that same swipe: it just reveals the
+      // previous clip, like Instagram.
+      const atClipsTop = pathname !== "/clips" || pullStart <= 1;
       g = {
         startX: touch.clientX,
         startY: touch.clientY,
@@ -273,7 +279,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         lastY: touch.clientY,
         horizontal: null,
         eligible: allowed,
-        pullEligible: allowed && pullStart <= 1,
+        pullEligible: allowed && atClipsTop && pullStart <= 1,
         carousel: multiCarousel,
         page: pageEl(),
         width: window.innerWidth,
@@ -311,7 +317,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
         }
         const clipsScroller = pathname === "/clips" ? view.querySelector<HTMLElement>(".clips") : null;
         const pullScroller = clipsScroller ?? view;
-        if (!g.horizontal && dy > 0 && g.pullStart <= 1 && g.pullEligible && pullScroller.scrollTop <= 1) {
+        if (!g.horizontal && dy > 12 && g.pullStart <= 1 && g.pullEligible && pullScroller.scrollTop <= 1) {
           g.pulling = true;
         }
       }
@@ -342,7 +348,7 @@ export default function Shell({ initialMe, initialCounts, children }: { initialM
       }
       if (gesture.pulling) {
         const dist = Math.min(110, Math.max(0, (gesture.lastY - gesture.startY - 8) * 0.5));
-        if (dist >= 70) {
+        if (dist >= 56) {
           refreshingRef.current = true;
           setRefreshing(true);
           setPullY(46);

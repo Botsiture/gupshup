@@ -174,9 +174,16 @@ const Clip = memo(function Clip({
           onLoadedMetadata={(e) => {
             const video = e.currentTarget;
             if (!video.videoWidth || !video.videoHeight) return;
-            const previewHeight = window.innerHeight * 0.37;
-            const previewWidth = Math.min(previewHeight * (video.videoWidth / video.videoHeight), window.innerWidth - 32);
+            // Fit the whole frame inside the top preview area using the video's
+            // real aspect ratio: no crop and no letterbox bars, whatever the
+            // clip's shape (portrait, square or landscape).
+            const ratio = video.videoWidth / video.videoHeight;
+            const maxHeight = window.innerHeight * 0.37;
+            const maxWidth = window.innerWidth - 32;
+            const previewWidth = Math.min(maxHeight * ratio, maxWidth);
+            const previewHeight = previewWidth / ratio;
             wrap.current?.style.setProperty("--clip-comment-width", previewWidth + "px");
+            wrap.current?.style.setProperty("--clip-comment-height", previewHeight + "px");
           }}
           onPlaying={() => { setBuffering(false); setMediaError(false); }}
           onLoadedData={() => setBuffering(false)}
@@ -304,7 +311,10 @@ export default function ClipsPage() {
   const app = useApp();
   const { items, setItems, loading, sentinel, hasMore, reload } = useInfinite<PostDTO>("/clips", ".clips");
   useEvent("gs:posted", reload);
-  useEvent("gs:views", reload);
+  // No reload on "gs:views": a view is reported a few seconds into every clip,
+  // and reloading the list then would replace/shrink the items under the
+  // scroller, jump the scroll position and fight pull-to-refresh. The clips
+  // rail does not display view counts, so nothing visible goes stale.
   useEvent("gs:refresh", reload);
   const rootRef = useRef<HTMLDivElement>(null);
   const direction = useRef(1);
